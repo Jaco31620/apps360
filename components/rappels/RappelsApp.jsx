@@ -12,6 +12,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowUp, ArrowDown, Trash2, Plus, Bell, BellOff, Download, Check, Pencil, Copy, Smartphone, Save } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
+import { Moon } from "lucide-react";
+import Chevet, { unlockAudio } from "./Chevet";
 import AppIcon from "@/components/AppIcon";
 import DateInput from "@/components/DateInput";
 import ContactLink from "@/components/ContactLink";
@@ -21,6 +23,9 @@ import {
 } from "@/lib/rappels";
 
 const KEY = "rappels_v1";
+const DRAFT = "rappels_brouillon"; // réglage en cours, gardé à chaque changement { plan, editing }
+const readDraft = () => { try { return JSON.parse(localStorage.getItem(DRAFT)); } catch (e) { return null; } };
+const writeDraft = (v) => { try { if (v) localStorage.setItem(DRAFT, JSON.stringify(v)); else localStorage.removeItem(DRAFT); } catch (e) { /* stockage refusé */ } };
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } };
 const write = (v) => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) { /* stockage refusé */ } };
 const VAPID = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || "";
@@ -239,6 +244,7 @@ export default function RappelsApp() {
   const [now, setNow] = useState(Date.now());
   const [showAll, setShowAll] = useState(false);
   const [panel, setPanel] = useState(null); // "link" | "stop"
+  const [chevet, setChevet] = useState(false); // mode chevet (nuit, l'app sonne elle-même)
   const [prise, setPrise] = useState(null); // écran « Prise » ouvert depuis une notification { at, e, t }
   const [copied, setCopied] = useState(false);
   const live = useRef(null);
@@ -261,13 +267,25 @@ export default function RappelsApp() {
       setPrise({ at: Number(q.get("prise")), e: q.get("e"), t: q.get("t") });
       window.history.replaceState(null, "", window.location.pathname);
     }
+    // réglage en cours retrouvé (rechargement, fermeture) : on y revient
+    const d = m ? null : readDraft();
     if (s?.plan) {
-      setStore(s); setDraft(normalizePlan(s.plan)); setView(s.active ? "active" : "edit");
-    } else setDraft(defaultPlan());
+      setStore(s);
+      if (d?.plan && (!s.active || d.editing)) { setDraft(normalizePlan(d.plan)); setView("edit"); }
+      else { setDraft(normalizePlan(s.plan)); setView(s.active ? "active" : "edit"); }
+    } else setDraft(d?.plan ? normalizePlan(d.plan) : defaultPlan());
     const i = setInterval(() => setNow(Date.now()), 30 * 1000);
     return () => clearInterval(i);
   }, []);
   live.current = store;
+
+  // chaque changement du réglage est gardé sur l'appareil
+  const touched = useRef(false);
+  useEffect(() => {
+    if (!draft || view !== "edit") return;
+    if (!touched.current) { touched.current = true; return; } // pas au chargement
+    writeDraft({ plan: draft, editing: !!live.current?.active });
+  }, [draft, view]);
 
   const save = useCallback((patch) => {
     setStore((s) => { const n = { ...(s || {}), ...patch }; write(n); return n; });
@@ -325,6 +343,7 @@ export default function RappelsApp() {
       const key = store?.key || randomKey();
       const r = await api({ action: "save", id: store?.id, key, sub, plan, events });
       save({ plan, id: r.id, key, active: true, updated: r.updated_at, here: notify || !!store?.here, done: store?.id === r.id ? store.done || {} : {} });
+      writeDraft(null);
       setView("active"); window.scrollTo(0, 0);
       setMsg({ ok: true, text: notify ? `${r.count} rappels programmés. Faites un essai pour vérifier le son.` : `${r.count} rappels enregistrés. Pour les recevoir sur un téléphone : « Ouvrir sur un autre appareil ».` });
     } catch (e) { setMsg({ ok: false, text: e.message }); }
@@ -399,6 +418,11 @@ export default function RappelsApp() {
     </div>
   );
 
+  /* --- mode chevet --- */
+  if (chevet && store?.active && activeSched) {
+    return <Chevet plan={activeSched.plan} moments={activeSched.moments} done={store.done} onDone={(m) => toggle(m, true)} onExit={() => setChevet(false)} />;
+  }
+
   /* --- écran « Prise » (clic sur une notification) --- */
   if (prise) {
     const m = activeSched?.moments.find((x) => x.at === prise.at);
@@ -463,6 +487,9 @@ export default function RappelsApp() {
           </div>
         ) : <p className="mt-3 font-bold">Traitement terminé. 🎉</p>}
         {late.length > 0 && <p className="mt-3 text-orange-600 font-bold">{late.length} prise{late.length > 1 ? "s" : ""} pas encore marquée{late.length > 1 ? "s" : ""} faite{late.length > 1 ? "s" : ""} (touchez ✓ dans la liste).</p>}
+        <button type="button" className={`${btn} w-full mt-4 bg-[#0B2530] text-white`} onClick={() => { unlockAudio(); setChevet(true); }}>
+          <Moon size={18} /> Mode chevet (la nuit, sonne même en vibreur)
+        </button>
         {store.here && (
           <div className="flex flex-wrap gap-2 mt-4">
             <button type="button" className={LIGHT} disabled={busy} onClick={() => test(false)}><Bell size={18} /> Essai sonore</button>
@@ -516,7 +543,7 @@ export default function RappelsApp() {
   const nights = moments.filter((m) => m.night).length;
   return shell(<>
     {Msg}
-    {store?.active && <p className="rounded-2xl px-4 py-3 bg-amber-50 text-amber-800 font-bold">Modification en cours : les rappels actuels continuent jusqu'à « Mettre à jour les rappels ». <button type="button" className="underline" onClick={() => setView("active")}>Annuler</button></p>}
+    {store?.active && <p className="rounded-2xl px-4 py-3 bg-amber-50 text-amber-800 font-bold">Modification en cours : les rappels actuels continuent jusqu'à « Mettre à jour les rappels ». <button type="button" className="underline" onClick={() => { writeDraft(null); setDraft(normalizePlan(store.plan)); setView("active"); }}>Annuler</button></p>}
     {!store?.active && (
       <p className="text-gray-600">Réglez votre traitement : l'app calcule toutes les heures de prise et vous prévient sur ce téléphone, même app fermée.{" "}
         <button type="button" className="font-bold text-[#0E7490] underline" onClick={() => setDraft(examplePlan())}>Voir l'exemple « 3 collyres »</button></p>
@@ -598,6 +625,7 @@ function Tips() {
         <li>Installez l'app sur l'écran d'accueil (menu ⋮ de Chrome → « Ajouter à l'écran d'accueil » ; sur iPhone : Partager → « Sur l'écran d'accueil », obligatoire pour les notifications).</li>
         <li>Les rappels viennent d'internet : le téléphone doit avoir du réseau (4G ou Wi-Fi). Sans réseau, ils arrivent au retour du réseau.</li>
         <li>Android : Paramètres → Applications → Chrome → Batterie → « Sans restriction », pour éviter les retards.</li>
+        <li>En vibreur ou en silencieux, les notifications ne sonnent pas. La nuit, utilisez le « Mode chevet » : app ouverte, téléphone branché, c'est l'app qui sonne (volume multimédia), même en vibreur.</li>
         <li>Mode « Ne pas déranger » ou « Sommeil » : il coupe le son. Autorisez Chrome (ou l'app) dans ses exceptions si vous voulez être réveillé.</li>
         <li>Le son est celui des notifications du téléphone. Faites un essai sonore, téléphone verrouillé.</li>
         <li>Touchez la notification : l'app affiche le traitement à appliquer et le bouton « C'est fait ». Le bouton « ✓ Fait » de la notification note aussi la prise, sans ouvrir l'app, et évite la relance.</li>

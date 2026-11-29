@@ -113,7 +113,7 @@ export async function POST(req) {
         if (!pushReady()) return fail("Les notifications ne sont pas encore configurées sur le serveur.", 503);
         if (!okSub(b.sub)) return fail("Notifications non autorisées sur cet appareil.", 400);
         const ok = await sendPush(cleanSub(b.sub), {
-          title: "💧 Essai de rappel", body: b.silent ? "Notification silencieuse : c'est ainsi que vous serez prévenu." : "Si vous lisez ceci, les rappels arriveront même app fermée.",
+          title: "Rappels", body: b.silent ? "Test de notification silencieuse." : "Test de notification.",
           silent: !!b.silent, tag: "rappel-test",
         });
         return ok ? Response.json({ ok: true }) : fail("Abonnement expiré : réactivez les notifications.", 410);

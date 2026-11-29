@@ -18,7 +18,7 @@ self.addEventListener("push", (e) => {
     icon: "/icons/rappels-192.png",
     badge: "/icons/rappels-badge.png",
     data: { eid: d.eid, tok: d.tok, at: d.at },
-    actions: d.eid ? [{ action: "done", title: "✓ Fait" }] : [],
+    actions: d.eid ? [{ action: "done", title: "Fait" }] : [],
   };
   if (!d.silent) opts.vibrate = [400, 200, 400, 200, 400];
   e.waitUntil(Promise.all([
