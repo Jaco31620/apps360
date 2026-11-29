@@ -2,7 +2,7 @@
  * Rappels — un seul point d'entrée POST { action, … }.
  *   save  : crée ou remplace le traitement (rappels à venir) ; ajoute l'appareil aux notifications s'il envoie son abonnement
  *   state : traitement, prises faites, appareils prévenus (et si celui-ci l'est)
- *   unsub : retire cet appareil des notifications
+ *   unsub : retire un appareil des notifications (cet appareil, ou un autre par son identifiant)
  *   done  : marque un rappel fait / pas fait (depuis l'app : id + clé ; depuis la notification : eid + tok)
  *   test  : notification d'essai immédiate
  *   stop  : supprime le traitement et ses rappels
@@ -21,7 +21,12 @@ const fail = (error, status) => Response.json({ error }, { status });
 const str = (v, n) => String(v ?? "").slice(0, n);
 const okSub = (s) => s && typeof s.endpoint === "string" && /^https:\/\//.test(s.endpoint) && s.endpoint.length < 1000
   && typeof s.keys?.p256dh === "string" && typeof s.keys?.auth === "string";
-const cleanSub = (s) => ({ endpoint: s.endpoint, keys: { p256dh: str(s.keys.p256dh, 200), auth: str(s.keys.auth, 100) } });
+const cleanSub = (s, device) => ({
+  endpoint: s.endpoint, keys: { p256dh: str(s.keys.p256dh, 200), auth: str(s.keys.auth, 100) },
+  label: str(device, 60) || "Appareil", since: new Date().toISOString(),
+});
+/* identifiant d'un appareil montré aux autres (l'adresse de notification reste sur le serveur) */
+const devId = (endpoint) => crypto.createHash("sha256").update(String(endpoint)).digest("hex").slice(0, 16);
 
 export async function POST(req) {
   let b;
@@ -50,7 +55,9 @@ export async function POST(req) {
           if (p) {
             id = p.id;
             const subs = subsOf(p.sub);
-            if (b.sub && !subs.some((x) => x.endpoint === b.sub.endpoint)) subs.push(cleanSub(b.sub));
+            const known = b.sub && subs.find((x) => x.endpoint === b.sub.endpoint);
+            if (known && b.device && !known.label) Object.assign(known, { label: str(b.device, 60), since: known.since || new Date().toISOString() }); // inscrit avant les noms d'appareils
+            else if (b.sub && !known) subs.push(cleanSub(b.sub, b.device));
             const { error } = await sb.from("rappels_plans").update({ ...row, sub: subs.slice(-MAX_DEVICES) }).eq("id", id);
             if (error) throw error;
             // rappels pas encore partis : remplacés ; l'historique (envoyés, faits) reste
@@ -64,7 +71,7 @@ export async function POST(req) {
           }
         }
         if (!id) {
-          const { data, error } = await sb.from("rappels_plans").insert({ ...row, sub: b.sub ? [cleanSub(b.sub)] : [], key_hash: hashKey(b.key) }).select("id").single();
+          const { data, error } = await sb.from("rappels_plans").insert({ ...row, sub: b.sub ? [cleanSub(b.sub, b.device)] : [], key_hash: hashKey(b.key) }).select("id").single();
           if (error) throw error;
           id = data.id;
         }
@@ -85,12 +92,15 @@ export async function POST(req) {
         return Response.json({
           plan: p.plan, updated_at: p.updated_at, events: data,
           devices: subs.length, here: !!b.endpoint && subs.some((x) => x.endpoint === b.endpoint),
+          list: subs.map((x) => ({ id: devId(x.endpoint), label: x.label || "Appareil", since: x.since || null, here: !!b.endpoint && x.endpoint === b.endpoint })),
         });
       }
       case "unsub": {
         const p = await planOf(b.id, b.key);
-        if (p && b.endpoint) {
-          const { error } = await sb.from("rappels_plans").update({ sub: subsOf(p.sub).filter((x) => x.endpoint !== b.endpoint) }).eq("id", p.id);
+        // cet appareil (endpoint) ou un autre, désigné par son identifiant (device)
+        if (p && (b.endpoint || b.device)) {
+          const keep = (x) => (b.endpoint ? x.endpoint !== b.endpoint : devId(x.endpoint) !== String(b.device));
+          const { error } = await sb.from("rappels_plans").update({ sub: subsOf(p.sub).filter(keep) }).eq("id", p.id);
           if (error) throw error;
         }
         return Response.json({ ok: true });

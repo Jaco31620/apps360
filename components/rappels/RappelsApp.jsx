@@ -12,7 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowUp, ArrowDown, Trash2, Plus, Bell, BellOff, Download, Check, Pencil, Copy, Smartphone, Save } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
-import { Moon } from "lucide-react";
+import { Moon, X } from "lucide-react";
 import Chevet, { unlockAudio } from "./Chevet";
 import AppIcon from "@/components/AppIcon";
 import DateInput from "@/components/DateInput";
@@ -60,6 +60,16 @@ async function currentEndpoint() {
     const reg = await navigator.serviceWorker?.getRegistration("/rappels");
     return (await reg?.pushManager.getSubscription())?.endpoint || null;
   } catch (e) { return null; }
+}
+
+/* Nom lisible de cet appareil, montré dans la liste des appareils prévenus. */
+function deviceLabel() {
+  const ua = navigator.userAgent || "";
+  const os = /Android/.test(ua) ? "Android" : /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? "iPad"
+    : /Windows/.test(ua) ? "Windows" : /Macintosh/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux" : "Appareil";
+  const br = /SamsungBrowser/.test(ua) ? "Samsung Internet" : /Edg\//.test(ua) ? "Edge" : /Firefox|FxiOS/.test(ua) ? "Firefox"
+    : /OPR\//.test(ua) ? "Opera" : /Chrome|CriOS/.test(ua) ? "Chrome" : /Safari/.test(ua) ? "Safari" : "";
+  return [os, br, standalone() ? "app installée" : ""].filter(Boolean).join(" · ");
 }
 
 /* Abonnement aux notifications de cet appareil. */
@@ -309,7 +319,7 @@ export default function RappelsApp() {
       for (const e of r.events || []) if (e.done_at) done[new Date(e.at).getTime()] = true;
       // modifié depuis un autre appareil : on reprend sa version
       const patch = r.updated_at && r.updated_at !== s.updated && r.plan?.items ? { plan: r.plan, updated: r.updated_at } : {};
-      save({ done, here: !!r.here, devices: r.devices || 0, ...patch });
+      save({ done, here: !!r.here, devices: r.devices || 0, list: r.list || [], ...patch });
       if (patch.plan && viewRef.current === "edit") setRemote(true);
     } catch (e) { /* hors ligne : on garde l'état local */ }
   }, [save]);
@@ -346,7 +356,7 @@ export default function RappelsApp() {
       const events = moments.filter((m) => m.at > t).map((m) => ({ at: new Date(m.at).toISOString(), ...momentText(m), silent: momentSilent(m, plan) }));
       if (!events.length) throw new Error("Aucun rappel à venir : vérifiez le début et la fin de chaque produit.");
       const key = store?.key || randomKey();
-      const r = await api({ action: "save", id: store?.id, key, sub, plan, events });
+      const r = await api({ action: "save", id: store?.id, key, sub, device: deviceLabel(), plan, events });
       save({ plan, id: r.id, key, active: true, updated: r.updated_at, here: notify || !!store?.here, done: store?.id === r.id ? store.done || {} : {} });
       writeDraft(null);
       setRemote(false); setView("active"); window.scrollTo(0, 0);
@@ -371,10 +381,32 @@ export default function RappelsApp() {
       const { plan, moments } = buildSchedule(store.plan);
       const t = Date.now();
       const events = moments.filter((m) => m.at > t).map((m) => ({ at: new Date(m.at).toISOString(), ...momentText(m), silent: momentSilent(m, plan) }));
-      const r = await api({ action: "save", id: store.id, key: store.key, sub, plan, events });
+      const r = await api({ action: "save", id: store.id, key: store.key, sub, device: deviceLabel(), plan, events });
       save({ here: true, updated: r.updated_at });
       setMsg({ ok: true, text: "Cet appareil sera prévenu lui aussi. Faites un essai pour vérifier le son." });
       sync();
+    } catch (e) { setMsg({ ok: false, text: e.message }); }
+    setBusy(false);
+  };
+  /* Ne plus être prévenu ici : l'appareil garde le traitement (planning, prises faites). */
+  const muteHere = async () => {
+    setBusy(true); setMsg(null);
+    try {
+      await api({ action: "unsub", id: store.id, key: store.key, endpoint: await currentEndpoint() });
+      save({ here: false });
+      setMsg({ ok: true, text: "Cet appareil n'est plus prévenu. Il garde le traitement ; « Activer ici » pour être de nouveau prévenu." });
+      sync();
+    } catch (e) { setMsg({ ok: false, text: e.message }); }
+    setBusy(false);
+  };
+  /* Retirer un autre appareil des notifications (téléphone perdu, PC qui ne sert qu'à consulter…). */
+  const removeDevice = async (d) => {
+    if (!confirm(`Ne plus prévenir « ${d.label} » ?`)) return;
+    setBusy(true); setMsg(null);
+    try {
+      await api({ action: "unsub", id: store.id, key: store.key, device: d.id });
+      setMsg({ ok: true, text: `« ${d.label} » n'est plus prévenu. Sur cet appareil, « Activer ici » le réinscrit.` });
+      await sync();
     } catch (e) { setMsg({ ok: false, text: e.message }); }
     setBusy(false);
   };
@@ -477,9 +509,11 @@ export default function RappelsApp() {
       {Msg}
       <section className={card}>
         {store.here
-          ? <p className="text-sm font-bold text-emerald-700 flex items-center gap-2"><Bell size={16} /> Notifications actives sur cet appareil{store.devices > 1 ? ` (et ${store.devices - 1} autre${store.devices > 2 ? "s" : ""})` : ""}</p>
+          ? <p className="text-sm font-bold text-emerald-700 flex items-center gap-2"><Bell size={16} /> Notifications actives sur cet appareil{store.devices > 1 ? ` (et ${store.devices - 1} autre${store.devices > 2 ? "s" : ""})` : ""}
+              <button type="button" className="underline font-bold text-gray-500" onClick={() => setPanel(panel === "devices" ? null : "devices")}>Appareils</button></p>
           : <p className="text-sm font-bold text-amber-700 flex items-center gap-2 flex-wrap"><BellOff size={16} /> Pas de notification sur cet appareil{store.devices ? ` · ${store.devices} appareil${store.devices > 1 ? "s" : ""} prévenu${store.devices > 1 ? "s" : ""}` : " · aucun appareil prévenu"}
-              <button type="button" className="underline" disabled={busy} onClick={enableHere}>Activer ici</button></p>}
+              <button type="button" className="underline" disabled={busy} onClick={enableHere}>Activer ici</button>
+              {store.devices > 0 && <button type="button" className="underline text-gray-500" onClick={() => setPanel(panel === "devices" ? null : "devices")}>Appareils</button>}</p>}
         <h2 className="text-2xl font-extrabold mt-1">{plan.name}</h2>
         {end && <p className="text-gray-600">Jusqu'au {fmtWhen(end)} · {moments.length} rappels</p>}
         {store.id && !store.updated && store.plan?.name === "Mon traitement" ? <p className="mt-3 text-gray-500 font-bold">Chargement du traitement…</p> : next ? (
@@ -515,6 +549,7 @@ export default function RappelsApp() {
         <button type="button" className={LIGHT} onClick={() => { setDraft(normalizePlan(store.plan)); setView("edit"); setMsg(null); window.scrollTo(0, 0); }}><Pencil size={18} /> Modifier</button>
         <button type="button" className={LIGHT} onClick={() => downloadICS(plan, moments.filter((m) => m.at > now))}><Download size={18} /> Agenda (.ics)</button>
         <button type="button" className={LIGHT} onClick={() => setPanel(panel === "link" ? null : "link")}><Smartphone size={18} /> Ouvrir sur un autre appareil</button>
+        <button type="button" className={LIGHT} onClick={() => setPanel(panel === "devices" ? null : "devices")}><Bell size={18} /> Appareils prévenus{store.devices ? ` (${store.devices})` : ""}</button>
         <button type="button" className={`${btn} bg-white border border-red-300 text-red-700`} disabled={busy} onClick={() => setPanel(panel === "stop" ? null : "stop")}><BellOff size={18} /> Arrêter</button>
       </section>
       {panel === "link" && (() => {
@@ -531,10 +566,32 @@ export default function RappelsApp() {
           </section>
         );
       })()}
+      {panel === "devices" && (
+        <section className={`${card} space-y-3`}>
+          <h2 className="text-xl font-extrabold">Appareils prévenus</h2>
+          {(store.list || []).length ? (
+            <ul className="divide-y divide-gray-100">
+              {store.list.map((d) => (
+                <li key={d.id} className="py-2 flex items-center gap-3">
+                  <div className="flex-1 min-w-0">
+                    <p className="font-bold">{d.label}{d.here && <span className="ml-2 text-xs rounded-full bg-emerald-100 text-emerald-800 px-2 py-0.5">cet appareil</span>}</p>
+                    {d.since && <p className="text-xs text-gray-500">depuis le {fmtWhen(new Date(d.since).getTime())}</p>}
+                  </div>
+                  {d.here
+                    ? <button type="button" className={`${LIGHT} shrink-0`} disabled={busy} onClick={muteHere}><BellOff size={16} /> Ne plus être prévenu ici</button>
+                    : <button type="button" className={`${LIGHT} shrink-0`} disabled={busy} onClick={() => removeDevice(d)}><X size={16} /> Retirer</button>}
+                </li>
+              ))}
+            </ul>
+          ) : <p className="text-gray-600">Aucun appareil prévenu.</p>}
+          {!store.here && <button type="button" className={`${MAIN} w-full`} disabled={busy} onClick={enableHere}><Bell size={18} /> Activer ici</button>}
+          <p className="text-xs text-gray-500">Un appareil retiré garde le traitement à l'écran : il peut redevenir prévenu avec « Activer ici ».</p>
+        </section>
+      )}
       {panel === "stop" && (
         <section className={`${card} space-y-3`}>
           <h2 className="text-xl font-extrabold">Arrêter</h2>
-          <button type="button" className={`${LIGHT} w-full`} disabled={busy} onClick={stopHere}>Seulement sur cet appareil</button>
+          <button type="button" className={`${LIGHT} w-full`} disabled={busy} onClick={stopHere}>Ne plus suivre ce traitement sur cet appareil</button>
           <button type="button" className={`${btn} w-full bg-red-600 text-white`} disabled={busy} onClick={stopAll}>Tout le traitement, sur tous les appareils</button>
         </section>
       )}

@@ -17,7 +17,7 @@ export default function RappelsPrivacy() {
         <H>Sur votre téléphone</H>
         <p>Le traitement réglé et les prises marquées faites sont gardés dans votre navigateur.</p>
         <H>Sur le serveur</H>
-        <p>Pour vous prévenir app fermée, le serveur garde le traitement (noms des produits, doses, heures), la liste des rappels à envoyer, les prises marquées faites et l'adresse technique de notification de chaque appareil prévenu. Rien ne relie ces données à votre identité. Tout est supprimé quand vous arrêtez le traitement, et au plus tard 30 jours après sa fin.</p>
+        <p>Pour vous prévenir app fermée, le serveur garde le traitement (noms des produits, doses, heures), la liste des rappels à envoyer, les prises marquées faites et l'adresse technique de notification de chaque appareil prévenu, avec son type (par exemple « Android · Chrome ») et sa date d'inscription, pour pouvoir le retirer depuis un autre appareil. Rien ne relie ces données à votre identité. Tout est supprimé quand vous arrêtez le traitement, et au plus tard 30 jours après sa fin.</p>
         <H>Lien privé</H>
         <p>« Ouvrir sur un autre appareil » donne un lien qui contient la clé du traitement (elle n'est jamais envoyée au serveur en clair). Toute personne qui a ce lien peut voir et modifier le traitement : ne le partagez qu'avec un proche de confiance.</p>
         <H>Notifications</H>
