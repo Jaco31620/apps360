@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildSchedule, examplePlan, fmtTime, itemTimes, normalizePlan, spreadTimes, toICS, isNight, parseLocal } from "@/lib/rappels";
+import { buildSchedule, examplePlan, fmtTime, itemTimes, normalizePlan, spreadTimes, toICS, isNight, parseLocal, withHistory } from "@/lib/rappels";
 
 const plan = ({ start = "2026-11-29T16:00", end = "2026-12-01T16:00", ...patch } = {}) => {
   const p = { ...examplePlan(new Date(2026, 10, 29, 15, 50).getTime()), ...patch };
@@ -116,5 +116,32 @@ describe("rappels — première prise", () => {
   });
   it("toutes les X, pas la nuit, début à 23h : 23h puis le matin", () => {
     expect(one({ kind: "every", day: 120, night: 0, start: "2026-11-29T23:00" }).slice(0, 3)).toEqual(["29 23:00", "30 07:00", "30 09:00"]);
+  });
+});
+
+describe("rappels — modification en cours de traitement", () => {
+  const base = () => normalizePlan({
+    dayFrom: "07:00", dayTo: "23:00", gap: 0,
+    items: [{ id: "a", name: "A", kind: "every", day: 60, night: 120, start: "2026-11-29T08:00", end: "2026-12-01T08:00" }],
+  });
+  it("les prises passées gardent l'ancien réglage, les suivantes prennent le nouveau", () => {
+    const old = base();
+    const now = parseLocal("2026-11-30T20:30");
+    const next = withHistory({ ...old, dayTo: "00:00" }, old, now);
+    const before = buildSchedule(old).moments.map((m) => m.at).filter((t) => t < now);
+    const after = buildSchedule(next).moments.map((m) => m.at);
+    expect(after.filter((t) => t < now)).toEqual(before);
+    // 23h : de jour avec le nouveau réglage (toutes les heures) → une prise à 23:00 le 30
+    expect(after).toContain(parseLocal("2026-11-30T23:00"));
+    expect(next.versions).toHaveLength(1);
+  });
+  it("enregistrer sans rien changer n'ajoute pas de version", () => {
+    const old = base();
+    expect(withHistory(old, old, parseLocal("2026-11-30T20:30")).versions).toHaveLength(0);
+  });
+  it("les versions passent par normalizePlan (serveur)", () => {
+    const old = base();
+    const next = normalizePlan(JSON.parse(JSON.stringify(withHistory({ ...old, dayTo: "00:00" }, old, parseLocal("2026-11-30T20:30")))));
+    expect(next.versions[0].plan.dayTo).toBe("23:00");
   });
 });

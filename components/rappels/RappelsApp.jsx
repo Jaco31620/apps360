@@ -18,7 +18,7 @@ import AppIcon from "@/components/AppIcon";
 import DateInput from "@/components/DateInput";
 import ContactLink from "@/components/ContactLink";
 import {
-  buildSchedule, defaultPlan, examplePlan, newItem, duplicateItem, addDuration, nextHalfHour, DURATIONS, normalizePlan, spreadTimes, toICS, momentText, momentSilent,
+  buildSchedule, defaultPlan, examplePlan, newItem, duplicateItem, addDuration, nextHalfHour, DURATIONS, normalizePlan, spreadTimes, toICS, momentText, momentSilent, withHistory,
   EVERY, NIGHT_EVERY, SPACES, minSpace, GAPS, RELANCES, MAX_ITEMS, fmtEvery, fmtTime, dayKey, parseLocal, toLocalInput, MIN,
 } from "@/lib/rappels";
 
@@ -308,7 +308,8 @@ export default function RappelsApp() {
     setStore((s) => { const n = { ...(s || {}), ...patch }; write(n); return n; });
   }, []);
 
-  const sched = useMemo(() => (draft ? buildSchedule(draft) : null), [draft]);
+  // aperçu : les prises déjà passées restent celles du réglage enregistré
+  const sched = useMemo(() => (draft ? buildSchedule(store?.active && store.plan ? withHistory(draft, store.plan) : draft) : null), [draft, store?.active, store?.plan]);
   const activeSched = useMemo(() => (store?.plan ? buildSchedule(store.plan) : null), [store?.plan]);
 
   /* faits enregistrés sur le serveur (bouton de la notification) */
@@ -355,8 +356,8 @@ export default function RappelsApp() {
     setBusy(true); setMsg(null);
     try {
       const sub = notify ? await subscribe() : null;
-      const { plan, moments } = buildSchedule(draft);
       const t = Date.now();
+      const { plan, moments } = buildSchedule(store?.active && store.plan ? withHistory(draft, store.plan, t) : draft);
       const events = moments.filter((m) => m.at > t).map((m) => ({ at: new Date(m.at).toISOString(), ...momentText(m), silent: momentSilent(m, plan) }));
       if (!events.length) throw new Error("Aucun rappel à venir : vérifiez le début et la fin de chaque produit.");
       const key = store?.key || randomKey();
