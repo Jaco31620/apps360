@@ -527,6 +527,8 @@ export default function RappelsApp() {
               {store.devices > 0 && <button type="button" className="underline text-gray-500" onClick={() => setPanel(panel === "devices" ? null : "devices")}>Appareils</button>}</p>}
         <h2 className="text-2xl font-extrabold mt-1">{plan.name}</h2>
         {end && <p className="text-gray-600">Jusqu'au {fmtWhen(end)} · {moments.length} rappels</p>}
+        {/* même référence sur tous les appareils qui suivent ce traitement */}
+        <p className="text-xs text-gray-400 mt-1">Réf. {store.id.slice(0, 4).toUpperCase()} · journée {plan.dayFrom}–{plan.dayTo}{store.updated ? ` · modifié le ${fmtWhen(new Date(store.updated).getTime())}` : ""}</p>
         {store.id && !store.updated && store.plan?.name === "Mon traitement" ? <p className="mt-3 text-gray-500 font-bold">Chargement du traitement…</p> : next ? (
           <div className="mt-4 rounded-2xl bg-[#ECF7FA] p-4">
             <p className="text-sm font-bold text-gray-500">Prochaine prise</p>
