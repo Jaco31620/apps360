@@ -18,6 +18,7 @@ import { purgeJukebox } from "@/lib/jukeboxAdmin";
 import { purgeNuage } from "@/lib/nuageServer";
 import { purgeAmiInvisible } from "@/lib/amiInvisibleServer";
 import { purgeTimer } from "@/lib/timerServer";
+import { purgeRappels } from "@/lib/rappelsServer";
 import { purgeContact } from "@/lib/contactServer";
 import { purgeUsage } from "@/lib/usageMeter";
 import { refreshSongs } from "@/lib/jukeboxServer";
@@ -57,6 +58,9 @@ export async function GET(request) {
     // Timer : données des comptes inactifs depuis 12 mois (jamais bloquant)
     let timer = null;
     try { timer = await purgeTimer(); } catch (e) { timer = { error: String(e?.message || e) }; }
+    // Rappels : traitements terminés depuis 30 jours (jamais bloquant)
+    let rappels = null;
+    try { rappels = await purgeRappels(); } catch (e) { rappels = { error: String(e?.message || e) }; }
     // Formulaire de contact : messages de plus de 12 mois (jamais bloquant)
     let contact = null;
     try { contact = await purgeContact(); } catch (e) { contact = { error: String(e?.message || e) }; }
@@ -65,7 +69,7 @@ export async function GET(request) {
     try { jukebox = { ...jukebox, songs: await refreshSongs() }; } catch (e) { jukebox = { ...jukebox, songs: { error: String(e?.message || e) } }; }
     // Jukebox : sauvegarde du catalogue dans R2, une par jour (avant le pré-remplissage de 5 h UTC)
     jukebox = { ...jukebox, backup: await runBackup() };
-    return Response.json({ status: "ok", pinged: true, count: count ?? null, clicclac, jukebox, nuage, ami, timer, contact });
+    return Response.json({ status: "ok", pinged: true, count: count ?? null, clicclac, jukebox, nuage, ami, timer, rappels, contact });
   } catch (e) {
     return Response.json(
       { status: "error", reason: String(e?.message || e) },

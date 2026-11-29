@@ -1,0 +1,460 @@
+"use client";
+/*
+ * Rappels (/rappels) : réglage d'un traitement, aperçu du planning, activation des
+ * notifications (envoyées par le serveur, même app fermée), suivi des prises et
+ * export agenda (.ics). Un traitement par appareil, gardé dans le navigateur
+ * (localStorage) avec son identifiant et sa clé serveur.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { ArrowUp, ArrowDown, Trash2, Plus, Bell, BellOff, Download, Check, Pencil } from "lucide-react";
+import AppIcon from "@/components/AppIcon";
+import DateInput from "@/components/DateInput";
+import ContactLink from "@/components/ContactLink";
+import {
+  buildSchedule, defaultPlan, examplePlan, newItem, normalizePlan, spreadTimes, toICS, momentText, momentSilent,
+  EVERY, NIGHT_EVERY, GAPS, RELANCES, MAX_ITEMS, fmtEvery, fmtTime, dayKey, parseLocal, toLocalInput, MIN,
+} from "@/lib/rappels";
+
+const KEY = "rappels_v1";
+const read = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } };
+const write = (v) => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) { /* stockage refusé */ } };
+const VAPID = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || "";
+const C = "#0E7490";
+
+const card = "bg-white rounded-3xl shadow-sm border border-gray-100 p-4 sm:p-5";
+const box = "rounded-xl border border-gray-300 px-3 py-2 bg-white text-base";
+const input = `${box} w-full`;
+const btn = "inline-flex items-center justify-center gap-2 rounded-full font-bold px-5 py-3 disabled:opacity-50";
+const MAIN = `${btn} bg-[#0E7490] hover:bg-[#155E75] text-white`;
+const LIGHT = `${btn} bg-white border border-gray-300 text-gray-800`;
+
+const fmtDay = (t) => new Date(t).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+const fmtWhen = (t) => `${fmtDay(t)} à ${fmtTime(t)}`;
+const randomKey = () => Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(16).padStart(2, "0")).join("");
+const b64 = (s) => { const p = "=".repeat((4 - (s.length % 4)) % 4); const r = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(r, (c) => c.charCodeAt(0)); };
+
+async function api(body) {
+  const r = await fetch("/api/rappels", { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || "Le serveur ne répond pas, réessayez.");
+  return j;
+}
+
+const isIOS = () => typeof navigator !== "undefined" && /iphone|ipad|ipod/i.test(navigator.userAgent);
+const standalone = () => typeof window !== "undefined" && (window.matchMedia?.("(display-mode: standalone)").matches || navigator.standalone);
+
+/* Abonnement aux notifications de cet appareil. */
+async function subscribe() {
+  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+    throw new Error(isIOS() && !standalone()
+      ? "Sur iPhone, ajoutez d'abord l'app à l'écran d'accueil (bouton Partager → « Sur l'écran d'accueil »), puis ouvrez-la depuis son icône."
+      : "Ce navigateur ne gère pas les notifications. Essayez avec Chrome.");
+  }
+  if (!VAPID) throw new Error("Les notifications ne sont pas encore configurées sur le serveur.");
+  const reg = await navigator.serviceWorker.register("/rappels-sw.js", { scope: "/rappels" });
+  await navigator.serviceWorker.ready;
+  const perm = await Notification.requestPermission();
+  if (perm !== "granted") throw new Error("Notifications refusées. Autorisez-les pour apps360.fr dans les réglages du navigateur (cadenas à côté de l'adresse), puis réessayez.");
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(VAPID) });
+  return sub.toJSON();
+}
+
+function Field({ label, children, hint }) {
+  return (
+    <label className="block">
+      <span className="block text-sm font-bold text-gray-600 mb-1">{label}</span>
+      {children}
+      {hint && <span className="block text-xs text-gray-500 mt-1">{hint}</span>}
+    </label>
+  );
+}
+
+function DateTime({ value, onChange }) {
+  const [d, t] = String(value || "").split("T");
+  return (
+    <div className="flex gap-2">
+      <DateInput className={`${box} flex-1 min-w-0`} value={d || ""} onChange={(e) => e.target.value && onChange(`${e.target.value}T${t || "08:00"}`)} />
+      <input type="time" className={`${box} w-32 shrink-0`} value={t || ""} onChange={(e) => e.target.value && onChange(`${d}T${e.target.value}`)} />
+    </div>
+  );
+}
+
+function Choice({ value, options, onChange }) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      {options.map(([v, label]) => (
+        <button key={String(v)} type="button" onClick={() => onChange(v)}
+          className={`px-4 py-2 rounded-full border text-sm font-bold ${value === v ? "bg-[#0E7490] border-[#0E7490] text-white" : "bg-white border-gray-300 text-gray-700"}`}>{label}</button>
+      ))}
+    </div>
+  );
+}
+
+function ItemEditor({ item, index, count, plan, onChange, onMove, onRemove }) {
+  const set = (patch) => onChange({ ...item, ...patch });
+  return (
+    <div className="rounded-2xl border border-gray-200 p-3 space-y-3" style={{ borderLeft: `6px solid ${item.color}` }}>
+      <div className="flex gap-2">
+        <input className={`${box} flex-1 min-w-0 font-bold`} value={item.name} maxLength={40} onChange={(e) => set({ name: e.target.value })} aria-label="Nom du produit" />
+        <input className={`${box} w-32 shrink-0`} value={item.dose} maxLength={40} placeholder="1 goutte" onChange={(e) => set({ dose: e.target.value })} aria-label="Dose" />
+      </div>
+      <Choice value={item.kind} onChange={(kind) => set({ kind })} options={[["every", "Toutes les…"], ["times", "À heures fixes"]]} />
+      {item.kind === "every" ? (
+        <div className="grid grid-cols-2 gap-2">
+          <Field label="Le jour, toutes les">
+            <select className={input} value={item.day} onChange={(e) => set({ day: +e.target.value })}>
+              {EVERY.map((m) => <option key={m} value={m}>{fmtEvery(m)}</option>)}
+            </select>
+          </Field>
+          <Field label="La nuit">
+            <select className={input} value={item.night} onChange={(e) => set({ night: +e.target.value })}>
+              {NIGHT_EVERY.map((m) => <option key={m} value={m}>{m ? `toutes les ${fmtEvery(m)}` : "pas la nuit"}</option>)}
+            </select>
+          </Field>
+        </div>
+      ) : (
+        <div className="space-y-2">
+          <div className="flex flex-wrap gap-2 items-center">
+            {item.times.map((t, i) => (
+              <span key={i} className="inline-flex items-center gap-1">
+                <input type="time" className={`${box} w-32 shrink-0`} value={t} onChange={(e) => { const times = [...item.times]; times[i] = e.target.value; set({ times }); }} />
+                <button type="button" aria-label="Retirer cette heure" className="text-gray-400 px-1" onClick={() => set({ times: item.times.filter((_, j) => j !== i) })}>✕</button>
+              </span>
+            ))}
+            <button type="button" className="text-sm font-bold text-[#0E7490]" onClick={() => set({ times: [...item.times, "12:00"] })}>+ heure</button>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-sm text-gray-600">
+            Répartir
+            {[1, 2, 3, 4, 5, 6].map((n) => (
+              <button key={n} type="button" className="px-3 py-1 rounded-full border border-gray-300 font-bold" onClick={() => set({ times: spreadTimes(n, addMin(plan.dayFrom, 60), addMin(plan.dayTo, -120)) })}>{n}×</button>
+            ))}
+            par jour
+          </div>
+        </div>
+      )}
+      <div className="flex gap-1 justify-end text-gray-500">
+        <button type="button" className="p-2 disabled:opacity-30" disabled={index === 0} aria-label="Monter (prioritaire)" onClick={() => onMove(-1)}><ArrowUp size={18} /></button>
+        <button type="button" className="p-2 disabled:opacity-30" disabled={index === count - 1} aria-label="Descendre" onClick={() => onMove(1)}><ArrowDown size={18} /></button>
+        <button type="button" className="p-2 disabled:opacity-30" disabled={count === 1} aria-label="Supprimer ce produit" onClick={onRemove}><Trash2 size={18} /></button>
+      </div>
+    </div>
+  );
+}
+const addMin = (s, d) => { const [h, m] = s.split(":").map(Number); const t = (((h * 60 + m + d) % 1440) + 1440) % 1440; return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`; };
+
+/* Planning groupé par jour ; `done` : instants marqués faits. */
+function Planning({ moments, done, onToggle, now, compact }) {
+  const days = [];
+  for (const m of moments) {
+    const k = dayKey(m.at);
+    if (!days.length || days[days.length - 1].k !== k) days.push({ k, at: m.at, list: [] });
+    days[days.length - 1].list.push(m);
+  }
+  return (
+    <div className="space-y-4">
+      {days.map((d) => (
+        <div key={d.k}>
+          <h3 className="font-extrabold text-gray-800 capitalize mb-1">{fmtDay(d.at)} <span className="text-gray-400 font-bold text-sm">· {d.list.length}</span></h3>
+          <ul className="divide-y divide-gray-100">
+            {d.list.map((m) => {
+              const past = now && m.at <= now;
+              const ok = done?.[m.at];
+              return (
+                <li key={m.at} className={`flex items-center gap-3 py-2 ${past && !ok ? "" : ""}`}>
+                  <span className={`w-14 tabular-nums font-extrabold ${ok ? "text-gray-400 line-through" : ""}`}>{fmtTime(m.at)}</span>
+                  <span className="text-lg" title={m.night ? "nuit" : "jour"}>{m.night ? "🌙" : ""}</span>
+                  <span className="flex-1 flex flex-wrap gap-1">
+                    {m.items.map((i) => (
+                      <span key={i.id} className="text-sm font-bold px-2 py-0.5 rounded-full text-white" style={{ background: i.color }}>
+                        {i.name}{!compact && i.shift ? ` +${i.shift} min` : ""}
+                      </span>
+                    ))}
+                  </span>
+                  {onToggle && (past || ok) && (
+                    <button type="button" onClick={() => onToggle(m, !ok)} aria-label={ok ? "Marquer non fait" : "Marquer fait"}
+                      className={`w-9 h-9 rounded-full grid place-items-center border ${ok ? "bg-emerald-500 border-emerald-500 text-white" : "border-orange-400 text-orange-500"}`}>
+                      <Check size={18} />
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function downloadICS(plan, moments) {
+  const blob = new Blob([toICS(plan, moments)], { type: "text/calendar;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `${plan.name.replace(/[^\p{L}\p{N} _-]/gu, "").trim() || "rappels"}.ics`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
+export default function RappelsApp() {
+  const [store, setStore] = useState(null); // { plan, id, key, active, done }
+  const [draft, setDraft] = useState(null);
+  const [view, setView] = useState("edit");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null); // { ok, text }
+  const [now, setNow] = useState(Date.now());
+  const [showAll, setShowAll] = useState(false);
+  const live = useRef(null);
+
+  useEffect(() => {
+    const s = read();
+    if (s?.plan) {
+      setStore(s); setDraft(normalizePlan(s.plan)); setView(s.active ? "active" : "edit");
+    } else setDraft(defaultPlan());
+    const i = setInterval(() => setNow(Date.now()), 30 * 1000);
+    return () => clearInterval(i);
+  }, []);
+  live.current = store;
+
+  const save = useCallback((patch) => {
+    setStore((s) => { const n = { ...(s || {}), ...patch }; write(n); return n; });
+  }, []);
+
+  const sched = useMemo(() => (draft ? buildSchedule(draft) : null), [draft]);
+  const activeSched = useMemo(() => (store?.plan ? buildSchedule(store.plan) : null), [store?.plan]);
+
+  /* faits enregistrés sur le serveur (bouton de la notification) */
+  const sync = useCallback(async () => {
+    const s = live.current;
+    if (!s?.active || !s.id) return;
+    try {
+      const r = await api({ action: "state", id: s.id, key: s.key });
+      if (r.gone) { save({ active: false }); setView("edit"); return; }
+      const done = {};
+      for (const e of r.events || []) if (e.done_at) done[new Date(e.at).getTime()] = true;
+      save({ done });
+    } catch (e) { /* hors ligne : on garde l'état local */ }
+  }, [save]);
+  useEffect(() => {
+    if (view !== "active") return;
+    sync();
+    const back = () => { if (document.visibilityState === "visible") { setNow(Date.now()); sync(); } };
+    const onMsg = (e) => { if (e.data?.rappels) sync(); };
+    document.addEventListener("visibilitychange", back);
+    navigator.serviceWorker?.addEventListener("message", onMsg);
+    return () => { document.removeEventListener("visibilitychange", back); navigator.serviceWorker?.removeEventListener("message", onMsg); };
+  }, [view, sync]);
+
+  if (!draft) return <div className="min-h-screen bg-[#ECF7FA]" />;
+
+  const setPlan = (patch) => setDraft((p) => ({ ...p, ...patch }));
+  const setItem = (i, it) => setPlan({ items: draft.items.map((x, j) => (j === i ? it : x)) });
+  const moveItem = (i, d) => { const items = [...draft.items]; [items[i], items[i + d]] = [items[i + d], items[i]]; setPlan({ items }); };
+  const startMs = parseLocal(draft.start);
+  const setDuration = (h) => Number.isFinite(startMs) && setPlan({ end: toLocalInput(new Date(startMs + h * 60 * MIN)) });
+
+  const activate = async () => {
+    setBusy(true); setMsg(null);
+    try {
+      const sub = await subscribe();
+      const { plan, moments } = buildSchedule(draft);
+      const t = Date.now();
+      const events = moments.filter((m) => m.at > t).map((m) => ({ at: new Date(m.at).toISOString(), ...momentText(m), silent: momentSilent(m, plan) }));
+      if (!events.length) throw new Error("Aucun rappel à venir : vérifiez la première prise et la fin.");
+      const key = store?.key || randomKey();
+      const r = await api({ action: "save", id: store?.id, key, sub, plan, events });
+      save({ plan, id: r.id, key, active: true, done: store?.id === r.id ? store.done || {} : {} });
+      setView("active"); window.scrollTo(0, 0);
+      setMsg({ ok: true, text: `${r.count} rappels programmés sur cet appareil. Faites un essai pour vérifier le son.` });
+    } catch (e) { setMsg({ ok: false, text: e.message }); }
+    setBusy(false);
+  };
+  const test = async (silent) => {
+    setBusy(true); setMsg(null);
+    try {
+      const sub = await subscribe();
+      await api({ action: "test", sub, silent });
+      setMsg({ ok: true, text: "Essai envoyé : la notification doit arriver dans quelques secondes. Verrouillez le téléphone pour vérifier." });
+    } catch (e) { setMsg({ ok: false, text: e.message }); }
+    setBusy(false);
+  };
+  const stop = async () => {
+    if (!confirm("Arrêter tous les rappels de ce traitement ?")) return;
+    setBusy(true);
+    try { await api({ action: "stop", id: store.id, key: store.key }); } catch (e) { /* supprimé localement quand même */ }
+    save({ active: false, id: null, done: {} });
+    setView("edit"); setBusy(false);
+    setMsg({ ok: true, text: "Rappels arrêtés." });
+  };
+  const toggle = async (m, ok) => {
+    save({ done: { ...(store.done || {}), [m.at]: ok || undefined } });
+    try { await api({ action: "done", id: store.id, key: store.key, at: new Date(m.at).toISOString(), done: ok }); } catch (e) { /* réessayé à la prochaine synchro */ }
+  };
+
+  const Msg = msg && (
+    <p className={`rounded-2xl px-4 py-3 font-bold ${msg.ok ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-700"}`}>{msg.text}</p>
+  );
+  const header = (
+    <header className="flex items-center gap-3">
+      <AppIcon app="rappels" className="w-14 h-14" />
+      <div>
+        <h1 className="text-3xl font-extrabold text-[#164E63]">Rappels</h1>
+        <p className="text-gray-600 text-sm">Vos prises à l'heure, même app fermée.</p>
+      </div>
+    </header>
+  );
+  const footer = (
+    <footer className="text-center text-sm text-gray-500 space-x-3 pt-4">
+      <Link href="/" className="underline">apps360</Link>
+      <Link href="/rappels/confidentialite" className="underline">Vos données</Link>
+      <ContactLink className="underline">Contact</ContactLink>
+    </footer>
+  );
+  const shell = (children) => (
+    <div className="min-h-screen bg-[#ECF7FA] text-gray-800 font-outfit">
+      <main className="max-w-xl mx-auto px-4 pt-5 pb-12 space-y-5">{header}{children}{footer}</main>
+    </div>
+  );
+
+  /* --- traitement actif --- */
+  if (view === "active" && store?.active && activeSched) {
+    const { plan, moments } = activeSched;
+    const next = moments.find((m) => m.at > now - MIN);
+    const late = moments.filter((m) => m.at <= now && m.at > now - 6 * 60 * MIN && !store.done?.[m.at]);
+    const shown = showAll ? moments : moments.filter((m) => m.at > now - 6 * 60 * MIN).slice(0, 30);
+    const end = moments.length ? moments[moments.length - 1].at : null;
+    return shell(<>
+      {Msg}
+      <section className={card}>
+        <p className="text-sm font-bold text-emerald-700 flex items-center gap-2"><Bell size={16} /> Rappels actifs sur cet appareil</p>
+        <h2 className="text-2xl font-extrabold mt-1">{plan.name}</h2>
+        {end && <p className="text-gray-600">Jusqu'au {fmtWhen(end)} · {moments.length} rappels</p>}
+        {next ? (
+          <div className="mt-4 rounded-2xl bg-[#ECF7FA] p-4">
+            <p className="text-sm font-bold text-gray-500">Prochaine prise</p>
+            <p className="text-4xl font-extrabold tabular-nums text-[#164E63]">{fmtTime(next.at)}
+              <span className="text-base font-bold text-gray-500 ml-2">{next.at - now > 0 ? `dans ${fmtLeft(next.at - now)}` : "maintenant"}</span>
+            </p>
+            <p className="mt-1 font-bold">{next.items.map((i) => `${i.name}${i.dose ? ` (${i.dose})` : ""}`).join(" + ")}</p>
+          </div>
+        ) : <p className="mt-3 font-bold">Traitement terminé. 🎉</p>}
+        {late.length > 0 && <p className="mt-3 text-orange-600 font-bold">{late.length} prise{late.length > 1 ? "s" : ""} pas encore marquée{late.length > 1 ? "s" : ""} faite{late.length > 1 ? "s" : ""} (touchez ✓ dans la liste).</p>}
+        <div className="flex flex-wrap gap-2 mt-4">
+          <button type="button" className={LIGHT} disabled={busy} onClick={() => test(false)}><Bell size={18} /> Essai sonore</button>
+          <button type="button" className={LIGHT} disabled={busy} onClick={() => test(true)}><BellOff size={18} /> Essai silencieux</button>
+        </div>
+      </section>
+
+      <section className={card}>
+        <div className="flex items-center justify-between mb-2">
+          <h2 className="text-xl font-extrabold">Planning</h2>
+          <button type="button" className="text-sm font-bold text-[#0E7490]" onClick={() => setShowAll((v) => !v)}>{showAll ? "À venir seulement" : "Tout afficher"}</button>
+        </div>
+        <Planning moments={shown} done={store.done} onToggle={toggle} now={now} compact />
+      </section>
+
+      <section className="flex flex-wrap gap-2">
+        <button type="button" className={LIGHT} onClick={() => { setDraft(normalizePlan(store.plan)); setView("edit"); setMsg(null); window.scrollTo(0, 0); }}><Pencil size={18} /> Modifier</button>
+        <button type="button" className={LIGHT} onClick={() => downloadICS(plan, moments.filter((m) => m.at > now))}><Download size={18} /> Agenda (.ics)</button>
+        <button type="button" className={`${btn} bg-white border border-red-300 text-red-700`} disabled={busy} onClick={stop}><BellOff size={18} /> Arrêter</button>
+      </section>
+      <Tips />
+    </>);
+  }
+
+  /* --- réglage --- */
+  const { moments, warnings } = sched;
+  const upcoming = moments.filter((m) => m.at > now);
+  const nights = moments.filter((m) => m.night).length;
+  return shell(<>
+    {Msg}
+    {store?.active && <p className="rounded-2xl px-4 py-3 bg-amber-50 text-amber-800 font-bold">Modification en cours : les rappels actuels continuent jusqu'à « Mettre à jour les rappels ». <button type="button" className="underline" onClick={() => setView("active")}>Annuler</button></p>}
+    {!store?.active && (
+      <p className="text-gray-600">Réglez votre traitement : l'app calcule toutes les heures de prise et vous prévient sur ce téléphone, même app fermée.{" "}
+        <button type="button" className="font-bold text-[#0E7490] underline" onClick={() => setDraft(examplePlan())}>Voir l'exemple « 3 collyres »</button></p>
+    )}
+
+    <section className={`${card} space-y-4`}>
+      <Field label="Nom du traitement"><input className={input} value={draft.name} maxLength={60} onChange={(e) => setPlan({ name: e.target.value })} /></Field>
+      <Field label="Première prise"><DateTime value={draft.start} onChange={(start) => {
+        const d = parseLocal(draft.end) - parseLocal(draft.start);
+        setPlan({ start, end: Number.isFinite(d) && d > 0 ? toLocalInput(new Date(parseLocal(start) + d)) : draft.end });
+      }} /></Field>
+      <Field label="Fin du traitement"><DateTime value={draft.end} onChange={(end) => setPlan({ end })} /></Field>
+      <div className="flex flex-wrap gap-2 text-sm">
+        <span className="text-gray-500 self-center">Durée :</span>
+        {[[24, "24 h"], [48, "48 h"], [72, "3 jours"], [168, "7 jours"], [336, "14 jours"]].map(([h, l]) => (
+          <button key={h} type="button" className="px-3 py-1 rounded-full border border-gray-300 font-bold" onClick={() => setDuration(h)}>{l}</button>
+        ))}
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <Field label="Journée : début"><input type="time" className={input} value={draft.dayFrom} onChange={(e) => e.target.value && setPlan({ dayFrom: e.target.value })} /></Field>
+        <Field label="Journée : fin"><input type="time" className={input} value={draft.dayTo} onChange={(e) => e.target.value && setPlan({ dayTo: e.target.value })} /></Field>
+      </div>
+      <p className="text-xs text-gray-500 -mt-2">En dehors, c'est la nuit : rythme de nuit et type d'alerte de nuit.</p>
+    </section>
+
+    <section className={`${card} space-y-3`}>
+      <h2 className="text-xl font-extrabold">Produits</h2>
+      {draft.items.map((it, i) => (
+        <ItemEditor key={it.id} item={it} index={i} count={draft.items.length} plan={draft}
+          onChange={(x) => setItem(i, x)} onMove={(d) => moveItem(i, d)} onRemove={() => setPlan({ items: draft.items.filter((_, j) => j !== i) })} />
+      ))}
+      {draft.items.length < MAX_ITEMS && (
+        <button type="button" className={LIGHT} onClick={() => setPlan({ items: [...draft.items, newItem(draft.items.length)] })}><Plus size={18} /> Ajouter un produit</button>
+      )}
+      <Field label="Écart minimum entre deux produits" hint="Le premier de la liste garde ses heures ; les suivants sont décalés si besoin.">
+        <select className={input} value={draft.gap} onChange={(e) => setPlan({ gap: +e.target.value })}>
+          {GAPS.map((g) => <option key={g} value={g}>{g ? `${g} min` : "aucun"}</option>)}
+        </select>
+      </Field>
+    </section>
+
+    <section className={`${card} space-y-4`}>
+      <h2 className="text-xl font-extrabold">Alertes</h2>
+      <Field label="Le jour"><Choice value={draft.alerts.day} onChange={(day) => setPlan({ alerts: { ...draft.alerts, day } })} options={[["sound", "🔔 Sonore"], ["silent", "🔕 Silencieuse"]]} /></Field>
+      <Field label="La nuit"><Choice value={draft.alerts.night} onChange={(night) => setPlan({ alerts: { ...draft.alerts, night } })} options={[["sound", "🔔 Sonore"], ["silent", "🔕 Silencieuse"]]} /></Field>
+      <Field label="Relance si la prise n'est pas marquée faite">
+        <select className={input} value={draft.relance} onChange={(e) => setPlan({ relance: +e.target.value })}>
+          {RELANCES.map((r) => <option key={r} value={r}>{r ? `au bout de ${r} min` : "pas de relance"}</option>)}
+        </select>
+      </Field>
+    </section>
+
+    <section className={card}>
+      <h2 className="text-xl font-extrabold">Planning</h2>
+      <p className="text-gray-600 mb-3">{moments.length} rappels{nights ? `, dont ${nights} la nuit 🌙` : ""}{upcoming.length < moments.length ? ` · ${upcoming.length} à venir` : ""}.</p>
+      {warnings.map((w) => <p key={w} className="text-orange-600 font-bold mb-2">{w}</p>)}
+      <Planning moments={showAll ? moments : moments.slice(0, 40)} />
+      {moments.length > 40 && <button type="button" className="mt-3 text-sm font-bold text-[#0E7490]" onClick={() => setShowAll((v) => !v)}>{showAll ? "Réduire" : `Voir les ${moments.length} rappels`}</button>}
+    </section>
+
+    <section className="space-y-3">
+      <button type="button" className={`${MAIN} w-full text-lg`} disabled={busy || !upcoming.length} onClick={activate}>
+        <Bell size={20} /> {busy ? "Un instant…" : store?.active ? "Mettre à jour les rappels" : "Activer les rappels sur ce téléphone"}
+      </button>
+      <button type="button" className={`${LIGHT} w-full`} disabled={!upcoming.length} onClick={() => downloadICS(sched.plan, upcoming)}><Download size={18} /> Télécharger pour l'agenda (.ics)</button>
+      <p className="text-xs text-gray-500">L'agenda sert de copie de secours : selon l'application d'agenda, les alertes du fichier ne sont pas toujours reprises (Google Agenda les ignore souvent).</p>
+    </section>
+    <Tips />
+  </>);
+}
+
+const fmtLeft = (ms) => { const m = Math.round(ms / MIN); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}`; };
+
+function Tips() {
+  return (
+    <details className={`${card} text-sm text-gray-700`}>
+      <summary className="font-extrabold cursor-pointer">Pour ne rater aucun rappel</summary>
+      <ul className="list-disc pl-5 mt-2 space-y-1">
+        <li>Installez l'app sur l'écran d'accueil (menu ⋮ de Chrome → « Ajouter à l'écran d'accueil » ; sur iPhone : Partager → « Sur l'écran d'accueil », obligatoire pour les notifications).</li>
+        <li>Les rappels viennent d'internet : le téléphone doit avoir du réseau (4G ou Wi-Fi). Sans réseau, ils arrivent au retour du réseau.</li>
+        <li>Android : Paramètres → Applications → Chrome → Batterie → « Sans restriction », pour éviter les retards.</li>
+        <li>Mode « Ne pas déranger » ou « Sommeil » : il coupe le son. Autorisez Chrome (ou l'app) dans ses exceptions si vous voulez être réveillé.</li>
+        <li>Le son est celui des notifications du téléphone. Faites un essai sonore, téléphone verrouillé.</li>
+        <li>Le bouton « ✓ Fait » de la notification note la prise et évite la relance.</li>
+      </ul>
+    </details>
+  );
+}
