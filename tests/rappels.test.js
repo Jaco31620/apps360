@@ -25,7 +25,7 @@ describe("rappels — planning", () => {
   it("collyre 3 : 4 fois par jour, à 15 min au moins des deux autres", () => {
     const s = buildSchedule(plan());
     const t = timesOf(s, "Collyre 3");
-    expect(t.slice(0, 3)).toEqual(["29 16:30", "29 20:30", "30 08:30"]);
+    expect(t.slice(0, 3)).toEqual(["29 16:30", "29 20:30", "30 08:30"]); // début 16h = 1re prise (décalée par l'écart)
     // aucun moment à moins de 15 min d'un autre
     for (let i = 1; i < s.moments.length; i++) expect(s.moments[i].at - s.moments[i - 1].at).toBeGreaterThanOrEqual(15 * 60000);
   });
@@ -63,7 +63,7 @@ describe("rappels — planning", () => {
   it("heures fixes hors période ignorées", () => {
     const p = normalizePlan(plan());
     const t = itemTimes(p.items[2], p, parseLocal(p.items[2].start), parseLocal(p.items[2].end));
-    expect(t.length).toBe(9); // 16h et 20h le 29, 4 le 30, 8h, 12h et 16h le 1er
+    expect(t.length).toBe(9); // 1re prise 16h (l'heure fixe de 16h est la même), 20h le 29, 4 le 30, 8h, 12h et 16h le 1er
   });
 
   it("fichier agenda valide", () => {
@@ -99,5 +99,22 @@ describe("rappels — périodes par produit", () => {
     const s = buildSchedule({ ...base, items: [0, 1, 2].map((i) => ({ id: `x${i}`, name: `X${i}`, kind: "every", day: 60, night: 60, start: "2026-11-29T16:00", end: "2026-12-29T16:00" })) });
     expect(s.moments.length).toBeGreaterThan(2000);
     expect(Date.now() - t).toBeLessThan(1500);
+  });
+});
+
+describe("rappels — première prise", () => {
+  const base = { name: "T", dayFrom: "07:00", dayTo: "22:00", gap: 15 };
+  const one = (item) => timesOf(buildSchedule({ ...base, items: [{ id: "a", name: "A", end: "2026-12-01T12:00", ...item }] }), "A");
+  it("heures fixes, début à 17h : 17h, 20h, puis rythme normal", () => {
+    expect(one({ kind: "times", times: ["08:00", "12:00", "16:00", "20:00"], start: "2026-11-29T17:00" }).slice(0, 3)).toEqual(["29 17:00", "29 20:00", "30 08:00"]);
+  });
+  it("heures fixes, début à 19h : 20h trop proche, sautée", () => {
+    expect(one({ kind: "times", times: ["08:00", "12:00", "16:00", "20:00"], start: "2026-11-29T19:00" }).slice(0, 2)).toEqual(["29 19:00", "30 08:00"]);
+  });
+  it("écart réglé à la main", () => {
+    expect(one({ kind: "times", times: ["08:00", "12:00", "16:00", "20:00"], space: 60, start: "2026-11-29T19:00" }).slice(0, 2)).toEqual(["29 19:00", "29 20:00"]);
+  });
+  it("toutes les X, pas la nuit, début à 23h : 23h puis le matin", () => {
+    expect(one({ kind: "every", day: 120, night: 0, start: "2026-11-29T23:00" }).slice(0, 3)).toEqual(["29 23:00", "30 07:00", "30 09:00"]);
   });
 });

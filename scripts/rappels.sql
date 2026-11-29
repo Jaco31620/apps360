@@ -4,7 +4,7 @@
 create table if not exists public.rappels_plans (
   id uuid primary key default gen_random_uuid(),
   key_hash text not null,
-  sub jsonb,                       -- abonnement aux notifications de l'appareil (null : désabonné)
+  sub jsonb,                       -- abonnements aux notifications des appareils (liste)
   plan jsonb not null default '{}'::jsonb,
   relance int not null default 0,  -- minutes avant la relance si pas « fait » (0 : aucune)
   ends_at timestamptz not null,

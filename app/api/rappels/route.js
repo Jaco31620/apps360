@@ -1,15 +1,17 @@
 /*
  * Rappels — un seul point d'entrée POST { action, … }.
- *   save  : crée ou remplace le traitement de l'appareil (abonnement + rappels à venir)
- *   state : rappels du traitement (envoyés, faits)
+ *   save  : crée ou remplace le traitement (rappels à venir) ; ajoute l'appareil aux notifications s'il envoie son abonnement
+ *   state : traitement, prises faites, appareils prévenus (et si celui-ci l'est)
+ *   unsub : retire cet appareil des notifications
  *   done  : marque un rappel fait / pas fait (depuis l'app : id + clé ; depuis la notification : eid + tok)
  *   test  : notification d'essai immédiate
  *   stop  : supprime le traitement et ses rappels
- * Pas de compte : l'appareil détient l'identifiant et la clé de son traitement.
+ * Pas de compte : l'identifiant et la clé du traitement sont sur l'appareil, et dans le
+ * lien privé « Ouvrir sur un autre appareil » (plusieurs appareils pour un traitement).
  */
 import crypto from "crypto";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
-import { planOf, hashKey, pushReady, sendPush, eventToken } from "@/lib/rappelsServer";
+import { planOf, hashKey, pushReady, sendPush, eventToken, subsOf, MAX_DEVICES } from "@/lib/rappelsServer";
 import { normalizePlan, MAX_MOMENTS } from "@/lib/rappels";
 
 export const runtime = "nodejs";
@@ -32,8 +34,8 @@ export async function POST(req) {
   try {
     switch (b?.action) {
       case "save": {
-        if (!pushReady()) return fail("Les notifications ne sont pas encore configurées sur le serveur.", 503);
-        if (!okSub(b.sub)) return fail("Notifications non autorisées sur cet appareil.", 400);
+        if (b.sub && !pushReady()) return fail("Les notifications ne sont pas encore configurées sur le serveur.", 503);
+        if (b.sub && !okSub(b.sub)) return fail("Notifications non autorisées sur cet appareil.", 400);
         if (!/^[0-9a-f]{32,64}$/.test(String(b.key || ""))) return fail("Clé invalide.", 400);
         const now = Date.now();
         const events = (Array.isArray(b.events) ? b.events : []).slice(0, MAX_MOMENTS)
@@ -41,13 +43,15 @@ export async function POST(req) {
           .filter((e) => Number.isFinite(e.at) && e.at > now - 60 * 1000 && e.at < now + 100 * 24 * 3600 * 1000 && e.title);
         const plan = normalizePlan(b.plan);
         const endsAt = events.length ? Math.max(...events.map((e) => e.at)) : now;
-        const row = { sub: cleanSub(b.sub), plan, relance: plan.relance, ends_at: new Date(endsAt).toISOString(), updated_at: new Date().toISOString() };
+        const row = { plan, relance: plan.relance, ends_at: new Date(endsAt).toISOString(), updated_at: new Date().toISOString() };
         let id = null;
         if (b.id) {
           const p = await planOf(b.id, b.key);
           if (p) {
             id = p.id;
-            const { error } = await sb.from("rappels_plans").update(row).eq("id", id);
+            const subs = subsOf(p.sub);
+            if (b.sub && !subs.some((x) => x.endpoint === b.sub.endpoint)) subs.push(cleanSub(b.sub));
+            const { error } = await sb.from("rappels_plans").update({ ...row, sub: subs.slice(-MAX_DEVICES) }).eq("id", id);
             if (error) throw error;
             // rappels pas encore partis : remplacés ; l'historique (envoyés, faits) reste
             const { error: e2 } = await sb.from("rappels_events").delete().eq("plan_id", id).is("sent_at", null);
@@ -55,7 +59,7 @@ export async function POST(req) {
           }
         }
         if (!id) {
-          const { data, error } = await sb.from("rappels_plans").insert({ ...row, key_hash: hashKey(b.key) }).select("id").single();
+          const { data, error } = await sb.from("rappels_plans").insert({ ...row, sub: b.sub ? [cleanSub(b.sub)] : [], key_hash: hashKey(b.key) }).select("id").single();
           if (error) throw error;
           id = data.id;
         }
@@ -64,7 +68,7 @@ export async function POST(req) {
           const { error } = await sb.from("rappels_events").insert(rows);
           if (error) throw error;
         }
-        return Response.json({ ok: true, id, count: events.length });
+        return Response.json({ ok: true, id, count: events.length, updated_at: row.updated_at });
       }
       case "state": {
         const p = await planOf(b.id, b.key);
@@ -72,7 +76,19 @@ export async function POST(req) {
         // seules les prises marquées faites (le planning est recalculé sur l'appareil)
         const { data, error } = await sb.from("rappels_events").select("at,done_at").eq("plan_id", p.id).not("done_at", "is", null).order("at").limit(MAX_MOMENTS);
         if (error) throw error;
-        return Response.json({ subscribed: !!p.sub, events: data });
+        const subs = subsOf(p.sub);
+        return Response.json({
+          plan: p.plan, updated_at: p.updated_at, events: data,
+          devices: subs.length, here: !!b.endpoint && subs.some((x) => x.endpoint === b.endpoint),
+        });
+      }
+      case "unsub": {
+        const p = await planOf(b.id, b.key);
+        if (p && b.endpoint) {
+          const { error } = await sb.from("rappels_plans").update({ sub: subsOf(p.sub).filter((x) => x.endpoint !== b.endpoint) }).eq("id", p.id);
+          if (error) throw error;
+        }
+        return Response.json({ ok: true });
       }
       case "done": {
         const done_at = b.done === false ? null : new Date().toISOString();
