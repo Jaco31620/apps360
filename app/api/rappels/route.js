@@ -52,7 +52,9 @@ export async function POST(req) {
         let id = null;
         if (b.id) {
           const p = await planOf(b.id, b.key);
-          if (p) {
+          // jamais de nouveau traitement à la place d'une modification
+          if (!p) return fail("Ce traitement n'existe plus (arrêté sur un autre appareil ?). Rouvrez le lien privé, ou arrêtez-le ici puis recréez-le.", 404);
+          {
             id = p.id;
             const subs = subsOf(p.sub);
             const known = b.sub && subs.find((x) => x.endpoint === b.sub.endpoint);
