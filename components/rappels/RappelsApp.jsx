@@ -419,7 +419,7 @@ export default function RappelsApp() {
   );
   const shell = (children) => (
     <div className="min-h-screen bg-[#ECF7FA] text-gray-800 font-outfit">
-      <main className="max-w-xl mx-auto px-4 pt-5 pb-12 space-y-5">{header}{children}{footer}</main>
+      <main className="max-w-xl mx-auto px-4 pt-5 pb-28 space-y-5">{header}{children}{footer}</main>
     </div>
   );
 
@@ -546,6 +546,8 @@ export default function RappelsApp() {
   const { moments, warnings } = sched;
   const upcoming = moments.filter((m) => m.at > now);
   const nights = moments.filter((m) => m.night).length;
+  // réglage différent de la version enregistrée (ou rien d'enregistré) : barre « Enregistrer » toujours visible
+  const unsaved = !store?.active || JSON.stringify(normalizePlan(draft)) !== JSON.stringify(normalizePlan(store.plan));
   return shell(<>
     {Msg}
     {store?.active && remote && (
@@ -557,7 +559,7 @@ export default function RappelsApp() {
         </div>
       </div>
     )}
-    {store?.active && <p className="rounded-2xl px-4 py-3 bg-amber-50 text-amber-800 font-bold">Modification en cours : les rappels actuels continuent jusqu'à « Mettre à jour les rappels ». <button type="button" className="underline" onClick={() => { writeDraft(null); setDraft(normalizePlan(store.plan)); setRemote(false); setView("active"); }}>Annuler</button></p>}
+    {store?.active && <p className="rounded-2xl px-4 py-3 bg-amber-50 text-amber-800 font-bold">Modification en cours : rien n'est changé (ni ici ni sur les autres appareils) tant que vous n'avez pas enregistré, en bas de la page. <button type="button" className="underline" onClick={() => { writeDraft(null); setDraft(normalizePlan(store.plan)); setRemote(false); setView("active"); }}>Annuler</button></p>}
     {!store?.active && (
       <p className="text-gray-600">Réglez votre traitement : l'app calcule toutes les heures de prise et vous prévient sur ce téléphone, même app fermée.{" "}
         <button type="button" className="font-bold text-[#0E7490] underline" onClick={() => setDraft(examplePlan())}>Voir l'exemple « 3 collyres »</button></p>
@@ -615,7 +617,7 @@ export default function RappelsApp() {
       {moments.length > 40 && <button type="button" className="mt-3 text-sm font-bold text-[#0E7490]" onClick={() => setShowAll((v) => !v)}>{showAll ? "Réduire" : `Voir les ${moments.length} rappels`}</button>}
     </section>
 
-    <section className="space-y-3">
+    <section id="enregistrer" className="space-y-3 scroll-mt-4">
       <button type="button" className={`${MAIN} w-full text-lg`} disabled={busy || !upcoming.length} onClick={() => activate(true)}>
         <Bell size={20} /> {busy ? "Un instant…" : store?.active ? (store.here ? "Mettre à jour les rappels" : "Mettre à jour et activer ici") : "Activer les rappels sur cet appareil"}
       </button>
@@ -626,6 +628,16 @@ export default function RappelsApp() {
       <p className="text-xs text-gray-500">L'agenda sert de copie de secours : selon l'application d'agenda, les alertes du fichier ne sont pas toujours reprises (Google Agenda les ignore souvent).</p>
     </section>
     <Tips />
+    {unsaved && (
+      <div className="fixed bottom-0 inset-x-0 z-40 bg-amber-100 border-t-2 border-amber-300 shadow-lg">
+        <div className="max-w-xl mx-auto px-4 py-3 flex items-center gap-3">
+          <p className="flex-1 text-sm font-bold text-amber-900">{store?.active ? "Modifications non enregistrées : les autres appareils ne les voient pas encore." : "Traitement pas encore enregistré."}</p>
+          {store?.active
+            ? <button type="button" className={`${MAIN} shrink-0`} disabled={busy || !upcoming.length} onClick={() => activate(!!store.here)}><Save size={18} /> {busy ? "…" : "Enregistrer"}</button>
+            : <button type="button" className={`${MAIN} shrink-0`} onClick={() => document.getElementById("enregistrer")?.scrollIntoView({ behavior: "smooth" })}>Enregistrer ↓</button>}
+        </div>
+      </div>
+    )}
   </>);
 }
 
