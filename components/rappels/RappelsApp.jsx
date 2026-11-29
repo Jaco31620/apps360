@@ -726,6 +726,7 @@ function Tips() {
       <summary className="font-extrabold cursor-pointer">Pour ne rater aucun rappel</summary>
       <ul className="list-disc pl-5 mt-2 space-y-1">
         <li>Installez l'app sur l'écran d'accueil (menu ⋮ de Chrome → « Ajouter à l'écran d'accueil » ; sur iPhone : Partager → « Sur l'écran d'accueil », obligatoire pour les notifications).</li>
+        <li>Modifier le traitement ne change que les prises à venir : les prises passées et leurs coches restent telles quelles.</li>
         <li>Les rappels viennent d'internet : le téléphone doit avoir du réseau (4G ou Wi-Fi). Sans réseau, ils arrivent au retour du réseau.</li>
         <li>Android : Paramètres → Applications → Chrome → Batterie → « Sans restriction », pour éviter les retards.</li>
         <li>En vibreur ou en silencieux, les notifications ne sonnent pas. La nuit, utilisez le « Mode chevet » : app ouverte, téléphone branché, c'est l'app qui sonne (volume multimédia), même en vibreur.</li>
