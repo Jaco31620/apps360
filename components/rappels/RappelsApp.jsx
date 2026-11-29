@@ -603,12 +603,18 @@ export default function RappelsApp() {
 
     <section id="enregistrer" className="space-y-3 scroll-mt-4">
       <p className="text-sm text-gray-600">{upcoming.length} rappels à venir{warnings.length ? " · voir les remarques du planning ci-dessous" : ""}.</p>
-      <button type="button" className={`${MAIN} w-full text-lg`} disabled={busy || !upcoming.length} onClick={() => activate(true)}>
-        <Bell size={20} /> {busy ? "Un instant…" : store?.active ? (store.here ? "Mettre à jour les rappels" : "Mettre à jour et activer ici") : "Activer les rappels sur cet appareil"}
-      </button>
-      {store?.active && store.here
-        ? null
-        : <button type="button" className={`${LIGHT} w-full`} disabled={busy || !upcoming.length} onClick={() => activate(false)}><Save size={18} /> {store?.active ? "Enregistrer sans notification ici" : "Enregistrer sans notification ici (ordinateur…)"}</button>}
+      {store?.active ? (<>
+        {/* modification d'un traitement existant : on enregistre, cet appareil garde son état (prévenu ou non) */}
+        <button type="button" className={`${MAIN} w-full text-lg`} disabled={busy || !upcoming.length} onClick={() => activate(!!store.here)}>
+          <Save size={20} /> {busy ? "Un instant…" : "Enregistrer les modifications"}
+        </button>
+        {!store.here && <button type="button" className={`${LIGHT} w-full`} disabled={busy || !upcoming.length} onClick={() => activate(true)}><Bell size={18} /> Enregistrer et recevoir les rappels ici</button>}
+      </>) : (<>
+        <button type="button" className={`${MAIN} w-full text-lg`} disabled={busy || !upcoming.length} onClick={() => activate(true)}>
+          <Bell size={20} /> {busy ? "Un instant…" : "Activer les rappels sur cet appareil"}
+        </button>
+        <button type="button" className={`${LIGHT} w-full`} disabled={busy || !upcoming.length} onClick={() => activate(false)}><Save size={18} /> Enregistrer sans notification ici (ordinateur…)</button>
+      </>)}
       <button type="button" className={`${LIGHT} w-full`} disabled={!upcoming.length} onClick={() => downloadICS(sched.plan, upcoming)}><Download size={18} /> Télécharger pour l'agenda (.ics)</button>
       <p className="text-xs text-gray-500">L'agenda sert de copie de secours : selon l'application d'agenda, les alertes du fichier ne sont pas toujours reprises (Google Agenda les ignore souvent).</p>
     </section>
