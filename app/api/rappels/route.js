@@ -54,8 +54,13 @@ export async function POST(req) {
             const { error } = await sb.from("rappels_plans").update({ ...row, sub: subs.slice(-MAX_DEVICES) }).eq("id", id);
             if (error) throw error;
             // rappels pas encore partis : remplacés ; l'historique (envoyés, faits) reste
-            const { error: e2 } = await sb.from("rappels_events").delete().eq("plan_id", id).is("sent_at", null);
+            const { error: e2 } = await sb.from("rappels_events").delete().eq("plan_id", id).is("sent_at", null).is("done_at", null);
             if (e2) throw e2;
+            // prises déjà cochées : gardées telles quelles, pas de doublon
+            const { data: kept, error: e3 } = await sb.from("rappels_events").select("at").eq("plan_id", id).not("done_at", "is", null).gt("at", new Date(now - 60 * 1000).toISOString());
+            if (e3) throw e3;
+            const keep = new Set((kept || []).map((k) => new Date(k.at).getTime()));
+            for (let i = events.length - 1; i >= 0; i--) if (keep.has(events[i].at)) events.splice(i, 1);
           }
         }
         if (!id) {
@@ -103,7 +108,14 @@ export async function POST(req) {
           if (!p) return fail("Traitement introuvable.", 404);
           const at = new Date(b.at);
           if (!Number.isFinite(at.getTime())) return fail("Heure invalide.", 400);
-          q = sb.from("rappels_events").update({ done_at }).eq("plan_id", p.id).eq("at", at.toISOString());
+          const { data, error } = await sb.from("rappels_events").update({ done_at }).eq("plan_id", p.id).eq("at", at.toISOString()).select("id");
+          if (error) throw error;
+          // prise sans rappel en base (passée avant l'enregistrement du traitement) : on la crée, déjà « envoyée »
+          if (!data?.length && done_at && Math.abs(at.getTime() - Date.now()) < 100 * 24 * 3600 * 1000) {
+            const { error: e2 } = await sb.from("rappels_events").insert({ plan_id: p.id, at: at.toISOString(), title: "Prise", body: "", sent_at: done_at, done_at });
+            if (e2) throw e2;
+          }
+          return Response.json({ ok: true });
         }
         const { error } = await q;
         if (error) throw error;
