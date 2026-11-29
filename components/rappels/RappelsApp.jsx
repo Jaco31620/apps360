@@ -248,6 +248,7 @@ function downloadICS(plan, moments) {
 export default function RappelsApp() {
   const [store, setStore] = useState(null); // { plan, id, key, active, done }
   const [draft, setDraft] = useState(null);
+  const [base, setBase] = useState(null); // réglage de départ, pour un traitement pas encore enregistré (null : déjà modifié)
   const [view, setView] = useState("edit");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null); // { ok, text }
@@ -284,8 +285,9 @@ export default function RappelsApp() {
     if (s?.plan) {
       setStore(s);
       if (d?.plan && (!s.active || d.editing)) { setDraft(normalizePlan(d.plan)); setView("edit"); }
-      else { setDraft(normalizePlan(s.plan)); setView(s.active ? "active" : "edit"); }
-    } else setDraft(d?.plan ? normalizePlan(d.plan) : defaultPlan());
+      else { const p = normalizePlan(s.plan); setDraft(p); setView(s.active ? "active" : "edit"); if (!s.active) setBase(JSON.stringify(p)); }
+    } else if (d?.plan) setDraft(normalizePlan(d.plan));
+    else { const p = normalizePlan(defaultPlan()); setDraft(p); setBase(JSON.stringify(p)); }
     const i = setInterval(() => setNow(Date.now()), 30 * 1000);
     return () => clearInterval(i);
   }, []);
@@ -297,8 +299,10 @@ export default function RappelsApp() {
   useEffect(() => {
     if (!draft || view !== "edit") return;
     if (!touched.current) { touched.current = true; return; } // pas au chargement
+    // pas encore touché (formulaire de départ) : rien à garder
+    if (!live.current?.active && base !== null && JSON.stringify(normalizePlan(draft)) === base) { writeDraft(null); return; }
     writeDraft({ plan: draft, editing: !!live.current?.active });
-  }, [draft, view]);
+  }, [draft, view, base]);
 
   const save = useCallback((patch) => {
     setStore((s) => { const n = { ...(s || {}), ...patch }; write(n); return n; });
@@ -413,17 +417,23 @@ export default function RappelsApp() {
   const stopHere = async () => {
     setBusy(true);
     try { await api({ action: "unsub", id: store.id, key: store.key, endpoint: await currentEndpoint() }); } catch (e) { /* oublié localement quand même */ }
-    save({ active: false, id: null, key: null, done: {}, here: false });
-    setView("edit"); setBusy(false); setPanel(null);
-    setMsg({ ok: true, text: "Cet appareil ne suit plus ce traitement. Les autres appareils continuent d'être prévenus." });
+    // formulaire vierge : réenregistrer l'ancien réglage créerait un second traitement
+    const p = normalizePlan(defaultPlan());
+    save({ active: false, id: null, key: null, done: {}, here: false, plan: p });
+    writeDraft(null); setDraft(p); setBase(JSON.stringify(p));
+    setView("edit"); setBusy(false); setPanel(null); window.scrollTo(0, 0);
+    setMsg({ ok: true, text: "Cet appareil ne suit plus ce traitement. Les autres appareils continuent d'être prévenus. Pour le retrouver ici : rouvrez le lien privé." });
   };
   const stopAll = async () => {
     if (!confirm("Arrêter tous les rappels de ce traitement, sur tous les appareils ?")) return;
     setBusy(true);
     try { await api({ action: "stop", id: store.id, key: store.key }); } catch (e) { /* supprimé localement quand même */ }
     save({ active: false, id: null, key: null, done: {}, here: false });
-    setView("edit"); setBusy(false); setPanel(null);
-    setMsg({ ok: true, text: "Rappels arrêtés sur tous les appareils." });
+    // le réglage reste affiché, comme modèle pour un prochain traitement
+    const p = normalizePlan(store.plan);
+    writeDraft(null); setDraft(p); setBase(JSON.stringify(p));
+    setView("edit"); setBusy(false); setPanel(null); window.scrollTo(0, 0);
+    setMsg({ ok: true, text: "Rappels arrêtés sur tous les appareils. Le réglage reste affiché si vous voulez en repartir." });
   };
   const toggle = async (m, ok) => {
     save({ done: { ...(store.done || {}), [m.at]: ok || undefined } });
@@ -604,7 +614,9 @@ export default function RappelsApp() {
   const upcoming = moments.filter((m) => m.at > now);
   const nights = moments.filter((m) => m.night).length;
   // réglage différent de la version enregistrée (ou rien d'enregistré) : barre « Enregistrer » toujours visible
-  const unsaved = !store?.active || JSON.stringify(normalizePlan(draft)) !== JSON.stringify(normalizePlan(store.plan));
+  const unsaved = store?.active
+    ? JSON.stringify(normalizePlan(draft)) !== JSON.stringify(normalizePlan(store.plan))
+    : base === null || JSON.stringify(normalizePlan(draft)) !== base;
   return shell(<>
     {Msg}
     {store?.active && remote && (
