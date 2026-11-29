@@ -17,7 +17,7 @@ self.addEventListener("push", (e) => {
     silent: !!d.silent,
     icon: "/icons/rappels-192.png",
     badge: "/icons/rappels-badge.png",
-    data: { eid: d.eid, tok: d.tok },
+    data: { eid: d.eid, tok: d.tok, at: d.at },
     actions: d.eid ? [{ action: "done", title: "✓ Fait" }] : [],
   };
   if (!d.silent) opts.vibrate = [400, 200, 400, 200, 400];
@@ -40,8 +40,13 @@ self.addEventListener("notificationclick", (e) => {
     e.waitUntil(markDone(data).then(() => self.clients.matchAll({ type: "window" }).then((cs) => cs.forEach((c) => c.postMessage({ rappels: "done" })))));
     return;
   }
+  // écran « Prise » de l'app : traitement à appliquer, heure, bouton « C'est fait »
+  const prise = data.at ? { at: data.at, e: data.eid, t: data.tok } : null;
+  const url = prise ? `/rappels?prise=${prise.at}&e=${prise.e}&t=${prise.t}` : "/rappels";
   e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((cs) => {
     const c = cs.find((w) => new URL(w.url).pathname.startsWith("/rappels"));
-    return c ? c.focus() : self.clients.openWindow("/rappels");
+    if (!c) return self.clients.openWindow(url);
+    if (prise) c.postMessage({ rappels: "open", prise });
+    return c.focus();
   }));
 });

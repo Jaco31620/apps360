@@ -239,6 +239,7 @@ export default function RappelsApp() {
   const [now, setNow] = useState(Date.now());
   const [showAll, setShowAll] = useState(false);
   const [panel, setPanel] = useState(null); // "link" | "stop"
+  const [prise, setPrise] = useState(null); // écran « Prise » ouvert depuis une notification { at, e, t }
   const [copied, setCopied] = useState(false);
   const live = useRef(null);
 
@@ -253,6 +254,12 @@ export default function RappelsApp() {
         write(s);
         setMsg({ ok: true, text: "Traitement ouvert. Pour être prévenu aussi sur cet appareil : « Activer ici »." });
       }
+    }
+    // clic sur une notification : ?prise=<instant>&e=<rappel>&t=<jeton>
+    const q = new URLSearchParams(window.location.search);
+    if (q.get("prise")) {
+      setPrise({ at: Number(q.get("prise")), e: q.get("e"), t: q.get("t") });
+      window.history.replaceState(null, "", window.location.pathname);
     }
     if (s?.plan) {
       setStore(s); setDraft(normalizePlan(s.plan)); setView(s.active ? "active" : "edit");
@@ -285,14 +292,19 @@ export default function RappelsApp() {
     } catch (e) { /* hors ligne : on garde l'état local */ }
   }, [save]);
   useEffect(() => {
-    if (view !== "active") return;
+    const onOpen = (e) => { if (e.data?.rappels === "open" && e.data.prise) { setPrise(e.data.prise); setNow(Date.now()); window.scrollTo(0, 0); } };
+    navigator.serviceWorker?.addEventListener("message", onOpen);
+    return () => navigator.serviceWorker?.removeEventListener("message", onOpen);
+  }, []);
+  useEffect(() => {
+    if (view !== "active" && !prise) return;
     sync();
     const back = () => { if (document.visibilityState === "visible") { setNow(Date.now()); sync(); } };
     const onMsg = (e) => { if (e.data?.rappels) sync(); };
     document.addEventListener("visibilitychange", back);
     navigator.serviceWorker?.addEventListener("message", onMsg);
     return () => { document.removeEventListener("visibilitychange", back); navigator.serviceWorker?.removeEventListener("message", onMsg); };
-  }, [view, sync]);
+  }, [view, sync, prise]);
 
   if (!draft) return <div className="min-h-screen bg-[#ECF7FA]" />;
 
@@ -386,6 +398,44 @@ export default function RappelsApp() {
       <main className="max-w-xl mx-auto px-4 pt-5 pb-12 space-y-5">{header}{children}{footer}</main>
     </div>
   );
+
+  /* --- écran « Prise » (clic sur une notification) --- */
+  if (prise) {
+    const m = activeSched?.moments.find((x) => x.at === prise.at);
+    const ok = !!store?.done?.[prise.at];
+    const diff = Math.round((now - prise.at) / MIN);
+    const confirmDone = async () => {
+      if (m && store?.id) return toggle(m, true);
+      save({ done: { ...(store?.done || {}), [prise.at]: true } });
+      try { await api({ action: "done", eid: prise.e, tok: prise.t }); } catch (e) { /* hors ligne */ }
+    };
+    const others = (activeSched?.moments || []).filter((x) => x.at !== prise.at && x.at <= now && x.at > now - 6 * 60 * MIN && !store?.done?.[x.at]);
+    return shell(<>
+      <section className={`${card} text-center`}>
+        <p className="text-sm font-bold text-gray-500 capitalize">{fmtDay(prise.at)}</p>
+        <p className="text-6xl font-extrabold tabular-nums text-[#164E63] mt-1">{fmtTime(prise.at)}</p>
+        <p className="font-bold text-gray-500 mt-1">{diff > 1 ? `il y a ${fmtLeft(diff * MIN)}` : diff < -1 ? `dans ${fmtLeft(-diff * MIN)}` : "maintenant"}</p>
+        <div className="mt-5 space-y-3 text-left">
+          {m ? m.items.map((i) => (
+            <div key={i.id} className="rounded-2xl p-4 bg-[#F4FAFC]" style={{ borderLeft: `8px solid ${i.color}` }}>
+              <p className="text-2xl font-extrabold">{i.name}</p>
+              {i.dose && <p className="text-xl font-bold text-gray-700 mt-1">{i.dose}</p>}
+            </div>
+          )) : <p className="text-lg font-bold text-center">Prise prévue à {fmtTime(prise.at)}.</p>}
+        </div>
+        {ok
+          ? <p className="mt-6 rounded-full bg-emerald-500 text-white text-xl font-extrabold py-4 flex items-center justify-center gap-2"><Check size={24} /> C'est fait, c'est noté</p>
+          : <button type="button" className={`${MAIN} w-full text-xl py-4 mt-6`} onClick={confirmDone}><Check size={24} /> C'est fait</button>}
+      </section>
+      {others.length > 0 && (
+        <section className={card}>
+          <h2 className="font-extrabold text-orange-600 mb-1">Autres prises pas encore marquées faites</h2>
+          <Planning moments={others} done={store?.done} onToggle={store?.id ? toggle : null} now={now} compact />
+        </section>
+      )}
+      <button type="button" className={`${LIGHT} w-full`} onClick={() => setPrise(null)}>Voir le planning</button>
+    </>);
+  }
 
   /* --- traitement actif --- */
   if (view === "active" && store?.active && activeSched) {
@@ -550,7 +600,7 @@ function Tips() {
         <li>Android : Paramètres → Applications → Chrome → Batterie → « Sans restriction », pour éviter les retards.</li>
         <li>Mode « Ne pas déranger » ou « Sommeil » : il coupe le son. Autorisez Chrome (ou l'app) dans ses exceptions si vous voulez être réveillé.</li>
         <li>Le son est celui des notifications du téléphone. Faites un essai sonore, téléphone verrouillé.</li>
-        <li>Le bouton « ✓ Fait » de la notification note la prise et évite la relance.</li>
+        <li>Touchez la notification : l'app affiche le traitement à appliquer et le bouton « C'est fait ». Le bouton « ✓ Fait » de la notification note aussi la prise, sans ouvrir l'app, et évite la relance.</li>
       </ul>
     </details>
   );
