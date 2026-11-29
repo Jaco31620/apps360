@@ -248,6 +248,8 @@ export default function RappelsApp() {
   const [prise, setPrise] = useState(null); // écran « Prise » ouvert depuis une notification { at, e, t }
   const [copied, setCopied] = useState(false);
   const live = useRef(null);
+  const viewRef = useRef("edit");
+  const [remote, setRemote] = useState(false); // modifié sur un autre appareil pendant une modification ici
 
   useEffect(() => {
     let s = read();
@@ -278,6 +280,7 @@ export default function RappelsApp() {
     return () => clearInterval(i);
   }, []);
   live.current = store;
+  viewRef.current = view;
 
   // chaque changement du réglage est gardé sur l'appareil
   const touched = useRef(false);
@@ -307,6 +310,7 @@ export default function RappelsApp() {
       // modifié depuis un autre appareil : on reprend sa version
       const patch = r.updated_at && r.updated_at !== s.updated && r.plan?.items ? { plan: r.plan, updated: r.updated_at } : {};
       save({ done, here: !!r.here, devices: r.devices || 0, ...patch });
+      if (patch.plan && viewRef.current === "edit") setRemote(true);
     } catch (e) { /* hors ligne : on garde l'état local */ }
   }, [save]);
   useEffect(() => {
@@ -315,14 +319,15 @@ export default function RappelsApp() {
     return () => navigator.serviceWorker?.removeEventListener("message", onOpen);
   }, []);
   useEffect(() => {
-    if (view !== "active" && !prise) return;
+    // aussi pendant une modification : savoir si un autre appareil a changé le traitement
+    if (view !== "active" && !prise && !store?.active) return;
     sync();
     const back = () => { if (document.visibilityState === "visible") { setNow(Date.now()); sync(); } };
     const onMsg = (e) => { if (e.data?.rappels) sync(); };
     document.addEventListener("visibilitychange", back);
     navigator.serviceWorker?.addEventListener("message", onMsg);
     return () => { document.removeEventListener("visibilitychange", back); navigator.serviceWorker?.removeEventListener("message", onMsg); };
-  }, [view, sync, prise]);
+  }, [view, sync, prise, store?.active]);
 
   if (!draft) return <div className="min-h-screen bg-[#ECF7FA]" />;
 
@@ -344,7 +349,7 @@ export default function RappelsApp() {
       const r = await api({ action: "save", id: store?.id, key, sub, plan, events });
       save({ plan, id: r.id, key, active: true, updated: r.updated_at, here: notify || !!store?.here, done: store?.id === r.id ? store.done || {} : {} });
       writeDraft(null);
-      setView("active"); window.scrollTo(0, 0);
+      setRemote(false); setView("active"); window.scrollTo(0, 0);
       setMsg({ ok: true, text: notify ? `${r.count} rappels programmés. Faites un essai pour vérifier le son.` : `${r.count} rappels enregistrés. Pour les recevoir sur un téléphone : « Ouvrir sur un autre appareil ».` });
     } catch (e) { setMsg({ ok: false, text: e.message }); }
     setBusy(false);
@@ -543,7 +548,16 @@ export default function RappelsApp() {
   const nights = moments.filter((m) => m.night).length;
   return shell(<>
     {Msg}
-    {store?.active && <p className="rounded-2xl px-4 py-3 bg-amber-50 text-amber-800 font-bold">Modification en cours : les rappels actuels continuent jusqu'à « Mettre à jour les rappels ». <button type="button" className="underline" onClick={() => { writeDraft(null); setDraft(normalizePlan(store.plan)); setView("active"); }}>Annuler</button></p>}
+    {store?.active && remote && (
+      <div className="rounded-2xl px-4 py-3 bg-sky-50 text-sky-900 font-bold space-y-2">
+        <p>Ce traitement a été modifié sur un autre appareil depuis que vous l'avez ouvert ici.</p>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="rounded-full bg-[#0E7490] text-white px-4 py-2" onClick={() => { writeDraft(null); setDraft(normalizePlan(store.plan)); setRemote(false); setView("active"); window.scrollTo(0, 0); }}>Voir la nouvelle version</button>
+          <button type="button" className="rounded-full border border-sky-300 px-4 py-2" onClick={() => setRemote(false)}>Garder mes modifications</button>
+        </div>
+      </div>
+    )}
+    {store?.active && <p className="rounded-2xl px-4 py-3 bg-amber-50 text-amber-800 font-bold">Modification en cours : les rappels actuels continuent jusqu'à « Mettre à jour les rappels ». <button type="button" className="underline" onClick={() => { writeDraft(null); setDraft(normalizePlan(store.plan)); setRemote(false); setView("active"); }}>Annuler</button></p>}
     {!store?.active && (
       <p className="text-gray-600">Réglez votre traitement : l'app calcule toutes les heures de prise et vous prévient sur ce téléphone, même app fermée.{" "}
         <button type="button" className="font-bold text-[#0E7490] underline" onClick={() => setDraft(examplePlan())}>Voir l'exemple « 3 collyres »</button></p>
