@@ -7,12 +7,12 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowUp, ArrowDown, Trash2, Plus, Bell, BellOff, Download, Check, Pencil } from "lucide-react";
+import { ArrowUp, ArrowDown, Trash2, Plus, Bell, BellOff, Download, Check, Pencil, Copy } from "lucide-react";
 import AppIcon from "@/components/AppIcon";
 import DateInput from "@/components/DateInput";
 import ContactLink from "@/components/ContactLink";
 import {
-  buildSchedule, defaultPlan, examplePlan, newItem, normalizePlan, spreadTimes, toICS, momentText, momentSilent,
+  buildSchedule, defaultPlan, examplePlan, newItem, duplicateItem, addDuration, nextHalfHour, DURATIONS, normalizePlan, spreadTimes, toICS, momentText, momentSilent,
   EVERY, NIGHT_EVERY, GAPS, RELANCES, MAX_ITEMS, fmtEvery, fmtTime, dayKey, parseLocal, toLocalInput, MIN,
 } from "@/lib/rappels";
 
@@ -30,6 +30,7 @@ const MAIN = `${btn} bg-[#0E7490] hover:bg-[#155E75] text-white`;
 const LIGHT = `${btn} bg-white border border-gray-300 text-gray-800`;
 
 const fmtDay = (t) => new Date(t).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+const fmtShort = (t) => `${new Date(t).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" })} ${fmtTime(t)}`;
 const fmtWhen = (t) => `${fmtDay(t)} à ${fmtTime(t)}`;
 const randomKey = () => Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(16).padStart(2, "0")).join("");
 const b64 = (s) => { const p = "=".repeat((4 - (s.length % 4)) % 4); const r = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(r, (c) => c.charCodeAt(0)); };
@@ -92,13 +93,26 @@ function Choice({ value, options, onChange }) {
   );
 }
 
-function ItemEditor({ item, index, count, plan, onChange, onMove, onRemove }) {
+function ItemEditor({ item, index, count, plan, period, onChange, onMove, onRemove, onDuplicate }) {
   const set = (patch) => onChange({ ...item, ...patch });
+  // changer le début garde la durée
+  const setStart = (start) => {
+    const d = parseLocal(item.end) - parseLocal(item.start);
+    set({ start, end: d > 0 ? toLocalInput(new Date(parseLocal(start) + d)) : addDuration(start, 48) });
+  };
   return (
     <div className="rounded-2xl border border-gray-200 p-3 space-y-3" style={{ borderLeft: `6px solid ${item.color}` }}>
       <div className="flex gap-2">
         <input className={`${box} flex-1 min-w-0 font-bold`} value={item.name} maxLength={40} onChange={(e) => set({ name: e.target.value })} aria-label="Nom du produit" />
         <input className={`${box} w-32 shrink-0`} value={item.dose} maxLength={40} placeholder="1 goutte" onChange={(e) => set({ dose: e.target.value })} aria-label="Dose" />
+      </div>
+      <Field label="Début (première prise)"><DateTime value={item.start} onChange={setStart} /></Field>
+      <Field label="Fin"><DateTime value={item.end} onChange={(end) => set({ end })} /></Field>
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="text-gray-500">Durée :</span>
+        {DURATIONS.map(([d, l]) => (
+          <button key={d} type="button" className="px-3 py-1 rounded-full border border-gray-300 font-bold" onClick={() => set({ end: addDuration(item.start, d) })}>{l}</button>
+        ))}
       </div>
       <Choice value={item.kind} onChange={(kind) => set({ kind })} options={[["every", "Toutes les…"], ["times", "À heures fixes"]]} />
       {item.kind === "every" ? (
@@ -134,7 +148,9 @@ function ItemEditor({ item, index, count, plan, onChange, onMove, onRemove }) {
           </div>
         </div>
       )}
-      <div className="flex gap-1 justify-end text-gray-500">
+      <div className="flex gap-1 items-center justify-end text-gray-500">
+        <span className="mr-auto text-sm">{period ? `${period.count} prise${period.count > 1 ? "s" : ""}` : ""}</span>
+        <button type="button" className="p-2 disabled:opacity-30" disabled={count >= MAX_ITEMS} aria-label="Dupliquer (suite du traitement)" title="Dupliquer : la copie démarre à la fin de celui-ci" onClick={onDuplicate}><Copy size={18} /></button>
         <button type="button" className="p-2 disabled:opacity-30" disabled={index === 0} aria-label="Monter (prioritaire)" onClick={() => onMove(-1)}><ArrowUp size={18} /></button>
         <button type="button" className="p-2 disabled:opacity-30" disabled={index === count - 1} aria-label="Descendre" onClick={() => onMove(1)}><ArrowDown size={18} /></button>
         <button type="button" className="p-2 disabled:opacity-30" disabled={count === 1} aria-label="Supprimer ce produit" onClick={onRemove}><Trash2 size={18} /></button>
@@ -251,8 +267,8 @@ export default function RappelsApp() {
   const setPlan = (patch) => setDraft((p) => ({ ...p, ...patch }));
   const setItem = (i, it) => setPlan({ items: draft.items.map((x, j) => (j === i ? it : x)) });
   const moveItem = (i, d) => { const items = [...draft.items]; [items[i], items[i + d]] = [items[i + d], items[i]]; setPlan({ items }); };
-  const startMs = parseLocal(draft.start);
-  const setDuration = (h) => Number.isFinite(startMs) && setPlan({ end: toLocalInput(new Date(startMs + h * 60 * MIN)) });
+  const addItem = () => setPlan({ items: [...draft.items, newItem(draft.items.length, draft.items[0]?.start || nextHalfHour())] });
+  const dupItem = (i) => { const items = [...draft.items]; items.splice(i + 1, 0, duplicateItem(draft.items[i], draft.items.length)); setPlan({ items }); };
 
   const activate = async () => {
     setBusy(true); setMsg(null);
@@ -261,7 +277,7 @@ export default function RappelsApp() {
       const { plan, moments } = buildSchedule(draft);
       const t = Date.now();
       const events = moments.filter((m) => m.at > t).map((m) => ({ at: new Date(m.at).toISOString(), ...momentText(m), silent: momentSilent(m, plan) }));
-      if (!events.length) throw new Error("Aucun rappel à venir : vérifiez la première prise et la fin.");
+      if (!events.length) throw new Error("Aucun rappel à venir : vérifiez le début et la fin de chaque produit.");
       const key = store?.key || randomKey();
       const r = await api({ action: "save", id: store?.id, key, sub, plan, events });
       save({ plan, id: r.id, key, active: true, done: store?.id === r.id ? store.done || {} : {} });
@@ -377,17 +393,6 @@ export default function RappelsApp() {
 
     <section className={`${card} space-y-4`}>
       <Field label="Nom du traitement"><input className={input} value={draft.name} maxLength={60} onChange={(e) => setPlan({ name: e.target.value })} /></Field>
-      <Field label="Première prise"><DateTime value={draft.start} onChange={(start) => {
-        const d = parseLocal(draft.end) - parseLocal(draft.start);
-        setPlan({ start, end: Number.isFinite(d) && d > 0 ? toLocalInput(new Date(parseLocal(start) + d)) : draft.end });
-      }} /></Field>
-      <Field label="Fin du traitement"><DateTime value={draft.end} onChange={(end) => setPlan({ end })} /></Field>
-      <div className="flex flex-wrap gap-2 text-sm">
-        <span className="text-gray-500 self-center">Durée :</span>
-        {[[24, "24 h"], [48, "48 h"], [72, "3 jours"], [168, "7 jours"], [336, "14 jours"]].map(([h, l]) => (
-          <button key={h} type="button" className="px-3 py-1 rounded-full border border-gray-300 font-bold" onClick={() => setDuration(h)}>{l}</button>
-        ))}
-      </div>
       <div className="grid grid-cols-2 gap-2">
         <Field label="Journée : début"><input type="time" className={input} value={draft.dayFrom} onChange={(e) => e.target.value && setPlan({ dayFrom: e.target.value })} /></Field>
         <Field label="Journée : fin"><input type="time" className={input} value={draft.dayTo} onChange={(e) => e.target.value && setPlan({ dayTo: e.target.value })} /></Field>
@@ -398,11 +403,11 @@ export default function RappelsApp() {
     <section className={`${card} space-y-3`}>
       <h2 className="text-xl font-extrabold">Produits</h2>
       {draft.items.map((it, i) => (
-        <ItemEditor key={it.id} item={it} index={i} count={draft.items.length} plan={draft}
-          onChange={(x) => setItem(i, x)} onMove={(d) => moveItem(i, d)} onRemove={() => setPlan({ items: draft.items.filter((_, j) => j !== i) })} />
+        <ItemEditor key={it.id} item={it} index={i} count={draft.items.length} plan={draft} period={sched.periods?.[it.id]}
+          onChange={(x) => setItem(i, x)} onMove={(d) => moveItem(i, d)} onRemove={() => setPlan({ items: draft.items.filter((_, j) => j !== i) })} onDuplicate={() => dupItem(i)} />
       ))}
       {draft.items.length < MAX_ITEMS && (
-        <button type="button" className={LIGHT} onClick={() => setPlan({ items: [...draft.items, newItem(draft.items.length)] })}><Plus size={18} /> Ajouter un produit</button>
+        <button type="button" className={LIGHT} onClick={addItem}><Plus size={18} /> Ajouter un produit</button>
       )}
       <Field label="Écart minimum entre deux produits" hint="Le premier de la liste garde ses heures ; les suivants sont décalés si besoin.">
         <select className={input} value={draft.gap} onChange={(e) => setPlan({ gap: +e.target.value })}>
@@ -426,6 +431,14 @@ export default function RappelsApp() {
       <h2 className="text-xl font-extrabold">Planning</h2>
       <p className="text-gray-600 mb-3">{moments.length} rappels{nights ? `, dont ${nights} la nuit 🌙` : ""}{upcoming.length < moments.length ? ` · ${upcoming.length} à venir` : ""}.</p>
       {warnings.map((w) => <p key={w} className="text-orange-600 font-bold mb-2">{w}</p>)}
+      <ul className="mb-4 space-y-1 text-sm">
+        {sched.plan.items.filter((i) => sched.periods?.[i.id]).map((i) => (
+          <li key={i.id} className="flex gap-2 items-baseline">
+            <span className="w-3 h-3 rounded-full shrink-0 self-center" style={{ background: i.color }} />
+            <span><b>{i.name}</b> : du {fmtShort(sched.periods[i.id].start)} au {fmtShort(sched.periods[i.id].end)}</span>
+          </li>
+        ))}
+      </ul>
       <Planning moments={showAll ? moments : moments.slice(0, 40)} />
       {moments.length > 40 && <button type="button" className="mt-3 text-sm font-bold text-[#0E7490]" onClick={() => setShowAll((v) => !v)}>{showAll ? "Réduire" : `Voir les ${moments.length} rappels`}</button>}
     </section>

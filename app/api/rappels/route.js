@@ -25,7 +25,7 @@ export async function POST(req) {
   let b;
   try {
     const text = await req.text();
-    if (text.length > 600000) return fail("Trop de données.", 413);
+    if (text.length > 2000000) return fail("Trop de données.", 413);
     b = JSON.parse(text);
   } catch (e) { return fail("Requête invalide.", 400); }
   const sb = getSupabaseAdmin();
@@ -38,7 +38,7 @@ export async function POST(req) {
         const now = Date.now();
         const events = (Array.isArray(b.events) ? b.events : []).slice(0, MAX_MOMENTS)
           .map((e) => ({ at: new Date(e?.at).getTime(), title: str(e?.title, 160), body: str(e?.body, 400), silent: !!e?.silent }))
-          .filter((e) => Number.isFinite(e.at) && e.at > now - 60 * 1000 && e.at < now + 40 * 24 * 3600 * 1000 && e.title);
+          .filter((e) => Number.isFinite(e.at) && e.at > now - 60 * 1000 && e.at < now + 100 * 24 * 3600 * 1000 && e.title);
         const plan = normalizePlan(b.plan);
         const endsAt = events.length ? Math.max(...events.map((e) => e.at)) : now;
         const row = { sub: cleanSub(b.sub), plan, relance: plan.relance, ends_at: new Date(endsAt).toISOString(), updated_at: new Date().toISOString() };
@@ -69,7 +69,8 @@ export async function POST(req) {
       case "state": {
         const p = await planOf(b.id, b.key);
         if (!p) return Response.json({ gone: true });
-        const { data, error } = await sb.from("rappels_events").select("id,at,sent_at,done_at").eq("plan_id", p.id).order("at").limit(MAX_MOMENTS + 500);
+        // seules les prises marquées faites (le planning est recalculé sur l'appareil)
+        const { data, error } = await sb.from("rappels_events").select("at,done_at").eq("plan_id", p.id).not("done_at", "is", null).order("at").limit(MAX_MOMENTS);
         if (error) throw error;
         return Response.json({ subscribed: !!p.sub, events: data });
       }

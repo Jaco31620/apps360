@@ -1,10 +1,10 @@
 import { describe, it, expect } from "vitest";
 import { buildSchedule, examplePlan, fmtTime, itemTimes, normalizePlan, spreadTimes, toICS, isNight, parseLocal } from "@/lib/rappels";
 
-const plan = (patch = {}) => ({
-  ...examplePlan(new Date(2026, 10, 29, 15, 50).getTime()),
-  start: "2026-11-29T16:00", end: "2026-12-01T16:00", ...patch,
-});
+const plan = ({ start = "2026-11-29T16:00", end = "2026-12-01T16:00", ...patch } = {}) => {
+  const p = { ...examplePlan(new Date(2026, 10, 29, 15, 50).getTime()), ...patch };
+  return { ...p, items: p.items.map((i) => ({ ...i, start, end })) };
+};
 const timesOf = (s, name) => s.moments.filter((m) => m.items.some((i) => i.name === name)).map((m) => `${new Date(m.at).getDate()} ${fmtTime(m.at)}`);
 
 describe("rappels — planning", () => {
@@ -48,15 +48,21 @@ describe("rappels — planning", () => {
     expect(spreadTimes(3, "08:00", "20:00")).toEqual(["08:00", "14:00", "20:00"]);
   });
 
+  it("ancienne forme (une période pour tout le traitement) reprise", () => {
+    const p = normalizePlan({ start: "2026-11-29T16:00", end: "2026-12-01T16:00", items: [{ name: "A" }] });
+    expect(p.items[0].start).toBe("2026-11-29T16:00");
+    expect(p.items[0].end).toBe("2026-12-01T16:00");
+  });
+
   it("fin avant le début : aucun rappel", () => {
     const s = buildSchedule(plan({ end: "2026-11-29T15:00" }));
     expect(s.moments).toEqual([]);
-    expect(s.warnings.length).toBe(1);
+    expect(s.warnings.length).toBe(3); // un avertissement par produit
   });
 
   it("heures fixes hors période ignorées", () => {
     const p = normalizePlan(plan());
-    const t = itemTimes(p.items[2], p, parseLocal(p.start), parseLocal(p.end));
+    const t = itemTimes(p.items[2], p, parseLocal(p.items[2].start), parseLocal(p.items[2].end));
     expect(t.length).toBe(9); // 16h et 20h le 29, 4 le 30, 8h, 12h et 16h le 1er
   });
 
@@ -66,5 +72,32 @@ describe("rappels — planning", () => {
     expect(ics.startsWith("BEGIN:VCALENDAR")).toBe(true);
     expect(ics.match(/BEGIN:VEVENT/g).length).toBe(s.moments.length);
     for (const line of ics.split("\r\n")) expect(new TextEncoder().encode(line).length).toBeLessThanOrEqual(75);
+  });
+});
+
+describe("rappels — périodes par produit", () => {
+  const base = { name: "T", dayFrom: "07:00", dayTo: "22:00", gap: 15 };
+  it("chaque produit a sa période ; l'écart ne s'applique que pendant le chevauchement", () => {
+    const s = buildSchedule({ ...base, items: [
+      { id: "a", name: "A", kind: "every", day: 60, night: 120, start: "2026-11-29T16:00", end: "2026-12-01T16:00" },
+      { id: "b", name: "B", kind: "times", times: ["08:00", "12:00", "16:00", "20:00"], start: "2026-11-29T16:00", end: "2026-12-29T16:00" },
+    ] });
+    const b = timesOf(s, "B");
+    expect(b[0]).toBe("29 16:15"); // décalé tant que A tourne
+    expect(b).toContain("2 08:00"); // A terminé : heure normale
+    expect(s.periods.b.count).toBe(b.length);
+    expect(new Date(s.moments[s.moments.length - 1].at).getDate()).toBe(29);
+  });
+  it("dupliquer : la copie démarre à la fin, même durée", async () => {
+    const { duplicateItem } = await import("@/lib/rappels");
+    const c = duplicateItem({ id: "a", name: "A", start: "2026-11-29T08:00", end: "2026-12-06T08:00" }, 1);
+    expect(c.start).toBe("2026-12-06T08:00");
+    expect(c.end).toBe("2026-12-13T08:00");
+  });
+  it("1 mois toutes les heures : rapide et complet", () => {
+    const t = Date.now();
+    const s = buildSchedule({ ...base, items: [0, 1, 2].map((i) => ({ id: `x${i}`, name: `X${i}`, kind: "every", day: 60, night: 60, start: "2026-11-29T16:00", end: "2026-12-29T16:00" })) });
+    expect(s.moments.length).toBeGreaterThan(2000);
+    expect(Date.now() - t).toBeLessThan(1500);
   });
 });
