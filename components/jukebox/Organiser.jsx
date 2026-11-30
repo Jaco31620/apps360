@@ -33,6 +33,7 @@ import GuestShare from "./GuestShare";
 import { JoinForm, AccessPanel, useJoinPass } from "./Access";
 import RoleNav from "./RoleNav";
 import SoireeSwitch from "@/components/SoireeSwitch";
+import { jukeboxFromClicclac } from "@/components/soireeAccess";
 import { useBackClose } from "./useBackClose";
 import { BlindPanel } from "./Blind";
 import Participant from "./Participant";
@@ -124,6 +125,14 @@ export default function Organiser({ code }) {
   useLive(code, refresh, { ctl: true, fast: 1500, slow: data?.blind?.on ? 1500 : 6000, hiddenPause: !canPlay, enabled: !missing, mode: veille });
   refreshRef.current = refresh;
   const passError = useJoinPass(code, refresh); // QR « Ajouter un appareil »
+  // sans accès régie : ceux de l'album Clic-Clac relié par le super-admin suffisent
+  const [viaCc, setViaCc] = useState(null); // null : pas essayé ; true : en cours ; false : fait
+  useEffect(() => {
+    const album = data?.session?.photos?.album;
+    if (!data || data.admin || !album || viaCc !== null) return;
+    setViaCc(true);
+    jukeboxFromClicclac(code, album).then(async (t) => { if (t) await refresh(); setViaCc(false); });
+  }, [data, code, refresh, viaCc]);
 
   const engine = usePlayerEngine({ code, data, act, enabled: !!data?.admin && canPlay, kind: "pc", resumeOnShow: device.phone, quiet: veille === "stopped" }); // un téléphone lecteur compte comme un ordinateur
   // activité : l'état de la soirée change (titre, file, lecture / pause…), ou la musique joue
@@ -154,6 +163,7 @@ export default function Organiser({ code }) {
 
   if (missing) return <Center><ClosedMessage code={code} missing={missing} /></Center>;
   if (!data) return <Center>Chargement…</Center>;
+  if (!data.admin && viaCc) return <Center><p className="text-white/70">Connexion…</p></Center>;
   if (!data.admin) return <Center><JoinForm code={code} name={data.session.name} onJoined={refresh} error={passError} /></Center>;
 
   const { session, now, queue, playback: pb } = data;

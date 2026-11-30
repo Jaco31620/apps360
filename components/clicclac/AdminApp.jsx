@@ -15,6 +15,7 @@ import TvLink from "@/components/jukebox/TvLink";
 import PhoneLink from "./PhoneLink";
 import RoleNav from "./RoleNav";
 import SoireeSwitch from "@/components/SoireeSwitch";
+import { clicclacFromJukebox } from "@/components/soireeAccess";
 import { makeZip } from "./zip";
 import { api, adminToken, superToken, storage, joinFromHash, syncPhotos, formatBytes, formatDate } from "./client";
 import { FRAMES, FILTERS, CROPS, MAX_FRAME_TEXT, MAX_NAME } from "@/lib/clicclac/settings";
@@ -36,8 +37,12 @@ export default function AdminApp({ code }) {
   const photosRef = useRef([]);
 
   useEffect(() => {
+    // sans accès : ceux de la soirée Jukebox reliée à l'album (super-admin) suffisent
+    const viaJukebox = async () => {
+      try { const d = await api(`/${code}`); return await clicclacFromJukebox(code, d.album?.jukebox); } catch (e) { return null; }
+    };
     joinFromHash(code)
-      .then((t) => setToken(t || adminToken(code) || superToken()))
+      .then(async (t) => setToken(t || adminToken(code) || superToken() || await viaJukebox()))
       .catch((e) => { setErr(e.message); setToken(adminToken(code) || superToken()); })
       .finally(() => setReady(true));
   }, [code]);

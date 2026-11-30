@@ -6,11 +6,15 @@
  *  - { pass }  → (organisateur connecté) crée un passe : usage unique, 10 min ;
  *                { pass, long: true } (super-admin) : lien réutilisable 7 jours
  *  - { booth } → (organisateur connecté) jeton de borne pour cet appareil (7 jours)
+ *  - { jukebox } → jeton organisateur pour un appareil qui a les accès de la soirée Jukebox
+ *                reliée à l'album par le super-admin (en-têtes x-jukebox-*, lien vérifié dans les deux sens)
  * Les jetons portent l'empreinte du code organisateur : le régénérer les annule.
  */
 import { loadAlbum, checkPin, roleFor, canAdmin, albumToken, boothTokenFor, createPass, usePass, ADMIN_TTL } from "@/lib/clicclac/server";
 import { tooMany, clientIp } from "@/lib/jukeboxRate";
 import { metered } from "@/lib/usageMeter";
+import { loadSession } from "@/lib/jukeboxServer";
+import { adminAccess } from "@/lib/jukeboxAccess";
 
 export const runtime = "nodejs";
 
@@ -32,6 +36,13 @@ async function POST_(req, { params }) {
       const ttlMs = long ? ADMIN_TTL : 10 * 60 * 1000;
       const nonce = await createPass(a, { ttlMs, multi: long });
       return Response.json({ pass: nonce, expiresAt: new Date(Date.now() + ttlMs).toISOString() });
+    }
+    if (body?.jukebox) {
+      const j = a.settings?.jukebox;
+      const s = j ? await loadSession(j) : null;
+      if (!s || s.options?.photos?.album !== a.code || !(await adminAccess(req, s)).ok)
+        return Response.json({ error: "Accès refusé." }, { status: 401 });
+      return Response.json({ token: albumToken(a) });
     }
     // essais : par appareil, et par album (essais répartis)
     if (await tooMany(`ccpin:${clientIp(req)}`, 15, 900) || await tooMany(`ccpin-album:${a.id}`, 60, 3600))
