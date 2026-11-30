@@ -301,6 +301,20 @@ export function SongTitleChooser({ song, call, onClose, onDone }) {
     } catch (err) { setError(err.message); setBusy(false); }
   };
   const current = String(song.deezerId || ""); // fiche Deezer principale de la chanson
+  const auto = song.label?.includes(" – ") ? song.label.split(" – ") : ["", song.label || ""];
+  const [manual, setManual] = useState(null); // { artist, title } : saisie à la main (pas sur Deezer)
+  const saveManual = async (e) => {
+    e.preventDefault();
+    if (!confirm("Retirer le lien Deezer de cette chanson (toutes ses versions) et garder l'artiste et le titre saisis ?\n\nL'année et la langue seront vidées : à saisir sur la fiche si besoin.")) return;
+    setBusy(true);
+    setError("");
+    try {
+      const d = await call("POST", { action: "manualSong", key: song.key, artist: manual.artist, title: manual.title });
+      onDone(d.key);
+      onClose();
+    } catch (err) { setError(err.message); setBusy(false); }
+  };
+  const input = "w-full border-2 border-gray-200 rounded-xl px-3 py-1.5 text-sm focus:border-fuchsia-500 outline-none";
   return (
     <div className="fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center p-3" {...backdropClose(() => !busy && onClose())}>
       <div onClick={(e) => e.stopPropagation()} className="w-full max-w-lg max-h-[90vh] overflow-y-auto bg-white rounded-3xl p-5 space-y-3 shadow-2xl">
@@ -340,6 +354,27 @@ export function SongTitleChooser({ song, call, onClose, onDone }) {
               );
             })}
           </ul>
+        )}
+        {manual ? (
+          <form onSubmit={saveManual} className="border-t border-gray-100 pt-3 space-y-2">
+            <p className="text-sm font-bold text-gray-900">Pas sur Deezer : saisie à la main</p>
+            <p className="text-xs text-gray-500">Le lien Deezer est retiré (toutes les versions) ; vidéos et étiquettes sont gardées. Année et langue : à saisir sur la fiche.</p>
+            <label className="block"><span className="block text-xs font-semibold text-gray-500 mb-1">Artiste</span>
+              <input autoFocus required maxLength={200} value={manual.artist} onChange={(e) => setManual((m) => ({ ...m, artist: e.target.value }))} className={input} />
+            </label>
+            <label className="block"><span className="block text-xs font-semibold text-gray-500 mb-1">Titre</span>
+              <input required maxLength={200} value={manual.title} onChange={(e) => setManual((m) => ({ ...m, title: e.target.value }))} className={input} />
+            </label>
+            <div className="flex gap-2 justify-end">
+              <button type="button" onClick={() => setManual(null)} className="text-sm font-bold text-gray-500 px-3 py-1.5">Annuler</button>
+              <button disabled={busy || !manual.artist.trim() || !manual.title.trim()} className="text-sm font-bold text-white bg-fuchsia-600 disabled:opacity-40 px-4 py-1.5 rounded-full">Enregistrer</button>
+            </div>
+          </form>
+        ) : (
+          <button onClick={() => setManual({ artist: song.artist || auto[0].trim(), title: song.title || auto.slice(1).join(" – ").trim() })}
+            className={`w-full text-sm font-bold rounded-full px-4 py-2 ${list?.length === 0 ? "bg-fuchsia-100 text-fuchsia-800" : "text-fuchsia-700 underline"}`}>
+            Pas sur Deezer ? Saisir l'artiste et le titre
+          </button>
         )}
       </div>
     </div>

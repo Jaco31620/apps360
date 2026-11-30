@@ -27,6 +27,7 @@
  *     songVideos { key } → autres vidéos possibles pour un titre mémorisé
  *     replaceSong { key, videoId } → changer la vidéo retenue (repasse « à vérifier »)
  *     deezerSearch { q } / retargetSong { key, deezerId } → rattacher la ligne au bon titre Deezer
+ *     manualSong { key, artist, title } → chanson absente de Deezer : texte saisi, fiches Deezer retirées
  *     blindSong { key, blind } → titre (dans ce mode) utilisable par le blind test
  *     blindDecide { key, level } → décision blind test de la chanson : 0 non, 1 oui, 2 difficile
  *     lyricsSong { key, lyrics } → la vidéo retenue affiche les paroles
@@ -48,7 +49,7 @@ import { listActivations, createActivation, updateActivation, deleteActivation, 
 import { listRequests, approveRequest, rejectRequest, deleteRequest, reopenRequest, resendActivation, sendAccessMail, RequestError } from "@/lib/jukeboxRequests";
 import { isJukeboxSuper, loadConfig, saveConfig, sessionsWithActivity, searchesToday } from "@/lib/jukeboxAdmin";
 import { setSongText, mergeSongs, ignoreDuplicates, exportSongs, importSongs } from "@/lib/jukeboxLibrary";
-import { loadSession, songsCount, songStatusCounts, listSongs, withBlindStats, blindDecide, forgetSong, songCandidates, replaceSongVideo, validateSong, blindSong, lyricsSong, retargetSong, deezerSearch, deezerPlaylistSearch, deezerPlaylistId, YoutubeError } from "@/lib/jukeboxServer";
+import { loadSession, songsCount, songStatusCounts, listSongs, withBlindStats, blindDecide, forgetSong, songCandidates, replaceSongVideo, validateSong, blindSong, lyricsSong, retargetSong, manualSong, deezerSearch, deezerPlaylistSearch, deezerPlaylistId, YoutubeError } from "@/lib/jukeboxServer";
 import { changeMasterPassword } from "@/lib/clicclac/server";
 import { ensureRegieCode, resetRegieCode } from "@/lib/jukeboxAccess";
 import { normalizeFeatures, MAX_NAME_LEN, cleanValid, sessionEndsAt, morningAfter } from "@/lib/jukebox";
@@ -157,6 +158,11 @@ export async function POST(req) {
         return Response.json({ ok: true, results: await deezerSearch(String(body.q || "").slice(0, 200)) });
       case "retargetSong": {
         const r = await retargetSong(body.key, body.deezerId);
+        if (typeof r === "string") return Response.json({ error: r }, { status: 422 });
+        return Response.json({ ok: true, key: r.key });
+      }
+      case "manualSong": { // chanson absente de Deezer : artiste et titre saisis
+        const r = await manualSong(body.key, body.artist, body.title);
         if (typeof r === "string") return Response.json({ error: r }, { status: 422 });
         return Response.json({ ok: true, key: r.key });
       }
