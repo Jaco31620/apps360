@@ -346,11 +346,11 @@ export async function POST(req) {
         const s = await loadSession(body.code, { any: true });
         if (!s) return Response.json({ error: "Soirée introuvable." }, { status: 404 });
         let photos;
-        try { photos = await setAlbums(s, Array.isArray(body.albums) ? body.albums : [], body.start || null); }
+        try { photos = await setAlbums(s, Array.isArray(body.albums) ? body.albums : [], body.start === "" ? "" : body.start || null); }
         catch (e) { if (e.status) return Response.json({ error: e.message }, { status: e.status }); throw e; }
         const { error } = await getSupabaseAdmin().from("jukebox_sessions").update({ options: { ...(s.options || {}), photos } }).eq("id", s.id);
         if (error) throw error;
-        await Promise.all([logEvent(s.id, "setting", "Super-admin", { photos: photos ? photos.albums.map((x) => x.album).join(", ") + (photos.start ? ` (départ ${photos.start})` : "") : "aucun" }), notify(s.code, "session")]);
+        await Promise.all([logEvent(s.id, "setting", "Super-admin", { photos: photos ? photos.albums.map((x) => x.album).join(", ") + (photos.start ? ` (départ ${photos.start})` : " (aucun au départ)") : "aucun" }), notify(s.code, "session")]);
         return Response.json({ ok: true });
       }
       case "features":

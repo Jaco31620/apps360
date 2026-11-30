@@ -7,7 +7,7 @@
  *   options { screenQueue?, guestQueue?, fairQueue?, dedications?, votes?, authorReveal?, fade? } → file visible sur l'écran /
  *                            chez les invités, durée du fondu enchaîné
  *                            ; distance? → 📡 écoute à distance ouverte (/jukebox/<code>/distance)
- *   photos { album?, video? } → écran commun avec Clic-Clac : album affiché parmi ceux autorisés par le
+ *   photos { album?, on?, video? } → écran commun avec Clic-Clac : on = photos affichées ou coupées ; album affiché parmi ceux autorisés par le
  *                            super-admin (null = aucun ; un nouveau code : super-admin seulement, ajouté à la
  *                            liste), vidéo en vignette (true) ou son seul (false)
  *   name { name }          → renommer la soirée
@@ -486,13 +486,18 @@ async function POST_(req, { params }) {
           }
           if (!next) return Response.json({ error: "Aucun album autorisé pour la soirée." }, { status: 400 });
           next.album = c; // null : aucun album affiché (écran habituel)
+          if (c) next.last = c;
+        }
+        if (body.on !== undefined) { // « 📸 Photos sur l'écran : Oui / Non » (Oui : le dernier album affiché)
+          if (!next) return Response.json({ error: "Aucun album autorisé pour la soirée." }, { status: 400 });
+          next.album = body.on ? next.last || next.start || next.albums[0].album : null;
         }
         if (body.video !== undefined) {
           if (!next) return Response.json({ error: "Aucun album autorisé pour la soirée." }, { status: 400 });
           next.video = !!body.video;
         }
         res = await update({ options: { ...(s.options || {}), photos: next } });
-        ev = { kind: "setting", data: { photos: body.album === null ? "aucun" : body.album !== undefined ? String(body.album).slice(0, 12) : body.video === false ? "son seul" : "vidéo" } }; live = "session";
+        ev = { kind: "setting", data: { photos: body.on !== undefined ? (body.on ? "affichées" : "coupées") : body.album === null ? "aucun" : body.album !== undefined ? String(body.album).slice(0, 12) : body.video === false ? "son seul" : "vidéo" } }; live = "session";
         break;
       }
       case "delete":

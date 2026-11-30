@@ -350,10 +350,12 @@ function PhotoAlbums({ s, act }) {
       .then((r) => r.json().then((d) => (r.ok ? setList(d.albums || []) : setErr(d.error || "Liste indisponible."))))
       .catch(() => setErr("Liste indisponible."));
   }, []);
-  const save = (albums, start, confirmText) => act({ action: "photoAlbums", albums, start: albums.includes(start) ? start : albums[0] || null }, confirmText);
-  const add = (a) => keep() || save([...chosen, a.code], ph.start || a.code,
+  // start : code, ou "" = aucun album au départ (l'organisateur affiche les photos quand il veut)
+  const save = (albums, start, confirmText) => act({ action: "photoAlbums", albums, start: start === "" ? "" : albums.includes(start) ? start : albums[0] || null }, confirmText);
+  const keepStart = ph.startOff ? "" : ph.start;
+  const add = (a) => keep() || save([...chosen, a.code], keepStart ?? a.code,
     a.jukebox && a.jukebox !== s.code ? `« ${a.name} » est relié à la soirée ${formatCode(a.jukebox)} : l'ajouter ici le retire de cette soirée. Continuer ?` : null);
-  const remove = (c) => keep() || save(chosen.filter((x) => x !== c), ph.start === c ? null : ph.start);
+  const remove = (c) => keep() || save(chosen.filter((x) => x !== c), keepStart === c ? null : keepStart);
   const known = new Map((list || []).map((a) => [a.code, a]));
   const flat = (t) => String(t || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
   const results = (list || []).filter((a) => !q || flat(`${a.name} ${a.code}`).includes(flat(q))).slice(0, 10); // ordre fixe : les plus récents d'abord
@@ -379,6 +381,13 @@ function PhotoAlbums({ s, act }) {
             })}
           </ul>
         ) : <p className="text-sm text-gray-500">Aucun album : écran Jukebox habituel.</p>}
+        {chosen.length > 0 && (
+          <div className="flex items-center gap-2 rounded-xl px-3 py-1.5 border border-dashed border-gray-200 mt-1">
+            <span className="flex-1 min-w-0 text-sm text-gray-600">Aucun album au départ <span className="text-xs text-gray-400">(écran habituel ; l'organisateur affiche les photos quand il veut)</span></span>
+            {ph.startOff ? <span className="shrink-0 text-xs font-bold text-fuchsia-700 px-2">★ Au départ</span>
+              : <button onClick={() => save(chosen, "")} className={`${small} shrink-0`}>Choisir</button>}
+          </div>
+        )}
         {chosen.length > 0 && <p className="text-xs text-gray-400 mt-1">Chaque modification remet l'album du départ à l'écran. Pendant la soirée, l'organisateur change l'album affiché depuis la page Organiser.</p>}
       </div>
       <div ref={addRef}>
