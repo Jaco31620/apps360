@@ -141,11 +141,12 @@ export default function JukeboxHelp() {
         </Section>
 
         <Section id="photos" icon="📸" title="Avec les photos Clic-Clac">
-          <p>Une soirée peut être reliée à un <B>album photo Clic-Clac</B> (sur demande, c'est apps360 qui les relie). La télé montre alors les photos de la soirée sur tout l'écran, et le Jukebox se réduit à un bandeau en bas : titre en cours, clip en vignette, QR code.</p>
+          <p>Une soirée peut être reliée à un ou plusieurs <B>albums photo Clic-Clac</B> (sur demande, c'est apps360 qui les relie). La télé montre alors les photos de la soirée sur tout l'écran, et le Jukebox se réduit à un bandeau en bas : titre en cours, clip en vignette, QR code.</p>
           <ul className="space-y-2 list-disc pl-5">
             <li><B>Un seul QR code</B> pour les invités : il ouvre une page avec deux boutons, <B>🎵 Proposer un titre</B> et <B>📸 Envoyer une photo</B>. Ensuite, les boutons <B>🎵 Titres · 📸 Photos</B> en haut des pages permettent de passer de l'un à l'autre.</li>
             <li><B>Vous, organisateur</B> : les boutons <B>🎵 Jukebox · 📸 Clic-Clac</B> en haut de la page Organiser ouvrent l'espace organisateur de l'album (dans un nouvel onglet, la musique continue), sans code à saisir : vos accès d'une app ouvrent l'autre.</li>
-            <li><B>Clip en vignette ou son seul</B> : page Organiser, <B>⚙️ Réglages</B> → <B>📺 Affichage</B>.</li>
+            <li><B>Plusieurs albums</B> peuvent être reliés à la soirée (par exemple la cérémonie, puis la soirée) : un seul s'affiche à la fois. Choisissez lequel dans la page Organiser, <B>⚙️ Réglages</B> → <B>📺 Affichage</B>, ou « Aucun » pour revenir à l'écran habituel.</li>
+            <li><B>Clip en vignette ou son seul</B> : au même endroit.</li>
             <li>Le diaporama (pêle-mêle, photo seule, vitesse, prénoms…) se règle comme d'habitude avec la <B>télécommande Clic-Clac</B>.</li>
             <li>Pendant un <B>blind test</B>, l'écran Jukebox habituel revient, sans photos.</li>
           </ul>

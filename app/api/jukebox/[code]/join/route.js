@@ -1,7 +1,7 @@
 /*
  * Route PUBLIQUE — accès régie d'un nouvel appareil (lib/jukeboxAccess.js).
  * Body : { pin } (code régie à 6 chiffres) ou { pass } (QR à usage unique)
- *        ou { album } : organisateur de l'album Clic-Clac relié à la soirée par le super-admin
+ *        ou { album: code } : organisateur d'un album Clic-Clac autorisé pour la soirée par le super-admin
  *        (en-tête x-cc-auth, lien vérifié dans les deux sens).
  * Réponse : { token } (jeton propre à l'appareil, gardé en localStorage).
  */
@@ -12,6 +12,7 @@ import { deviceLabel } from "@/lib/jukeboxAccess";
 import { metered } from "@/lib/usageMeter";
 import { createDevice } from "@/lib/jukeboxAccess";
 import { loadAlbum, roleFor } from "@/lib/clicclac/server";
+import { photosOf } from "@/lib/jukeboxPhotos";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,7 +26,8 @@ async function POST_(req, { params }) {
     if (!s) return Response.json({ error: "Soirée introuvable." }, { status: 404 });
     const ua = req.headers.get("user-agent") || "";
     if (body?.album) {
-      const a = s.options?.photos?.album ? await loadAlbum(s.options.photos.album) : null;
+      const c = String(body.album || "").toUpperCase();
+      const a = photosOf(s.options).albums.some((x) => x.album === c) ? await loadAlbum(c) : null;
       const role = a && a.settings?.jukebox === s.code ? roleFor(req, a) : null;
       if (role !== "admin" && role !== "super") return Response.json({ error: "Accès refusé." }, { status: 401 });
       const token = await createDevice(s.id, `${deviceLabel(ua)} · via Clic-Clac`);

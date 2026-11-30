@@ -128,10 +128,10 @@ export default function Organiser({ code }) {
   // sans accès régie : ceux de l'album Clic-Clac relié par le super-admin suffisent
   const [viaCc, setViaCc] = useState(null); // null : pas essayé ; true : en cours ; false : fait
   useEffect(() => {
-    const album = data?.session?.photos?.album;
-    if (!data || data.admin || !album || viaCc !== null) return;
+    const albums = (data?.session?.photoAlbums || []).map((x) => x.album);
+    if (!data || data.admin || !albums.length || viaCc !== null) return;
     setViaCc(true);
-    jukeboxFromClicclac(code, album).then(async (t) => { if (t) await refresh(); setViaCc(false); });
+    jukeboxFromClicclac(code, albums).then(async (t) => { if (t) await refresh(); setViaCc(false); });
   }, [data, code, refresh, viaCc]);
 
   const engine = usePlayerEngine({ code, data, act, enabled: !!data?.admin && canPlay, kind: "pc", resumeOnShow: device.phone, quiet: veille === "stopped" }); // un téléphone lecteur compte comme un ordinateur
@@ -367,7 +367,7 @@ export default function Organiser({ code }) {
           {device.wide && <button onClick={toggleFullscreen} className="text-sm text-white/70 hover:text-white">⛶ Plein écran</button>}
         </div>
         {!device.wide && <RoleNav code={code} current="organiser" className="max-w-md mx-auto mt-2" onNavigate={toGuest} />}
-        {session.photos && <SoireeSwitch jukebox={code} album={session.photos.album} current="jukebox" organiser newTab dark className={device.wide ? "w-72 ml-auto mt-2" : "max-w-md mx-auto mt-2"} />}
+        {session.photoGuest && <SoireeSwitch jukebox={code} album={session.photos?.album || session.photoGuest} current="jukebox" organiser newTab dark className={device.wide ? "w-72 ml-auto mt-2" : "max-w-md mx-auto mt-2"} />}
       </header>
 
       {device.wide ? (

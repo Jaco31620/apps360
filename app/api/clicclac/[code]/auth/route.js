@@ -15,6 +15,7 @@ import { tooMany, clientIp } from "@/lib/jukeboxRate";
 import { metered } from "@/lib/usageMeter";
 import { loadSession } from "@/lib/jukeboxServer";
 import { adminAccess } from "@/lib/jukeboxAccess";
+import { photosOf } from "@/lib/jukeboxPhotos";
 
 export const runtime = "nodejs";
 
@@ -40,7 +41,7 @@ async function POST_(req, { params }) {
     if (body?.jukebox) {
       const j = a.settings?.jukebox;
       const s = j ? await loadSession(j) : null;
-      if (!s || s.options?.photos?.album !== a.code || !(await adminAccess(req, s)).ok)
+      if (!s || !photosOf(s.options).albums.some((x) => x.album === a.code) || !(await adminAccess(req, s)).ok)
         return Response.json({ error: "Accès refusé." }, { status: 401 });
       return Response.json({ token: albumToken(a) });
     }

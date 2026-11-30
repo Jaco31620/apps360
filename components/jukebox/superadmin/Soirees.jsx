@@ -8,7 +8,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { formatCode } from "../storage";
+import { formatCode, getSuperToken } from "../storage";
 import { fmtRegieCode } from "../Access";
 import ShareActions from "../ShareActions";
 import { FEATURES, MAX_NAME_LEN } from "@/lib/jukebox";
@@ -301,6 +301,7 @@ function Settings({ s, st, act }) {
           <p className="text-xs font-semibold text-gray-500 mb-1">Fermeture automatique</p>
           <ValiditySelect value={s.validDays} className="text-xs" onChange={(days) => act({ action: "validity", days }, st === "live" ? "La soirée est en cours : changer son délai de fermeture maintenant ?" : null)} />
         </div>
+        <PhotoAlbums s={s} act={act} />
         <div>
           <p className="text-xs font-semibold text-gray-500 mb-1.5">Fonctions (cliquer pour activer / désactiver)</p>
           <div className="flex flex-wrap gap-1.5">
@@ -318,6 +319,67 @@ function Settings({ s, st, act }) {
         </div>
       </div>
     </details>
+  );
+}
+
+/* 📸 Écran commun avec Clic-Clac : albums autorisés (cases) et celui affiché au départ (bouton).
+ * L'organisateur choisit ensuite l'album affiché parmi ceux-ci (page Organiser › 📺 Affichage).
+ * Liste des albums chargée à l'ouverture seulement. */
+function PhotoAlbums({ s, act }) {
+  const [list, setList] = useState(null);
+  const [err, setErr] = useState("");
+  const [q, setQ] = useState("");
+  const ph = s.photos || { albums: [], start: null, album: null };
+  const chosen = ph.albums.map((x) => x.album);
+  useEffect(() => {
+    fetch("/api/jukebox/super?albums=1", { cache: "no-store", headers: { "x-jukebox-super": getSuperToken() || "" } })
+      .then((r) => r.json().then((d) => (r.ok ? setList(d.albums || []) : setErr(d.error || "Liste indisponible."))))
+      .catch(() => setErr("Liste indisponible."));
+  }, []);
+  const save = (albums, start, confirmText) => act({ action: "photoAlbums", albums, start: albums.includes(start) ? start : albums[0] || null }, confirmText);
+  const toggle = (a) => {
+    if (chosen.includes(a.code)) return save(chosen.filter((c) => c !== a.code), ph.start === a.code ? null : ph.start);
+    const other = a.jukebox && a.jukebox !== s.code;
+    return save([...chosen, a.code], ph.start || a.code, other ? `« ${a.name} » est relié à la soirée ${formatCode(a.jukebox)} : l'autoriser ici le retire de cette soirée. Continuer ?` : null);
+  };
+  const known = new Map((list || []).map((a) => [a.code, a]));
+  // albums autorisés d'abord (même absents de la liste), puis les autres, filtrés
+  const flat = (t) => String(t || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  const others = (list || []).filter((a) => !chosen.includes(a.code) && (!q || flat(`${a.name} ${a.code}`).includes(flat(q))));
+  const rows = [...ph.albums.map((x) => known.get(x.album) || { code: x.album, name: x.name }), ...others.slice(0, q ? 50 : 8)];
+  return (
+    <div>
+      <p className="text-xs font-semibold text-gray-500 mb-1">📸 Albums Clic-Clac sur l'écran <span className="font-normal">(cochez les albums autorisés, puis celui affiché au départ)</span></p>
+      {err && <p className="text-sm text-red-600">{err}</p>}
+      {!list && !err && <p className="text-sm text-gray-400">Chargement des albums…</p>}
+      {list && (
+        <>
+          {list.length > 8 && <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher un album (nom ou code)" className="w-full border-2 border-gray-200 rounded-xl px-3 py-1.5 mb-2 text-sm focus:border-fuchsia-500 outline-none" />}
+          <ul className="space-y-1">
+            {rows.map((a) => {
+              const on = chosen.includes(a.code);
+              const isStart = on && ph.start === a.code;
+              return (
+                <li key={a.code} className={`flex items-center gap-2 rounded-xl px-2 py-1.5 ${on ? "bg-fuchsia-50" : ""}`}>
+                  <label className="flex-1 min-w-0 flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" checked={on} onChange={() => toggle(a)} className="w-4 h-4 accent-fuchsia-600 shrink-0" />
+                    <span className="min-w-0">
+                      <span className="block font-semibold text-gray-900 truncate">{a.name || a.code}</span>
+                      <span className="block text-xs text-gray-500">{a.code}{a.eventDate ? ` · ${new Date(`${a.eventDate}T12:00:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" })}` : ""}{a.jukebox && a.jukebox !== s.code ? ` · relié à la soirée ${formatCode(a.jukebox)}` : ""}</span>
+                    </span>
+                  </label>
+                  {on && (isStart
+                    ? <span className="shrink-0 text-xs font-bold text-fuchsia-700 px-2">★ Au départ</span>
+                    : <button onClick={() => save(chosen, a.code)} className={`${small} shrink-0`}>Afficher au départ</button>)}
+                </li>
+              );
+            })}
+          </ul>
+          {!q && others.length > 8 && <p className="text-xs text-gray-400 mt-1">{others.length - 8} autres albums : utilisez la recherche.</p>}
+          {chosen.length > 0 && <p className="text-xs text-gray-500 mt-1">Affiché maintenant : {ph.album ? (ph.albums.find((x) => x.album === ph.album)?.name || ph.album) : "aucun (écran habituel)"}. Enregistrer la liste remet l'album du départ à l'écran.</p>}
+        </>
+      )}
+    </div>
   );
 }
 

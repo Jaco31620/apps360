@@ -36,16 +36,16 @@ describe("accès croisés Jukebox ↔ Clic-Clac", () => {
     expect((await call(ccAuth, "HK45UK", { jukebox: true })).status).toBe(401);
   });
   it("Clic-Clac → Jukebox : accordé à l'organisateur de l'album relié", async () => {
-    const r = await call(jbJoin, "611623", { album: true });
+    const r = await call(jbJoin, "611623", { album: "HK45UK" });
     expect(r.status).toBe(200);
     expect((await r.json()).token).toBe("jbtoken");
   });
   it("Clic-Clac → Jukebox : refusé sans accès album, ou si l'album ne pointe plus vers la soirée", async () => {
     st.role = null;
-    expect((await call(jbJoin, "611623", { album: true })).status).toBe(401);
+    expect((await call(jbJoin, "611623", { album: "HK45UK" })).status).toBe(401);
     st.role = "booth";
-    expect((await call(jbJoin, "611623", { album: true })).status).toBe(401);
+    expect((await call(jbJoin, "611623", { album: "HK45UK" })).status).toBe(401);
     st.role = "admin"; st.album.settings.jukebox = null;
-    expect((await call(jbJoin, "611623", { album: true })).status).toBe(401);
+    expect((await call(jbJoin, "611623", { album: "HK45UK" })).status).toBe(401);
   });
 });

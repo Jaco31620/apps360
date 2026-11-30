@@ -535,7 +535,7 @@ export default function Ecran({ code, sound: wantSound, claim = false, remote = 
                     <><span className="font-black">{theme?.title || session.name}</span><span className="text-white/75"> · {hidden ? "🕵️ Quel est ce titre ?" : "🎵 Le jukebox attend vos titres !"}</span></>
                   )}
                 </p>
-                <RemoteLinks code={code} album={linked?.album} boxRef={setQrEl} row />
+                <RemoteLinks code={code} album={linked?.album || session.photoGuest} boxRef={setQrEl} row />
               </div>
             </div>
           );
@@ -560,7 +560,7 @@ export default function Ecran({ code, sound: wantSound, claim = false, remote = 
                 )}
               </p>
             </div>
-            <div className="absolute right-[1.5vw] bottom-[1.5vh]">{remote ? <RemoteLinks code={code} album={linked?.album} boxRef={setQrEl} /> : <OneQr url={qrUrl} origin={origin} boxRef={setQrEl} />}</div>
+            <div className="absolute right-[1.5vw] bottom-[1.5vh]">{remote ? <RemoteLinks code={code} album={linked?.album || session.photoGuest} boxRef={setQrEl} /> : <OneQr url={qrUrl} origin={origin} boxRef={setQrEl} />}</div>
           </div>
         );
       })()}

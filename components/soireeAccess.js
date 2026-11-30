@@ -22,11 +22,14 @@ export async function clicclacFromJukebox(album, jukebox) {
   return t;
 }
 
-/* Page Organiser de la soirée, depuis les accès de l'album relié → jeton régie ou null. */
-export async function jukeboxFromClicclac(jukebox, album) {
-  const cc = album && (ccAdmin(album) || ccSuper());
-  if (!jukebox || !cc) return null;
-  const t = await post(`/api/jukebox/${jukebox}/join`, { "x-cc-auth": cc }, { album: true }).catch(() => null);
-  if (t) setJbAdmin(jukebox, t);
-  return t;
+/* Page Organiser de la soirée, depuis les accès d'un des albums autorisés → jeton régie ou null. */
+export async function jukeboxFromClicclac(jukebox, albums) {
+  if (!jukebox) return null;
+  for (const album of albums || []) {
+    const cc = ccAdmin(album) || ccSuper();
+    if (!cc) continue;
+    const t = await post(`/api/jukebox/${jukebox}/join`, { "x-cc-auth": cc }, { album }).catch(() => null);
+    if (t) { setJbAdmin(jukebox, t); return t; }
+  }
+  return null;
 }

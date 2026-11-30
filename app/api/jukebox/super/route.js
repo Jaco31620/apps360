@@ -40,6 +40,7 @@
  *     password { current, next } → changer le mot de passe super-admin
  *                      (commun avec Clic-Clac)
  */
+import { setAlbums, listAlbums } from "@/lib/jukeboxPhotosServer";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { withTrims, saveTrim, sponsorBlockTrim } from "@/lib/jukeboxTrim";
 import { withReports, reportedKeys, closeReports } from "@/lib/jukeboxReports";
@@ -88,6 +89,8 @@ export async function GET(req) {
     }
     if (url.searchParams.get("likes")) // ❤️ J'aime cumulés par chanson (onglet Stats)
       return Response.json({ likes: await likeStats() }, { headers: { "cache-control": "no-store" } });
+    if (url.searchParams.get("albums")) // albums Clic-Clac existants (écran commun : albums autorisés d'une soirée)
+      return Response.json({ albums: await listAlbums() }, { headers: { "cache-control": "no-store" } });
     if (url.searchParams.get("links")) // vidéos ajoutées par lien, hors mémoire
       return Response.json(await linkedVideos(), { headers: { "cache-control": "no-store" } });
     if (url.searchParams.get("songCounts"))
@@ -339,6 +342,17 @@ export async function POST(req) {
         return Response.json({ ok: true });
       }
       case "regie":
+      case "photoAlbums": { // écran commun : albums Clic-Clac autorisés pour la soirée + celui affiché au départ
+        const s = await loadSession(body.code, { any: true });
+        if (!s) return Response.json({ error: "Soirée introuvable." }, { status: 404 });
+        let photos;
+        try { photos = await setAlbums(s, Array.isArray(body.albums) ? body.albums : [], body.start || null); }
+        catch (e) { if (e.status) return Response.json({ error: e.message }, { status: e.status }); throw e; }
+        const { error } = await getSupabaseAdmin().from("jukebox_sessions").update({ options: { ...(s.options || {}), photos } }).eq("id", s.id);
+        if (error) throw error;
+        await Promise.all([logEvent(s.id, "setting", "Super-admin", { photos: photos ? photos.albums.map((x) => x.album).join(", ") + (photos.start ? ` (départ ${photos.start})` : "") : "aucun" }), notify(s.code, "session")]);
+        return Response.json({ ok: true });
+      }
       case "features":
       case "rename":
       case "validity":

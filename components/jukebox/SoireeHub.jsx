@@ -1,8 +1,8 @@
 "use client";
 /*
- * BETA écran commun (27/11/2026) — page d'accueil de la soirée, cible du QR
+ * Écran commun avec Clic-Clac — page d'accueil de la soirée, cible du QR
  * unique de l'écran : « 🎵 Proposer un titre » (page invité Jukebox) ou
- * « 📸 Envoyer une photo » (album Clic-Clac lié). Une seule lecture au
+ * « 📸 Envoyer une photo » (album affiché, sinon celui du départ). Une seule lecture au
  * chargement. Sans album lié : directement la page invité Jukebox.
  */
 import { useEffect, useState } from "react";
@@ -16,7 +16,7 @@ export default function SoireeHub({ code }) {
     fetch(`/api/jukebox/${code}`, { cache: "no-store" })
       .then((r) => r.json().catch(() => ({})).then((d) => ({ ok: r.ok, d })))
       .then(({ ok, d }) => {
-        if (ok && d.session?.photos?.album) return setS(d.session);
+        if (ok && d.session?.photoGuest) return setS(d.session);
         window.location.replace(`/jukebox/${code}`); // pas d'album (ou soirée fermée) : page invité habituelle
       })
       .catch(() => setErr(true));
@@ -36,7 +36,7 @@ export default function SoireeHub({ code }) {
           <AppIcon app="jukebox" className="w-16 h-16 shrink-0" />
           <span><span className="block text-xl font-black">🎵 Proposer un titre</span><span className="block text-sm text-white/70">Choisissez la prochaine chanson</span></span>
         </a>
-        <a href={`/clic-clac/${s.photos.album}`} className="flex items-center gap-4 bg-white/10 hover:bg-white/15 active:scale-[.99] rounded-3xl p-5 text-left">
+        <a href={`/clic-clac/${s.photoGuest}`} className="flex items-center gap-4 bg-white/10 hover:bg-white/15 active:scale-[.99] rounded-3xl p-5 text-left">
           <AppIcon app="clicclac" className="w-16 h-16 shrink-0" />
           <span><span className="block text-xl font-black">📸 Envoyer une photo</span><span className="block text-sm text-white/70">Elle s'affichera sur l'écran de la soirée</span></span>
         </a>
