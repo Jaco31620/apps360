@@ -115,6 +115,11 @@ export default function Backoffice({ home = [] }) {
             {count && <span className={count.late ? "font-bold text-orange-700" : count.todo ? "font-bold text-brand-navy" : "text-gray-600"}>{count.todo ? `${count.todo} à traiter${count.late ? ` · ${count.late} en attente depuis plus de 3 jours` : ""}` : "rien à traiter"}</span>}</span>
             <span className="font-bold text-brand-navy" aria-hidden="true">→</span>
           </Link>
+          <Link href="/admin/conso" className="rounded-xl bg-white border border-brand-navy/15 hover:border-brand-navy/50 flex items-center gap-3 px-3 py-2.5 text-sm">
+            <span className="flex-1 min-w-0 flex flex-wrap items-baseline gap-x-3 gap-y-0.5"><span className="font-semibold text-brand-navy">📊 Consommation</span>
+            <span className="text-gray-600">Temps de calcul Vercel par app et par soirée</span></span>
+            <span className="font-bold text-brand-navy" aria-hidden="true">→</span>
+          </Link>
           <div ref={homeRef} className="rounded-xl bg-white border border-brand-navy/15 scroll-mt-4">
             <button onClick={() => flip("home")} aria-expanded={block === "home"}
               className="w-full flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-left px-3 py-2.5 text-sm">
