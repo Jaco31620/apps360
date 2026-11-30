@@ -136,7 +136,7 @@ export default function Participant({ code, onOrganiser }) {
           // fin de partie : on garde le classement final à afficher
           if (blindRef.current?.on && !d.blind?.on && blindRef.current.mode === "phone" && blindRef.current.top?.length) setFinal(blindRef.current);
           blindRef.current = d.blind || null;
-          setData(d);
+          setData({ ...d, fetchedAt: Date.now() }); // compte à rebours du blind test tenu sur place
         }
       }
     } catch (e) { /* réseau : on retentera */ }
@@ -150,14 +150,22 @@ export default function Participant({ code, onOrganiser }) {
     refresh();
   }, [code, refresh]);
   // temps réel : relecture à chaque changement de la file ; filet de sécurité 15 s (4,5 s sans
-  // temps réel) ; toutes les 1,5 s pendant un blind test (compte à rebours, « trop tard »)
+  // temps réel). Blind test : titre suivant et « Dévoiler » arrivent par le temps réel, le
+  // compte à rebours est tenu sur place et une relecture est calée sur la fin du délai ;
+  // filet de sécurité 5 s (1,5 s sans temps réel). Avant : 1,5 s par joueur (pic CPU et egress).
   const blindOn = !!data?.blind?.on;
+  const revealIn = data?.blind?.revealIn, revealPlaying = data?.blind?.playing !== false;
+  useEffect(() => {
+    if (!blindOn || revealIn == null || !revealPlaying) return;
+    const t = setTimeout(refresh, revealIn * 1000 + 400); // réponse dévoilée : relue tout de suite
+    return () => clearTimeout(t);
+  }, [blindOn, revealIn, revealPlaying, data?.fetchedAt, refresh]);
   // pause après 1 h sans toucher la page (téléphone posé, onglet oublié) : plus aucune
   // relecture ; un toucher ou le retour sur la page relance. Blind test en cours : éveillé.
   // Soirée fermée ou introuvable (data null) : plus aucune relecture.
   const { mode: veille, activity } = useVeille({ stopAfter: 0, visibleWakes: true, enabled: data !== null });
   useEffect(() => { if (blindOn) activity(); }, [data, blindOn, activity]);
-  useLive(code, refresh, { fast: blindOn ? 1500 : 4500, slow: blindOn ? 1500 : 15000, hiddenPause: true, enabled: data !== null, mode: veille });
+  useLive(code, refresh, { fast: blindOn ? 1500 : 4500, slow: blindOn ? 5000 : 15000, hiddenPause: true, enabled: data !== null, mode: veille });
 
   const saveName = (e) => {
     e.preventDefault();
@@ -503,7 +511,7 @@ export default function Participant({ code, onOrganiser }) {
             )}
           </form>
         ) : data.blind?.on && !admin ? (
-          <BlindGuest blind={data.blind} now={now} name={name} answer={answer} setAnswer={setAnswer}
+          <BlindGuest blind={data.blind} fetchedAt={data.fetchedAt} now={now} name={name} answer={answer} setAnswer={setAnswer}
             onSubmit={sendAnswer} sending={sending} verdict={verdict} />
         ) : (
           <>
@@ -872,7 +880,17 @@ export default function Participant({ code, onOrganiser }) {
 
 /* Blind test, côté invité : saisie de la réponse (mode téléphone), points,
  * classement. */
-function BlindGuest({ blind, now, name, answer, setAnswer, onSubmit, sending, verdict }) {
+function BlindGuest({ blind, fetchedAt, now, name, answer, setAnswer, onSubmit, sending, verdict }) {
+  // compte à rebours tenu sur place entre deux relectures (figé pendant une pause)
+  const [, tick] = useState(0);
+  const counting = blind.revealIn != null && blind.playing !== false;
+  useEffect(() => {
+    if (!counting) return;
+    const id = setInterval(() => tick((n) => n + 1), 1000);
+    return () => clearInterval(id);
+  }, [counting]);
+  const left = blind.revealIn == null ? null
+    : Math.max(0, Math.ceil(blind.revealIn - (counting && fetchedAt ? (Date.now() - fetchedAt) / 1000 : 0)));
   const phone = blind.mode === "phone";
   const round = blind.me?.round;
   const done = round?.artist && round?.title;
@@ -883,7 +901,7 @@ function BlindGuest({ blind, now, name, answer, setAnswer, onSubmit, sending, ve
         <p className="text-center text-gray-500">Le prochain titre arrive…</p>
       ) : now.hidden ? (
         <>
-        {blind.revealIn != null && <p className="text-center text-sm font-semibold text-gray-600">⏱️ Réponse dans <b className="tabular-nums text-gray-900">{blind.revealIn} s</b>{blind.playing === false ? " (en pause)" : ""}</p>}
+        {blind.revealIn != null && <p className="text-center text-sm font-semibold text-gray-600">⏱️ Réponse dans <b className="tabular-nums text-gray-900">{left} s</b>{blind.playing === false ? " (en pause)" : ""}</p>}
         {phone ? (
           done ? (
             <p className="text-center text-green-600 font-semibold">🎯 Artiste et titre trouvés ! Attendez la réponse…</p>
