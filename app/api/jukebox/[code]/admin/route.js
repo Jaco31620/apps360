@@ -53,7 +53,7 @@ import { soireeVideoChange } from "@/lib/jukeboxChanges";
 import { createReport, versionOfTrack } from "@/lib/jukeboxReports";
 import { isJukeboxSuper } from "@/lib/jukeboxAdmin";
 import { adminAccess, ensureRegieCode, listDevices, createJoinPass, revokeDevice, resetRegieCode } from "@/lib/jukeboxAccess";
-import { catalogOnly } from "@/lib/jukeboxServer";
+import { catalogOnly, markSongsChanged } from "@/lib/jukeboxServer";
 import { loadSession, publicSession, regieOptions, songAlternatives, findSongKey, rememberSong, ytVideo, REJECT_MESSAGES, YoutubeError } from "@/lib/jukeboxServer";
 import { MAX_NAME_LEN, MAX_LOGO_BYTES, normalizeMax, normalizeMode, normalizeTheme, HANDOFF_MS, PLAYER_ALIVE_MS } from "@/lib/jukebox";
 import { normalizeBlind } from "@/lib/jukeboxBlind";
@@ -200,8 +200,14 @@ async function POST_(req, { params }) {
         const owner = (x) => `${x?.player?.id || ""}|${x?.player?.since || ""}`;
         if (!was || was.id !== nx.id || !!was.playing !== nx.playing || was.volume !== nx.volume || owner(was) !== owner(nx) || drift > 2.5
           || receivedAt - (Number(was.at) || 0) >= PLAYER_ALIVE_MS) live = "playback"; // lecteur revenu après une absence
-        if (r.next.player && r.next.player.since === receivedAt) // le son vient de changer d'appareil
-          ev = { kind: "sound", data: { device: r.next.player.kind === "tv" ? "télé" : "ordinateur", claim: body.claim ? "oui" : null } };
+        if (r.next.player && r.next.player.since === receivedAt) { // le son vient d'être pris
+          const device = r.next.player.kind === "tv" ? "télé" : "ordinateur";
+          // même appareil qu'avant (page rechargée, relancée) : noté à part, le journal ne montre
+          // en « Son pris sur » que les vrais changements d'appareil
+          ev = was?.player?.id && was.player.id === r.next.player.id
+            ? { kind: "player_reload", data: { device } }
+            : { kind: "sound", data: { device, claim: body.claim ? "oui" : null } };
+        }
         await after();
         return Response.json({ ok: true, since: r.next.player?.since ?? null });
       }
@@ -495,6 +501,18 @@ async function POST_(req, { params }) {
         if (await tooMany(`log:${s.id}`, 60, 600)) return Response.json({ ok: true }); // trop d'incidents : on n'en note plus
         ev = { kind: body.kind, data: body.detail && typeof body.detail === "object" ? Object.fromEntries(Object.entries(body.detail).slice(0, 6).map(([k, v]) => [String(k).slice(0, 20), typeof v === "number" ? v : String(v ?? "").slice(0, 120)])) : null };
         live = null;
+        // 101 / 150 : lecture intégrée interdite par le propriétaire de la vidéo → elle passera
+        // de nouveau à côté à chaque soirée : rangée dans « ⚠️ Vidéos disparues » (super-admin)
+        if (body.kind === "player_error" && [101, 150].includes(Number(body.detail?.code)) && body.detail?.track) {
+          const sb = getSupabaseAdmin();
+          const { data: t } = await sb.from("jukebox_tracks").select("video_id").eq("session_id", s.id).eq("id", String(body.detail.track)).maybeSingle();
+          if (t?.video_id) {
+            const { data: hit, error } = await sb.from("jukebox_versions").update({ missing: true, validated: false })
+              .eq("video_id", t.video_id).eq("missing", false).select("work_id");
+            if (error) console.error("jukebox embed refusé:", error);
+            else if (hit?.length) { markSongsChanged(); ev.data = { ...ev.data, video: `${t.video_id} → à remplacer` }; }
+          }
+        }
         break;
       }
       default:

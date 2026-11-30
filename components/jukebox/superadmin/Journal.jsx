@@ -25,6 +25,7 @@ const KINDS = {
   pause: ["⏸", "Pause"],
   resume: ["▶️", "Lecture"],
   sound: ["🔊", "Son pris sur"],
+  player_reload: ["🔄", "Lecteur relancé (même appareil)"],
   handoff: ["📺", "Son renvoyé vers la télé"],
   adds_open: ["🟢", "Ajouts ouverts"],
   adds_blocked: ["🚫", "Ajouts bloqués"],
