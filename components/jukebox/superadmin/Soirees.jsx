@@ -6,7 +6,7 @@
  * Même présentation que le super-admin Nuage, dans un ordre propre au Jukebox
  * (on vient ici surtout surveiller, dépanner et prolonger).
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { formatCode, getSuperToken } from "../storage";
 import { fmtRegieCode } from "../Access";
@@ -323,8 +323,8 @@ function Settings({ s, st, act }) {
 }
 
 /* 📸 Écran commun avec Clic-Clac : albums autorisés pour la soirée (en haut, liste courte et stable)
- * et celui affiché au départ ; « Ajouter un album » AU-DESSUS (la liste de la soirée qui s'allonge ne
- * décale pas les résultats) : recherche, sinon les 10 derniers créés.
+ * et celui affiché au départ ; « + Ajouter un album » en dessous (replié s'il y a déjà des albums) :
+ * recherche, sinon les 10 derniers créés ; la page est recalée après chaque ajout (pas de saut).
  * Un album ajouté reste à sa place dans les résultats (« ✓ Ajouté ») : on peut en ajouter plusieurs
  * d'affilée. L'organisateur choisit ensuite l'album affiché parmi ceux-ci (page Organiser › 📺 Affichage). */
 function PhotoAlbums({ s, act }) {
@@ -333,15 +333,27 @@ function PhotoAlbums({ s, act }) {
   const [q, setQ] = useState("");
   const ph = s.photos || { albums: [], start: null, album: null };
   const chosen = ph.albums.map((x) => x.album);
+  const [adding, setAdding] = useState(!chosen.length);
+  // la liste de la soirée (au-dessus) s'allonge à chaque ajout : la page est recalée pour que
+  // la zone d'ajout reste sous le doigt (plusieurs ajouts d'affilée sans saut)
+  const addRef = useRef(null);
+  const addTop = useRef(null);
+  const keep = () => { addTop.current = addRef.current?.getBoundingClientRect().top ?? null; };
+  useLayoutEffect(() => {
+    if (addTop.current == null || !addRef.current) return;
+    const d = addRef.current.getBoundingClientRect().top - addTop.current;
+    addTop.current = null;
+    if (d) window.scrollBy(0, d);
+  }, [chosen.length]);
   useEffect(() => {
     fetch("/api/jukebox/super?albums=1", { cache: "no-store", headers: { "x-jukebox-super": getSuperToken() || "" } })
       .then((r) => r.json().then((d) => (r.ok ? setList(d.albums || []) : setErr(d.error || "Liste indisponible."))))
       .catch(() => setErr("Liste indisponible."));
   }, []);
   const save = (albums, start, confirmText) => act({ action: "photoAlbums", albums, start: albums.includes(start) ? start : albums[0] || null }, confirmText);
-  const add = (a) => save([...chosen, a.code], ph.start || a.code,
+  const add = (a) => keep() || save([...chosen, a.code], ph.start || a.code,
     a.jukebox && a.jukebox !== s.code ? `« ${a.name} » est relié à la soirée ${formatCode(a.jukebox)} : l'ajouter ici le retire de cette soirée. Continuer ?` : null);
-  const remove = (c) => save(chosen.filter((x) => x !== c), ph.start === c ? null : ph.start);
+  const remove = (c) => keep() || save(chosen.filter((x) => x !== c), ph.start === c ? null : ph.start);
   const known = new Map((list || []).map((a) => [a.code, a]));
   const flat = (t) => String(t || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
   const results = (list || []).filter((a) => !q || flat(`${a.name} ${a.code}`).includes(flat(q))).slice(0, 10); // ordre fixe : les plus récents d'abord
@@ -349,9 +361,29 @@ function PhotoAlbums({ s, act }) {
   const sub = (a) => [a.code, a.eventDate && dateFr(a.eventDate), a.jukebox && a.jukebox !== s.code && `relié à la soirée ${formatCode(a.jukebox)}`].filter(Boolean).join(" · ");
   return (
     <div className="space-y-3">
-      <p className="text-xs font-semibold text-gray-500">📸 Albums Clic-Clac sur l'écran</p>
       <div>
-        <p className="text-xs font-semibold text-gray-500 mb-1">Ajouter un album</p>
+        <p className="text-xs font-semibold text-gray-500 mb-1">📸 Albums Clic-Clac sur l'écran</p>
+        {chosen.length ? (
+          <ul className="space-y-1">
+            {ph.albums.map((x) => {
+              const a = known.get(x.album) || { code: x.album, name: x.name };
+              const isStart = ph.start === x.album;
+              return (
+                <li key={x.album} className="flex items-center gap-2 rounded-xl bg-fuchsia-50 px-3 py-1.5">
+                  <span className="flex-1 min-w-0"><span className="block font-semibold text-gray-900 truncate">{a.name || a.code}</span><span className="block text-xs text-gray-500">{sub(a)}{ph.album === x.album ? " · affiché maintenant" : ""}</span></span>
+                  {isStart ? <span className="shrink-0 text-xs font-bold text-fuchsia-700 px-2">★ Au départ</span>
+                    : <button onClick={() => save(chosen, x.album)} className={`${small} shrink-0`}>Afficher au départ</button>}
+                  <button onClick={() => remove(x.album)} aria-label={`Retirer ${a.name || a.code}`} className="shrink-0 text-gray-400 hover:text-red-600 px-1.5">✕</button>
+                </li>
+              );
+            })}
+          </ul>
+        ) : <p className="text-sm text-gray-500">Aucun album : écran Jukebox habituel.</p>}
+        {chosen.length > 0 && <p className="text-xs text-gray-400 mt-1">Chaque modification remet l'album du départ à l'écran. Pendant la soirée, l'organisateur change l'album affiché depuis la page Organiser.</p>}
+      </div>
+      <div ref={addRef}>
+        <button onClick={() => setAdding((v) => !v)} aria-expanded={adding} className={small}>{adding ? "▾" : "▸"} + Ajouter un album</button>
+        {adding && <div className="mt-2">
         {err && <p className="text-sm text-red-600">{err}</p>}
         {!list && !err && <p className="text-sm text-gray-400">Chargement des albums…</p>}
         {list && (
@@ -370,26 +402,7 @@ function PhotoAlbums({ s, act }) {
             </ul>
           </>
         )}
-      </div>
-      <div>
-        <p className="text-xs font-semibold text-gray-500 mb-1">Albums de la soirée</p>
-        {chosen.length ? (
-          <ul className="space-y-1">
-            {ph.albums.map((x) => {
-              const a = known.get(x.album) || { code: x.album, name: x.name };
-              const isStart = ph.start === x.album;
-              return (
-                <li key={x.album} className="flex items-center gap-2 rounded-xl bg-fuchsia-50 px-3 py-1.5">
-                  <span className="flex-1 min-w-0"><span className="block font-semibold text-gray-900 truncate">{a.name || a.code}</span><span className="block text-xs text-gray-500">{sub(a)}{ph.album === x.album ? " · affiché maintenant" : ""}</span></span>
-                  {isStart ? <span className="shrink-0 text-xs font-bold text-fuchsia-700 px-2">★ Au départ</span>
-                    : <button onClick={() => save(chosen, x.album)} className={`${small} shrink-0`}>Afficher au départ</button>}
-                  <button onClick={() => remove(x.album)} aria-label={`Retirer ${a.name || a.code}`} className="shrink-0 text-gray-400 hover:text-red-600 px-1.5">✕</button>
-                </li>
-              );
-            })}
-          </ul>
-        ) : <p className="text-sm text-gray-500">Aucun album : écran Jukebox habituel.</p>}
-        {chosen.length > 0 && <p className="text-xs text-gray-400 mt-1">Chaque modification remet l'album du départ à l'écran. Pendant la soirée, l'organisateur change l'album affiché depuis la page Organiser.</p>}
+      </div>}
       </div>
     </div>
   );
