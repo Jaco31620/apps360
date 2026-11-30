@@ -203,7 +203,7 @@ export default function Live({ code }) {
     const poll = async () => {
       try {
         const t0 = Date.now();
-        const st = await api(`/${code}/live?screen=${id}&ack=${Math.max(0, lastRev.current)}${tv ? "&tv=1" : ""}`);
+        const st = await api(`/${code}/live?screen=${id}&ack=${Math.max(0, lastRev.current)}${tv ? "&tv=1" : ""}${/[?&]embed=1/.test(window.location.search) ? "&src=jukebox" : ""}`); // src : compteur de consommation
         const t1 = Date.now();
         if (build && st.build && st.build !== build) { window.location.reload(); return; } // nouvelle version du site
         build = st.build || build;

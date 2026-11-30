@@ -123,7 +123,7 @@ export default function EcranBeta({ code, sound: wantSound, claim = false, remot
       // du titre en cours doit être dévoilé au bout d'un délai
       const last = lastData.current;
       const rev = !sound && last?.rev != null && !last.blind?.on && !last.now?.revealIn ? `&rev=${last.rev}` : "";
-      const res = await fetch(`/api/jukebox/${code}?view=ecran${sound ? "&engine=1" : ""}${rev}`, { cache: "no-store", headers: sound ? authHeaders(code) : {} });
+      const res = await fetch(`/api/jukebox/${code}?view=ecran${sound ? "&engine=1" : ""}${remote ? "&src=distance" : ""}${rev}`, { cache: "no-store", headers: sound ? authHeaders(code) : {} });
       if (res.status === 404) return setMissing(await missingFrom(res));
       if (!res.ok) return;
       let d = await res.json();
@@ -147,7 +147,7 @@ export default function EcranBeta({ code, sound: wantSound, claim = false, remot
       lastData.current = d;
       setData(d);
     } catch (e) { /* réseau : on retentera */ }
-  }, [code, sound, fresh]);
+  }, [code, sound, fresh, remote]);
   refreshRef.current = refresh;
 
   // mode son : le moteur voit le titre en cours et la file complets

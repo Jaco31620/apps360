@@ -14,6 +14,11 @@ d("usageMeter", () => {
     expect(describePath("/api/clicclac/XY12/photos/550e8400-e29b", "XY12")).toEqual({ app: "clicclac", code: "XY12", route: "photos/*" });
     expect(describePath("/api/jukebox/tv", undefined)).toEqual({ app: "jukebox", code: "-", route: "tv" });
     expect(describePath("/api/jukebox/a%20b'--", "a%20b'--").code).toBe("?");
+    // type de page appelante
+    expect(describePath("/api/jukebox/ABCD", "ABCD", "?view=ecran&engine=1&rev=3").route).toBe("?ecran+son");
+    expect(describePath("/api/jukebox/ABCD", "ABCD", "?view=ecran&src=distance").route).toBe("?ecran+distance");
+    expect(describePath("/api/jukebox/ABCD", "ABCD", "?view=guest&pid=x").route).toBe("?guest");
+    expect(describePath("/api/jukebox/ABCD", "ABCD", "?view=<script>").route).toBe("");
   });
 
   it("rend la réponse ou l'exception de la route telle quelle", async () => {
