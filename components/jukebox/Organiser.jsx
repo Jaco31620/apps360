@@ -32,6 +32,7 @@ import TvLink, { tvBeat } from "./TvLink";
 import GuestShare from "./GuestShare";
 import { JoinForm, AccessPanel, useJoinPass } from "./Access";
 import RoleNav from "./RoleNav";
+import SoireeSwitch from "@/components/SoireeSwitch";
 import { useBackClose } from "./useBackClose";
 import { BlindPanel } from "./Blind";
 import Participant from "./Participant";
@@ -317,11 +318,6 @@ export default function Organiser({ code }) {
       {session.features.history && (
         <button onClick={() => setHistoryOpen(true)} className="w-full font-bold bg-white/10 hover:bg-white/20 rounded-full py-2.5 text-sm">🕘 Historique de la soirée</button>
       )}
-      {/* BETA écran commun avec Clic-Clac : page de commande dans un nouvel onglet (cette page, qui peut jouer la musique, reste ouverte) */}
-      <a href={`/jukebox/${code}/photos`} target="_blank" rel="noopener"
-        className="block w-full text-center font-bold bg-white/10 hover:bg-white/20 rounded-full py-2.5 text-sm">
-        📸 Photos sur l'écran (beta){session.photos ? " · activé" : ""}
-      </a>
     </div>
   );
   const settingsTab = <section className="bg-white/5 rounded-2xl p-4 space-y-3 text-sm"><Settings session={session} act={act} /></section>;
@@ -361,6 +357,7 @@ export default function Organiser({ code }) {
           {device.wide && <button onClick={toggleFullscreen} className="text-sm text-white/70 hover:text-white">⛶ Plein écran</button>}
         </div>
         {!device.wide && <RoleNav code={code} current="organiser" className="max-w-md mx-auto mt-2" onNavigate={toGuest} />}
+        {session.photos && <SoireeSwitch jukebox={code} album={session.photos.album} current="jukebox" organiser newTab dark className={device.wide ? "w-72 ml-auto mt-2" : "max-w-md mx-auto mt-2"} />}
       </header>
 
       {device.wide ? (

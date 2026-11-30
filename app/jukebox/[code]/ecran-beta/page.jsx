@@ -1,10 +1,8 @@
-import EcranBeta from "@/components/jukebox/EcranBeta";
+import { redirect } from "next/navigation";
 
-export const metadata = { title: "Écran d'affichage (beta photos) — Jukebox", robots: { index: false } };
-
-/* BETA écran commun Jukebox + Clic-Clac ; mêmes paramètres que /ecran (?son=1, &claim=1). */
+/* Ancienne adresse de la beta (écran commun avec Clic-Clac, 27/11/2026) → écran de la soirée. */
 export default async function JukeboxEcranBetaPage({ params, searchParams }) {
   const { code } = await params;
-  const { son, claim } = await searchParams;
-  return <EcranBeta code={code} sound={son === "1"} claim={claim === "1"} />;
+  const q = new URLSearchParams(Object.entries((await searchParams) || {}).filter(([, v]) => typeof v === "string")).toString();
+  redirect(`/jukebox/${code}/ecran${q ? `?${q}` : ""}`);
 }

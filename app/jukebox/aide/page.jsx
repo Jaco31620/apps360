@@ -1,7 +1,7 @@
 /*
  * Jukebox — mode d'emploi public (/jukebox/aide), lié depuis l'accueil, la
  * page Organiser et les messages envoyés aux organisateurs.
- * Ancres : #principe #tele #pc #pc-tele #invites #piloter #blind #faq.
+ * Ancres : #principe #tele #pc #pc-tele #invites #piloter #blind #photos #distance #faq.
  */
 import ContactLink from "@/components/ContactLink";
 import Link from "next/link";
@@ -138,6 +138,26 @@ export default function JukeboxHelp() {
             <li><B>À voix haute</B> : chacun crie sa réponse, l'écran dévoile la solution.</li>
             <li>Vous voyez le titre sur la page Organiser : vous pouvez aider ou <B>accepter une réponse</B> approchante.</li>
           </ul>
+        </Section>
+
+        <Section id="photos" icon="📸" title="Avec les photos Clic-Clac">
+          <p>Une soirée peut être reliée à un <B>album photo Clic-Clac</B> (sur demande, c'est apps360 qui les relie). La télé montre alors les photos de la soirée sur tout l'écran, et le Jukebox se réduit à un bandeau en bas : titre en cours, clip en vignette, QR code.</p>
+          <ul className="space-y-2 list-disc pl-5">
+            <li><B>Un seul QR code</B> pour les invités : il ouvre une page avec deux boutons, <B>🎵 Proposer un titre</B> et <B>📸 Envoyer une photo</B>. Ensuite, les boutons <B>🎵 Titres · 📸 Photos</B> en haut des pages permettent de passer de l'un à l'autre.</li>
+            <li><B>Vous, organisateur</B> : les boutons <B>🎵 Jukebox · 📸 Clic-Clac</B> en haut de la page Organiser ouvrent l'espace organisateur de l'album (dans un nouvel onglet, la musique continue).</li>
+            <li><B>Clip en vignette ou son seul</B> : page Organiser, <B>⚙️ Réglages</B> → <B>📺 Affichage</B>.</li>
+            <li>Le diaporama (pêle-mêle, photo seule, vitesse, prénoms…) se règle comme d'habitude avec la <B>télécommande Clic-Clac</B>.</li>
+            <li>Pendant un <B>blind test</B>, l'écran Jukebox habituel revient, sans photos.</li>
+          </ul>
+        </Section>
+
+        <Section id="distance" icon="📡" title="Écoute à distance">
+          <p>Pour ceux qui n'ont pas pu venir : un lien leur fait suivre la soirée en direct, sur leur ordinateur ou leur téléphone. Ils entendent la même musique au même moment, voient les photos et peuvent proposer un titre ou envoyer une photo.</p>
+          <Steps>
+            <Step n="1">Page Organiser, <B>⚙️ Réglages</B> → <B>📺 Affichage</B> : activez <B>📡 Écoute à distance</B>.</Step>
+            <Step n="2"><B>📋 Copier le message</B> ou <B>📤 Partager</B>, et envoyez-le aux absents.</Step>
+          </Steps>
+          <Tip>Chacun écoute sur son appareil : une publicité YouTube peut le décaler de quelques secondes, il se recale ensuite. Désactivez l'option pour fermer le lien.</Tip>
         </Section>
 
         <Section id="faq" icon="❓" title="Questions fréquentes">

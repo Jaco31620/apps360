@@ -1,15 +1,7 @@
-import PhotosBeta from "@/components/jukebox/PhotosBeta";
-import SuperBanner from "@/components/admin/SuperBanner";
+import { redirect } from "next/navigation";
 
-export const metadata = { title: "Photos sur l'écran (beta) — Jukebox", robots: { index: false } };
-export const viewport = { themeColor: "#030712", width: "device-width", initialScale: 1 };
-
+/* Ancienne page de la beta « 📸 Photos sur l'écran » : le réglage est dans la page Organiser (⚙️ Réglages › 📺 Affichage). */
 export default async function JukeboxPhotosPage({ params }) {
   const { code } = await params;
-  return (
-    <>
-      <SuperBanner app="jukebox" />
-      <PhotosBeta code={code} />
-    </>
-  );
+  redirect(`/jukebox/${code}/organiser`);
 }

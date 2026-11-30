@@ -9,6 +9,7 @@ import Studio from "./Studio";
 import Gallery from "./Gallery";
 import { api, guestId, storage, syncPhotos, formatDate, adminToken, superToken, joinFromHash } from "./client";
 import RoleNav from "./RoleNav";
+import SoireeSwitch from "@/components/SoireeSwitch";
 import { useUploadQueue } from "./uploadQueue";
 import { importPhotos } from "./importPhotos";
 import { MAX_NAME } from "@/lib/clicclac/settings";
@@ -252,6 +253,7 @@ function Shell({ album, nav, children }) {
     <div className="min-h-screen bg-gradient-to-b from-[#ff5a5f] via-[#ff8a5b] to-[#fff8f3] bg-no-repeat [background-size:100%_420px] bg-[#fff8f3] px-4 pb-12">
       <div className="max-w-2xl mx-auto pt-6">
         {nav && <RoleNav code={nav} current="guest" dark />}
+        {album?.jukebox && <SoireeSwitch jukebox={album.jukebox} album={album.code} current="clicclac" dark className="mb-4 bg-white/20" />}
         <div className="flex items-center gap-3 text-white">
           <AppIcon app="clicclac" className="w-10 h-10 shadow" />
           <div className="min-w-0">

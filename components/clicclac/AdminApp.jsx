@@ -14,6 +14,7 @@ import Gallery from "./Gallery";
 import TvLink from "@/components/jukebox/TvLink";
 import PhoneLink from "./PhoneLink";
 import RoleNav from "./RoleNav";
+import SoireeSwitch from "@/components/SoireeSwitch";
 import { makeZip } from "./zip";
 import { api, adminToken, superToken, storage, joinFromHash, syncPhotos, formatBytes, formatDate } from "./client";
 import { FRAMES, FILTERS, CROPS, MAX_FRAME_TEXT, MAX_NAME } from "@/lib/clicclac/settings";
@@ -94,6 +95,7 @@ export default function AdminApp({ code }) {
   return (
     <Page>
       <RoleNav code={code} current="admin" />
+      {album.jukebox && <SoireeSwitch jukebox={album.jukebox} album={album.code} current="clicclac" organiser className="mb-4" />}
       <header className="flex flex-wrap items-end justify-between gap-3 mb-5">
         <div>
           <p className="text-xs font-bold uppercase tracking-wider text-[#ff5a5f]">Espace organisateur</p>

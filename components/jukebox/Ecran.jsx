@@ -1,5 +1,12 @@
 "use client";
 /*
+ * Écran commun avec Clic-Clac (beta du 27/11/2026, version finale le 30/11) : quand le
+ * super-admin relie un album à la soirée (Réglages › 📺 Affichage), Jukebox se réduit à un
+ * bandeau en bas (vidéo en vignette ou son seul, titre, QR unique) et l'écran live Clic-Clac
+ * est intégré tel quel au-dessus (?embed=1 : son fonctionnement et son pilotage habituels).
+ * Le lecteur reste TOUJOURS monté au même endroit de l'arbre : seules ses classes / son style
+ * changent (sinon la musique se couperait). Aucune photo pendant un blind test.
+ *
  * Jukebox — écran d'affichage (TV, vidéoprojecteur), sans aucun réglage :
  * vidéo en cours, QR code pour proposer des titres et, si la régie l'a
  * choisi, la file à suivre. Toujours vu « comme le public » (?view=ecran,
@@ -28,13 +35,17 @@ import AppIcon from "@/components/AppIcon";
 
 const MAX_SHOWN = 6;
 
-export default function Ecran({ code, sound: wantSound, claim = false }) {
+/* remote : page « 📡 Soirée à distance » (/jukebox/<code>/distance) : même écran, sans rôle télé
+ * (jamais le moteur de la régie, ni « prendre le son »), vidéo NON muette après « Écouter avec
+ * nous », recalage sans changement de vitesse, liens « Proposer un titre / Envoyer une photo ». */
+export default function Ecran({ code, sound: wantSound, claim = false, remote = false }) {
   const [data, setData] = useState(null);
   const [sound, setSound] = useState(null); // mode son (jeton régie présent) ; null : pas encore lu
-  useEffect(() => { setSound(!!wantSound && !!getAdminToken(code)); }, [wantSound, code]);
+  useEffect(() => { setSound(!remote && !!wantSound && !!getAdminToken(code)); }, [wantSound, code, remote]);
   const [canSound, setCanSound] = useState(false); // accès régie : « Prendre le son ici » possible
   const [pairedTv, setPairedTv] = useState(false); // télé jumelée (apps360.fr/tv), pas un onglet de la régie
   useEffect(() => {
+    if (remote) return;
     setCanSound(!!getAdminToken(code));
     try { setPairedTv(localStorage.getItem(TV_PAIRED_KEY(code)) === "1"); } catch (e) { /* stockage indisponible */ }
   }, [code]);
@@ -66,15 +77,50 @@ export default function Ecran({ code, sound: wantSound, claim = false }) {
   const sync = useRef(null); // { id, pos, playing, at, localAt }
   const clock = useRef(null); // { offset: heure serveur − heure locale, rtt }
   const progress = useRef(null); // { cur, t } : la vidéo avance-t-elle vraiment ?
+  const remoteRef = useRef(remote);
+  const [listening, setListening] = useState(false); // à distance : son activé (geste requis par le navigateur)
+  const listen = () => {
+    setListening(true);
+    try { const p = player.current; p?.unMute?.(); p?.setVolume?.(100); p?.playVideo?.(); } catch (e) { /* lecteur pas prêt */ }
+  };
 
   const { act, fresh, refreshRef } = useAdminActions(code, setData);
   // veille : 1 h sans activité (aucun titre joué ou ajouté, aucune action) → relecture lente ;
   // 24 h plus tard, arrêt complet (télé ou ordinateur oublié allumé sur l'écran)
   const { mode: veille, activity } = useVeille({ enabled: !missing });
-  useWakeLock(veille === "on"); // pas de mise en veille de l'écran pendant la soirée (sauf page en veille)
-  // BETA écran commun : album Clic-Clac lié à la soirée → écran beta (mêmes paramètres)
-  const photosAlbum = data?.session?.photos?.album;
-  useEffect(() => { if (photosAlbum) window.location.replace(`/jukebox/${code}/ecran-beta${window.location.search}`); }, [photosAlbum, code]);
+  useWakeLock(veille === "on");
+  // album Clic-Clac lié ; sans album : retour à l'écran habituel (même adresse, mêmes paramètres)
+  const linked = data?.session?.photos || null;
+  // bandeau : vignette vidéo calée sur la hauteur du cadre QR. Le lecteur garde sa taille
+  // minimale (≈ 360 × 202 px, sinon YouTube s'arrête) et n'est que réduit à l'affichage (scale).
+  const [qrEl, setQrEl] = useState(null);
+  const [lineEl, setLineEl] = useState(null); // ligne du titre (bandeau)
+  // { h, qw : cadre QR ; w, k : vignette affichée et son échelle ; line : hauteur de la ligne du titre ; m : marges (px) }
+  const [band, setBand] = useState(null);
+  useEffect(() => {
+    if (!qrEl) return;
+    const measure = () => {
+      const vw = Math.max(window.innerWidth * 0.18, 360), vh = (vw * 9) / 16;
+      const h = qrEl.offsetHeight || vh, k = Math.min(1, h / vh);
+      setBand({ h, qw: qrEl.offsetWidth, w: vw * k, k, line: lineEl?.offsetHeight || 0, mx: window.innerWidth * 0.015, my: window.innerHeight * 0.015 });
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(qrEl);
+    if (lineEl) ro.observe(lineEl);
+    window.addEventListener("resize", measure);
+    return () => { ro.disconnect(); window.removeEventListener("resize", measure); };
+  }, [qrEl, lineEl]);
+  // à distance sur un téléphone en portrait : vidéo en haut, photos au milieu, titre et liens en bas
+  const [vp, setVp] = useState(null);
+  useEffect(() => {
+    if (!remote) return;
+    const m = () => setVp({ w: window.innerWidth, h: window.innerHeight });
+    m();
+    window.addEventListener("resize", m);
+    return () => window.removeEventListener("resize", m);
+  }, [remote]);
+  const phone = remote && !!vp && vp.h > vp.w;
   const refresh = useCallback(async () => {
     try {
       const t0 = Date.now();
@@ -83,7 +129,7 @@ export default function Ecran({ code, sound: wantSound, claim = false }) {
       // du titre en cours doit être dévoilé au bout d'un délai
       const last = lastData.current;
       const rev = !sound && last?.rev != null && !last.blind?.on && !last.now?.revealIn ? `&rev=${last.rev}` : "";
-      const res = await fetch(`/api/jukebox/${code}?view=ecran${sound ? "&engine=1" : ""}${rev}`, { cache: "no-store", headers: sound ? authHeaders(code) : {} });
+      const res = await fetch(`/api/jukebox/${code}?view=ecran${sound ? "&engine=1" : ""}${remote ? "&src=distance" : ""}${rev}`, { cache: "no-store", headers: sound ? authHeaders(code) : {} });
       if (res.status === 404) return setMissing(await missingFrom(res));
       if (!res.ok) return;
       let d = await res.json();
@@ -107,7 +153,7 @@ export default function Ecran({ code, sound: wantSound, claim = false }) {
       lastData.current = d;
       setData(d);
     } catch (e) { /* réseau : on retentera */ }
-  }, [code, sound, fresh]);
+  }, [code, sound, fresh, remote]);
   refreshRef.current = refresh;
 
   // mode son : le moteur voit le titre en cours et la file complets
@@ -205,7 +251,7 @@ export default function Ecran({ code, sound: wantSound, claim = false }) {
       if (stalled) return;
       const drift = cur - target; // > 0 : l'écran est en avance
       if (Math.abs(drift) > 3) { p.setPlaybackRate(1); p.seekTo(target, true); }
-      else if (Math.abs(drift) > 0.25) p.setPlaybackRate(drift < 0 ? 1.25 : 0.75);
+      else if (!remoteRef.current && Math.abs(drift) > 0.25) p.setPlaybackRate(drift < 0 ? 1.25 : 0.75); // à distance : son audible, pas de changement de vitesse
       else if (p.getPlaybackRate() !== 1) p.setPlaybackRate(1);
     }, 500);
     return () => clearInterval(id);
@@ -221,7 +267,7 @@ export default function Ecran({ code, sound: wantSound, claim = false }) {
     if (sound === null) return;
     refresh();
   }, [refresh]);
-  setScreen("ecran"); // journal de la soirée : actions faites depuis la télé
+  setScreen(remote ? "distance" : "ecran"); // journal de la soirée : actions faites depuis la télé
   // temps réel : relecture à chaque changement ; filet de sécurité 6 s, sinon (canal indisponible,
   // blind test) l'ancienne cadence : 1,5 s en mode son (enchaînements suivis de près), 3 s sinon
   // soirée fermée ou introuvable : plus aucune relecture
@@ -232,7 +278,15 @@ export default function Ecran({ code, sound: wantSound, claim = false }) {
   useEffect(() => {
     const onFs = () => setFullscreen(!!document.fullscreenElement);
     let timer;
-    const onMove = () => {
+    let last = null;
+    const onMove = (e) => {
+      // le navigateur envoie aussi des « mousemove » sans mouvement quand l'affichage change sous
+      // le pointeur (fin d'un titre, vignette qui disparaît…) : ignorés, sinon le pointeur revient
+      if (e?.type === "mousemove") {
+        const same = last && last.x === e.clientX && last.y === e.clientY;
+        last = { x: e.clientX, y: e.clientY };
+        if (same) return;
+      }
       setMouseActive(true);
       clearTimeout(timer);
       timer = setTimeout(() => setMouseActive(false), 3000);
@@ -251,10 +305,13 @@ export default function Ecran({ code, sound: wantSound, claim = false }) {
   const toggleFullscreen = () => {
     if (document.fullscreenElement) document.exitFullscreen?.();
     else document.documentElement.requestFullscreen?.();
+    // le bouton garderait le focus (focus-within) et resterait affiché en plein écran
+    document.activeElement?.blur?.();
   };
 
   if (missing) return <Center>{missing.closed ? `🔒 La soirée ${formatCode(code)} est fermée. Merci et à bientôt !` : `La soirée ${formatCode(code)} n'existe pas (ou plus).`}</Center>;
   if (!data || sound === null) return <Center>Chargement…</Center>;
+  if (remote && !data.session?.distance) return <Center>📡 L'écoute à distance n'est pas ouverte pour la soirée {formatCode(code)}. Demandez le lien à l'organisateur.</Center>;
 
   const { session, now, queue, total, blind } = data;
   const theme = session.theme;
@@ -264,6 +321,9 @@ export default function Ecran({ code, sound: wantSound, claim = false }) {
   const covered = hidden || (sound && !!blind?.on && !!engine.currentId && !!now && engine.currentId !== now.id);
   const since = (Date.now() - data.fetchedAt) / 1000;
   const joinUrl = `${origin}/jukebox/${code}`;
+  // QR unique : page d'accueil de la soirée (titres ou photos) ; blind test : directement le jeu
+  const hubUrl = `${origin}/jukebox/${code}/soiree`;
+  const qrUrl = blind?.on ? joinUrl : hubUrl;
   const showQueue = session.screenQueue;
   const bigQr = !showQueue || queue.length === 0; // file vide : QR en grand, pour attirer les premiers titres
   // blind test animé par la régie : rien à faire sur téléphone (ajouts bloqués) → pas de QR, colonne retirée
@@ -272,6 +332,13 @@ export default function Ecran({ code, sound: wantSound, claim = false }) {
   // mode son : la vidéo reste à sa taille pendant le blind test (un lecteur
   // trop petit s'arrête), masquée par un cache
   const boxShown = sound ? !!now : now && !hidden;
+  // disposition (aucune photo pendant un blind test) ; « photos » ou photo en grand : vidéo en vignette
+  // Jukebox réduit au bandeau du bas, l'app intégrée (Clic-Clac) au-dessus ; blind test, podium,
+  // palmarès : écran Jukebox habituel (aucune photo)
+  const layout = blind?.on || podium || session.palmaresShow || (!linked && !phone) ? "video" : "photos";
+  // « Photos » en son seul : le lecteur garde sa taille (trop petit, YouTube s'arrête), caché sous les photos
+  const soundOnly = layout === "photos" && linked?.video === false;
+  const mini = boxShown && !covered && layout === "photos";
   const hiddenText = (
     <>
       <p className="text-[9vw] leading-none">🕵️</p>
@@ -286,7 +353,8 @@ export default function Ecran({ code, sound: wantSound, claim = false }) {
   );
 
   return (
-    <div className="relative h-screen overflow-hidden bg-gray-950 text-white select-none" style={themeVars(theme)}>
+    // pointeur masqué après 3 s sans mouvement (comme les boutons) : télé, vidéoprojecteur
+    <div className={`relative h-screen overflow-hidden bg-gray-950 text-white select-none ${mouseActive ? "" : "cursor-none"}`} style={themeVars(theme)}>
       <VeilleOverlay mode={veille} onWake={activity} title="écran en veille" sleepText="Aucune activité depuis 1 h. Touchez l'écran (ou une touche de la télécommande) pour relancer ; un titre ajouté le relance aussi." stopText="Touchez l'écran (ou une touche de la télécommande) pour relancer." />
       {podium && (
         <div className="absolute inset-0 z-40 flex items-center justify-center bg-gray-950/90 backdrop-blur">
@@ -304,7 +372,7 @@ export default function Ecran({ code, sound: wantSound, claim = false }) {
           </div>
         </div>
       )}
-      {cover && (
+      {cover && layout !== "photos" && ( // sous les photos : invisible mais coûteux (flou plein écran)
         <img src={cover} alt="" className="absolute inset-0 w-full h-full object-cover scale-110 blur-3xl opacity-40" />
       )}
       <div className="absolute inset-0" style={{ background: "var(--jb-screen-bg)" }} />
@@ -324,18 +392,21 @@ export default function Ecran({ code, sound: wantSound, claim = false }) {
           </div>
           )}
           {/* toujours monté (sinon le lecteur serait détruit), invisible sans titre */}
-          <div className={boxShown ? "relative aspect-video bg-black rounded-[1.5vw] overflow-hidden shadow-2xl" : "absolute w-px h-px opacity-0 pointer-events-none overflow-hidden"}
-            style={boxShown ? { width: "min(100%, calc(74vh * 16 / 9))" } : undefined}>
+          <div className={mini && phone ? `fixed ${soundOnly ? "z-0" : "z-[45]"} aspect-video bg-black overflow-hidden`
+            : mini ? `fixed ${soundOnly ? "z-0" : "z-[45]"} aspect-video bg-black rounded-[1vw] overflow-hidden shadow-2xl ring-2 ring-white/20 transition-all duration-700`
+            : boxShown ? "relative aspect-video bg-black rounded-[1.5vw] overflow-hidden shadow-2xl transition-all duration-700" : "absolute w-px h-px opacity-0 pointer-events-none overflow-hidden"}
+            style={mini && phone ? { left: 0, top: 0, width: "max(100vw, 360px)", transform: `scale(${Math.min(1, vp.w / 360)})`, transformOrigin: "left top" }
+              : mini ? { left: "1.5vw", bottom: "1.5vh", width: VIG_W, transform: `scale(${band?.k ?? 1})`, transformOrigin: "left bottom" } : boxShown ? { width: "min(100%, calc(74vh * 16 / 9))" } : undefined}>
             {sound ? [0, 1].map((i) => (
               <div key={i} ref={engine.playerEls[i]}
                 className={`absolute inset-0 transition-opacity duration-1000 ${i === engine.activeIdx ? "opacity-100 z-10" : "opacity-0"}`} />
             )) : <div ref={playerEl} className="absolute inset-0" />}
-            <div className="absolute inset-0 z-20" />
+            {!remote && <div className="absolute inset-0 z-20" />}
             {sound && covered && (
               <div className="absolute inset-0 z-30 bg-gray-950 flex flex-col items-center justify-center text-center">{hiddenText}</div>
             )}
           </div>
-          {hidden && !sound ? (
+          {layout === "photos" ? null : hidden && !sound ? (
             <div className="text-center py-[4vh]">{hiddenText}</div>
           ) : hidden ? null : now ? (
             <div className="mt-[2vh] space-y-[0.6vh]" style={{ width: "min(100%, calc(74vh * 16 / 9))" }}>
@@ -380,7 +451,7 @@ export default function Ecran({ code, sound: wantSound, claim = false }) {
           )}
         </main>
 
-        {!animBlind && (
+        {!animBlind && layout === "video" && (
         <aside className={`shrink-0 flex flex-col gap-[3vh] min-h-0 lg:max-h-[94vh] ${showQueue ? "lg:w-[25vw]" : "lg:w-[22vw]"}`}>
           <div className="flex flex-col items-center text-center gap-[1vh]">
             {theme?.logo && <img src={`/api/jukebox/${code}/logo?v=${theme.logo}`} alt="" className="h-[9vh] max-w-full object-contain" />}
@@ -390,11 +461,11 @@ export default function Ecran({ code, sound: wantSound, claim = false }) {
           <div className="bg-white/10 backdrop-blur rounded-[1.5vw] p-[1.5vw] flex flex-col items-center text-center">
             {origin && (
               <div className={`bg-white p-[0.8vw] rounded-[1vw] ${bigQr ? "w-[min(19vw,38vh)]" : "w-[min(13vw,24vh)]"}`}>
-                <QRCodeSVG value={joinUrl} size={512} style={{ width: "100%", height: "auto" }} fgColor="#0f172a" />
+                <QRCodeSVG value={qrUrl} size={512} style={{ width: "100%", height: "auto" }} fgColor="#0f172a" />
               </div>
             )}
-            <p className="mt-[1.5vh] text-[1.4vw] font-bold">{blind?.on && blind.mode === "phone" ? "Jouez au blind test" : "Proposez vos titres"}</p>
-            <p className="text-[1.1vw] text-white/70 break-all">{joinUrl.replace(/^https?:\/\//, "")}</p>
+            <p className="mt-[1.5vh] text-[1.4vw] font-bold">{blind?.on && blind.mode === "phone" ? "Jouez au blind test" : "Participez ! Titres et photos"}</p>
+            <p className="text-[1.1vw] text-white/70 break-all">{qrUrl.replace(/^https?:\/\//, "")}</p>
             <p className="text-[1.1vw] text-white/70">code <span className="font-mono font-black text-white text-[2vw]">{formatCode(code)}</span></p>
           </div>
 
@@ -432,6 +503,79 @@ export default function Ecran({ code, sound: wantSound, claim = false }) {
       </div>
       </div>
 
+      {layout === "photos" && (() => {
+        // Clic-Clac sur toute la télé ; Jukebox posé par-dessus : ligne du titre en bas, vignette
+        // (bas gauche), QR (bas droit). Ces zones sont envoyées à l'écran Clic-Clac, qui y évite ses photos.
+        const vig = boxShown && !soundOnly && band;
+        const left = vig ? band.mx * 2 + band.w : band?.mx || 0;
+        const right = band ? band.mx * 2 + band.qw : 0;
+        const zones = band ? {
+          qr: { w: band.qw + band.mx - 24 + 8, h: band.h + band.my - 24 + 8 },
+          left: vig ? { w: band.mx + band.w + 8, h: band.h + band.my + 8 } : { w: 0, h: 0 },
+          strip: band.line + band.my,
+          cap: Math.round(band.line + window.innerHeight * 0.065), // bandeau avec son dégradé : légendes au-dessus
+        } : null;
+        if (phone) {
+          const vidH = boxShown && !soundOnly ? (vp.w * 9) / 16 : 0;
+          return (
+            <div className="absolute inset-0 z-[5] bg-gray-950 flex flex-col">
+              <div className="shrink-0" style={{ height: vidH }} />
+              <div className="relative flex-1 min-h-0">
+                {linked ? <LiveFrame album={linked.album} zones={NO_ZONES} /> : (
+                  <div className="absolute inset-0 flex items-center justify-center p-6 text-center">
+                    <p className="text-2xl font-black text-white/80">{theme?.title || session.name}</p>
+                  </div>
+                )}
+              </div>
+              <div className="shrink-0 bg-black px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] space-y-3">
+                <p ref={setLineEl} className="text-[15px] leading-snug line-clamp-2">
+                  {now && !hidden ? (
+                    <><span className="font-black">♪ {now.title}</span><span className="text-white/75">{[now.channel, now.author && `proposé par ${now.author}`].filter(Boolean).map((x) => ` · ${x}`).join("")}</span></>
+                  ) : (
+                    <><span className="font-black">{theme?.title || session.name}</span><span className="text-white/75"> · {hidden ? "🕵️ Quel est ce titre ?" : "🎵 Le jukebox attend vos titres !"}</span></>
+                  )}
+                </p>
+                <RemoteLinks code={code} album={linked?.album} boxRef={setQrEl} row />
+              </div>
+            </div>
+          );
+        }
+        return (
+          <div className="absolute inset-0 z-[5] bg-gray-950">
+            <LiveFrame album={linked?.album} zones={zones} />
+            <div className="absolute left-0 right-0 bottom-0 pointer-events-none bg-gradient-to-t from-black via-black/80 to-transparent pt-[5vh] pb-[1.5vh]"
+              style={{ paddingLeft: left, paddingRight: right }}>
+              <p ref={setLineEl} className="truncate leading-tight drop-shadow-lg">
+                {now && !hidden ? (
+                  <>
+                    <span className="text-[2vw] font-black">♪ {now.title}</span>
+                    {now.year && <span className="ml-[0.6vw] text-[1.2vw] font-bold text-white/60">{now.year}</span>}
+                    <span className="text-[1.4vw] text-white/80">{[now.channel, now.author && `proposé par ${now.author}`].filter(Boolean).map((x) => ` · ${x}`).join("")}{queue[0] ? ` · À suivre : ${queue[0].title}` : ""}</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="text-[2vw] font-black">{theme?.title || session.name}</span>
+                    <span className="text-[1.4vw] text-white/80"> · {hidden ? "🕵️ Quel est ce titre ?" : "🎵 Le jukebox attend vos titres !"}</span>
+                  </>
+                )}
+              </p>
+            </div>
+            <div className="absolute right-[1.5vw] bottom-[1.5vh]">{remote ? <RemoteLinks code={code} album={linked?.album} boxRef={setQrEl} /> : <OneQr url={qrUrl} origin={origin} boxRef={setQrEl} />}</div>
+          </div>
+        );
+      })()}
+
+      {remote && !listening && (
+        <div className="absolute inset-0 z-[70] bg-black/85 flex flex-col items-center justify-center gap-[3vh] text-center px-6">
+          <p className="text-[clamp(14px,1.6vw,28px)] font-bold tracking-[0.2em] uppercase text-white/60">📡 Soirée à distance</p>
+          <h1 className="text-[clamp(26px,4vw,64px)] font-black leading-tight">{theme?.title || session.name}</h1>
+          <button autoFocus onClick={listen} disabled={!ready}
+            className="bg-fuchsia-600 hover:bg-fuchsia-700 disabled:opacity-40 text-white text-[clamp(18px,2.2vw,40px)] font-bold px-[4vw] py-[2vh] rounded-full">
+            {ready ? "🔊 Écouter avec nous" : "Chargement…"}
+          </button>
+          <p className="text-[clamp(13px,1.2vw,22px)] text-white/60 max-w-xl">La musique et les photos de la soirée, en direct. Gardez cette page ouverte (sur téléphone, au premier plan).</p>
+        </div>
+      )}
       {sound && (!engine.started || blocked) && (
         <div className="absolute inset-0 z-50 bg-black/85 flex flex-col items-center justify-center gap-[3vh] text-center px-6">
           <p className="text-[2vw] text-white/80">🔊 Cette télé joue la musique de la soirée.</p>
@@ -445,24 +589,24 @@ export default function Ecran({ code, sound: wantSound, claim = false }) {
 
       {!sound && canSound && (
         <button onClick={takeSound}
-          className={`absolute bottom-4 left-4 bg-black/50 hover:bg-black/70 focus:bg-fuchsia-600 focus:opacity-100 focus:ring-4 focus:ring-white outline-none backdrop-blur text-white font-bold px-5 py-2.5 rounded-full border border-white/20 transition-opacity duration-500 ${
+          className={`absolute z-[60] ${layout === "photos" ? "top-4" : "bottom-4 backdrop-blur"} left-4 bg-black/50 hover:bg-black/70 focus:bg-fuchsia-600 focus:opacity-100 focus:ring-4 focus:ring-white outline-none text-white font-bold px-5 py-2.5 rounded-full border border-white/20 transition-opacity duration-500 ${
             !fullscreen || mouseActive ? "opacity-100" : "opacity-0"}`}>
           🔊 {data.playback?.player?.kind === "pc" ? "Le son est sur l'ordinateur · " : ""}Prendre le son ici
         </button>
       )}
 
       {/* télé jumelée : boutons masqués, réapparaissent quelques secondes à la souris ou à la télécommande */}
-      <div className={`absolute bottom-4 right-4 flex gap-2 transition-opacity duration-500 ${
+      <div className={`absolute z-[60] ${layout === "photos" ? "top-4" : "bottom-4"} right-4 flex gap-2 transition-opacity duration-500 ${
         mouseActive || (!fullscreen && !pairedTv) ? "opacity-100" : "opacity-0 pointer-events-none focus-within:opacity-100"}`}>
       {pairedTv && (
         <a href="/tv" className="bg-black/50 hover:bg-black/70 focus:bg-fuchsia-600 focus:ring-4 focus:ring-white outline-none backdrop-blur text-white font-bold px-5 py-2.5 rounded-full border border-white/20">
           📺 Changer d'affichage
         </a>
       )}
-      <button onClick={toggleFullscreen}
+      {!phone && <button onClick={toggleFullscreen}
         className="bg-black/50 hover:bg-black/70 focus:bg-fuchsia-600 focus:ring-4 focus:ring-white outline-none backdrop-blur text-white font-bold px-5 py-2.5 rounded-full border border-white/20">
         {fullscreen ? "✕ Quitter le plein écran" : "⛶ Plein écran"}
-      </button>
+      </button>}
       </div>
     </div>
   );
@@ -470,4 +614,72 @@ export default function Ecran({ code, sound: wantSound, claim = false }) {
 
 function Center({ children }) {
   return <div className="min-h-screen bg-gray-950 text-white/80 flex items-center justify-center text-center px-6">{children}</div>;
+}
+
+
+/* Écran live Clic-Clac intégré tel quel (?embed=1 : sans son QR ni ses commandes) dans
+ * l'espace donné : il garde ses dispositions, réglages et évolutions (pilotage depuis la
+ * télécommande Clic-Clac). */
+/* vignette vidéo du bandeau : la plus petite que YouTube accepte sans s'arrêter (≈ 200 px de haut) */
+const VIG_W = "max(18vw, 360px)";
+const NO_ZONES = { qr: { w: 0, h: 0 }, left: { w: 0, h: 0 }, strip: 0, cap: 0 }; // téléphone : rien posé sur les photos
+function LiveFrame({ album, zones }) {
+  const ref = useRef(null);
+  const zonesRef = useRef(zones);
+  zonesRef.current = zones;
+  const send = useCallback(() => {
+    if (zonesRef.current) ref.current?.contentWindow?.postMessage({ type: "apps360:embed-zones", zones: zonesRef.current }, window.location.origin);
+  }, []);
+  const key = JSON.stringify(zones);
+  useEffect(() => { send(); }, [key, send]);
+  useEffect(() => {
+    const onMsg = (e) => { if (e.origin === window.location.origin && e.data?.type === "apps360:embed-ready") send(); };
+    window.addEventListener("message", onMsg);
+    return () => window.removeEventListener("message", onMsg);
+  }, [send]);
+  if (!album) return null;
+  // pointer-events-none : souris et touches restent sur l'écran Jukebox (bouton plein écran, réveil) ;
+  // l'écran Clic-Clac intégré n'a rien à cliquer (il se pilote depuis la télécommande Clic-Clac)
+  return (
+    <div className="absolute inset-0 overflow-hidden bg-black">
+      <iframe ref={ref} onLoad={send} src={`/clic-clac/${album}/live?embed=1`} title="Photos de la soirée" tabIndex={-1} className="absolute inset-0 w-full h-full border-0 pointer-events-none" allow="autoplay; fullscreen; screen-wake-lock" />
+    </div>
+  );
+}
+
+/* À distance : pas de QR (on est déjà sur son appareil) mais les deux liens, dans un nouvel
+ * onglet pour que la musique continue sur cette page. */
+function RemoteLinks({ code, album, boxRef, row = false }) {
+  if (row) { // téléphone en portrait : deux boutons côte à côte
+    const b = "flex-1 min-w-0 truncate text-center font-bold rounded-full px-2 py-2.5 text-sm";
+    return (
+      <div ref={boxRef} className="flex gap-2">
+        <a href={`/jukebox/${code}`} target="_blank" rel="noopener" className={`${b} bg-fuchsia-600 text-white`}>🎵 Un titre</a>
+        {album && <a href={`/clic-clac/${album}`} target="_blank" rel="noopener" className={`${b} bg-orange-500 text-white`}>📸 Une photo</a>}
+      </div>
+    );
+  }
+  const btn = "block text-center font-bold rounded-full px-[1.2vw] py-[0.8vh] text-[clamp(12px,1.2vw,22px)] whitespace-nowrap";
+  return (
+    <div ref={boxRef} className="shrink-0 bg-white text-gray-900 rounded-[1.2vw] shadow-2xl p-[0.9vw] space-y-[0.8vh]">
+      <a href={`/jukebox/${code}`} target="_blank" rel="noopener" className={`${btn} bg-fuchsia-600 text-white`}>🎵 Proposer un titre</a>
+      {album && <a href={`/clic-clac/${album}`} target="_blank" rel="noopener" className={`${btn} bg-orange-500 text-white`}>📸 Envoyer une photo</a>}
+    </div>
+  );
+}
+
+/* QR unique de la soirée (page d'accueil : proposer un titre ou envoyer une photo),
+ * dans un cadre blanc comme sur l'écran live Clic-Clac. */
+function OneQr({ url, origin, boxRef }) {
+  if (!origin) return null;
+  return (
+    <div ref={boxRef} className="shrink-0 bg-white text-gray-900 rounded-[1.2vw] shadow-2xl flex items-center gap-[1vw] p-[0.9vw]">
+      <div className="w-[max(6.5vw,96px)]"><QRCodeSVG value={url} size={256} style={{ width: "100%", height: "auto" }} fgColor="#0f172a" /></div>
+      <div className="text-left pr-[0.5vw]">
+        <p className="text-[1.6vw] font-black leading-tight">Participez !</p>
+        <p className="mt-[0.6vh] text-[1.3vw] font-semibold text-gray-700 leading-snug">🎵 Titres</p>
+        <p className="text-[1.3vw] font-semibold text-gray-700 leading-snug">📸 Photos</p>
+      </div>
+    </div>
+  );
 }

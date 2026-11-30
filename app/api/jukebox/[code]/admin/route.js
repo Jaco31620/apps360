@@ -6,6 +6,9 @@
  *   searchMode { mode }    → recherche normale | paroles | karaoke
  *   options { screenQueue?, guestQueue?, fairQueue?, dedications?, votes?, authorReveal?, fade? } → file visible sur l'écran /
  *                            chez les invités, durée du fondu enchaîné
+ *                            ; distance? → 📡 écoute à distance ouverte (/jukebox/<code>/distance)
+ *   photos { album?, video? } → écran commun avec Clic-Clac : album relié (code, null = retiré ; super-admin
+ *                            seulement), vidéo en vignette (true) ou son seul (false)
  *   name { name }          → renommer la soirée
  *   votesPodium { hide? }  → palmarès des ❤️ sur l'écran (quelques dizaines de secondes)
  *   votesReset             → nouveau palmarès (votes comptés à partir de maintenant)
@@ -62,7 +65,7 @@ import { advanceTrack } from "@/lib/jukeboxAdvance";
 import { sessionBlind, topUpBlind, dropBlindPicks, acceptAnswer, playPos, AUTO_PID } from "@/lib/jukeboxBlindServer";
 import { metered } from "@/lib/usageMeter";
 import { loadAlbum } from "@/lib/clicclac/server";
-import { PHOTO_LAYOUTS } from "@/lib/jukeboxPhotos";
+import { updateLive } from "@/lib/clicclac/live";
 
 // soirée limitée au catalogue : « changer de vidéo » et « Proposer le clip » refusés (décision 22/11)
 const CATALOG_ONLY_FIX = "Soirée limitée au catalogue : signalez le problème (🚩), il sera corrigé dans le catalogue.";
@@ -469,26 +472,38 @@ async function POST_(req, { params }) {
         ev = { kind: "replay", data: { title: `${t.channel} – ${t.title}` } };
         break;
       }
-      case "photos": { // BETA écran commun : album Clic-Clac affiché sur l'écran, disposition (vidéo / mélange / photos)
+      case "photos": { // écran commun : album Clic-Clac affiché sur l'écran (super-admin), vidéo en vignette ou son seul
         const cur = s.options?.photos || null;
+        if ((body.album !== undefined) && !isJukeboxSuper(req))
+          return Response.json({ error: "Seul le super-admin peut relier un album Clic-Clac." }, { status: 403 });
+        // l'album connaît sa soirée Jukebox (settings.jukebox) : bouton « 🎵 Titres » côté Clic-Clac
+        const tieAlbum = async (a, on) => {
+          if (!a || (on ? a.settings?.jukebox === s.code : a.settings?.jukebox !== s.code)) return;
+          await sb.from("clicclac_albums").update({ settings: { ...(a.settings || {}), jukebox: on ? s.code : null } }).eq("id", a.id);
+        };
+        const untie = async () => { if (cur?.album) await tieAlbum(await loadAlbum(cur.album), false).catch((e) => console.warn("clicclac album:", e?.message)); };
         if (body.album === null) { // retour à l'écran habituel
           res = await update({ options: { ...(s.options || {}), photos: null } });
+          await untie();
         } else {
-          let next = cur ? { ...cur } : null;
+          let next = cur ? { album: cur.album, name: cur.name, video: cur.video } : null;
           if (body.album !== undefined) {
             const a = await loadAlbum(String(body.album || ""));
             if (!a) return Response.json({ error: "Album Clic-Clac introuvable : vérifiez son code." }, { status: 404 });
-            next = { album: a.code, name: String(a.name || "").slice(0, 80), layout: next?.layout || "video" };
+            if (a.code !== cur?.album) {
+              await untie();
+              await tieAlbum(a, true).catch((e) => console.warn("clicclac album:", e?.message));
+              next = { album: a.code, name: String(a.name || "").slice(0, 80), video: next?.video };
+              // nouvel album relié : pêle-mêle « photos seules » par défaut (le plus léger pour la télé) ;
+              // modifiable ensuite depuis la télécommande Clic-Clac
+              await updateLive(a.id, { cfg: { layout: "collage" } }).catch((e) => console.warn("clicclac live:", e?.message));
+            }
           }
-          if (!next) return Response.json({ error: "Choisissez d'abord un album." }, { status: 400 });
-          if (body.layout !== undefined) {
-            if (!PHOTO_LAYOUTS.includes(body.layout)) return Response.json({ error: "Disposition inconnue." }, { status: 400 });
-            next.layout = body.layout;
-          }
-          if (body.video !== undefined) next.video = !!body.video; // disposition « Photos » : vidéo en vignette ou son seul
+          if (!next) return Response.json({ error: "Aucun album relié." }, { status: 400 });
+          if (body.video !== undefined) next.video = !!body.video; // vidéo en vignette (oui) ou son seul (non)
           res = await update({ options: { ...(s.options || {}), photos: next } });
         }
-        ev = { kind: "setting", data: { photos: body.album === null ? "off" : body.layout || body.album } }; live = "session";
+        ev = { kind: "setting", data: { photos: body.album === null ? "off" : body.album !== undefined ? String(body.album).slice(0, 12) : body.video === false ? "son seul" : "vidéo" } }; live = "session";
         break;
       }
       case "delete":

@@ -12,6 +12,7 @@ import { participantId, getName, setName, authHeaders, formatCode, getGuestMode,
 import { useLive } from "./useLive";
 import { useVeille, VeilleOverlay } from "./useVeille";
 import RoleNav from "./RoleNav";
+import SoireeSwitch from "@/components/SoireeSwitch";
 import { useBackClose } from "./useBackClose";
 import { useJoinPass } from "./Access";
 import { MAX_AUTHOR_LEN, MAX_DEDICATION_LEN, UNLIMITED_CAP, formatDuration, themeVars, parseVideoId } from "@/lib/jukebox";
@@ -479,6 +480,7 @@ export default function Participant({ code, onOrganiser }) {
         <h1 className={`text-2xl font-extrabold text-gray-900 leading-tight ${theme?.message ? "mb-1" : "mb-5"}`}>{theme?.title || session.name}</h1>
         {theme?.message && <p className="text-gray-600 whitespace-pre-line mb-5">{theme.message}</p>}
 
+        {session.photos && <SoireeSwitch jukebox={code} album={session.photos.album} current="jukebox" className="mb-4" />}
         {hasRegieAccess(code) && ( /* appareil de l'organisateur : passer d'un de ses écrans à l'autre */
           <div className="mb-3 space-y-1">
             <RoleNav code={code} current="guest" dark={false} onNavigate={(k) => { if (k !== "organiser" || !onOrganiser) return false; setGuestMode(code, false); onOrganiser(); return true; }} />
