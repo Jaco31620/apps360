@@ -490,6 +490,8 @@ async function POST_(req, { params }) {
           if (body.album !== undefined) {
             const a = await loadAlbum(String(body.album || ""));
             if (!a) return Response.json({ error: "Album Clic-Clac introuvable : vérifiez son code." }, { status: 404 });
+            // relier de nouveau le même album : sans effet, sauf le lien album → soirée (albums reliés pendant la beta)
+            if (a.code === cur?.album) await tieAlbum(a, true).catch((e) => console.warn("clicclac album:", e?.message));
             if (a.code !== cur?.album) {
               await untie();
               await tieAlbum(a, true).catch((e) => console.warn("clicclac album:", e?.message));
