@@ -460,7 +460,13 @@ export function SongMemory({ call, total, proposals = 0, focus, enrich, night, b
               load();
             }} />}
           {fixing && <SongVideoChooser song={fixing} call={call} onClose={() => setFixing(null)}
-            onDone={() => { setStatus((st) => (st === "ok" ? "all" : st)); if (!review) setPreview(fixing.key); load(); }} />}
+            onDone={() => {
+              setStatus((st) => (st === "ok" ? "all" : st));
+              // vidéo disparue remplacée depuis la liste : le titre sort du filtre ⚠️, on ouvre sa fiche
+              // (vérifier, rogner, valider) au lieu de le laisser disparaître
+              if (!review) { if (fixing.missing) setReview({ keys: [fixing.key], i: 0 }); else setPreview(fixing.key); }
+              load();
+            }} />}
           {view === "todo" && status === "links" ? null : songs === null ? <p className="text-sm text-gray-400">Chargement…</p> : songs.length === 0 ? (
             <p className="text-sm text-gray-400">{view === "todo" ? (q || mode || lang || decade || source ? "Rien dans cette file avec ces filtres." : status === "rerank" ? "Rien à reclasser : pas encore assez de réponses au blind test 👍" : "File vide 🎉") : "Aucun titre."}</p>
           ) : (
