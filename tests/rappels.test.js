@@ -176,3 +176,34 @@ describe("rappels — dose", () => {
     expect(p.items[0]).toMatchObject({ doseQty: "1", doseUnit: "goutte", dose: "1 goutte" });
   });
 });
+
+describe("rappels — écarts par paire de produits", () => {
+  const plan = (spacing) => normalizePlan({
+    dayFrom: "07:00", dayTo: "23:00", spacing,
+    items: [
+      { id: "c1", name: "Collyre 1", kind: "times", times: ["08:00"], start: "2026-12-02T08:00", end: "2026-12-02T09:00" },
+      { id: "cp", name: "Comprimé", kind: "times", times: ["08:00"], start: "2026-12-02T08:00", end: "2026-12-02T09:00" },
+      { id: "c2", name: "Collyre 2", kind: "times", times: ["08:00"], start: "2026-12-02T08:00", end: "2026-12-02T09:00" },
+    ],
+  });
+  const at = (p, id) => buildSchedule(p).moments.filter((m) => m.items.some((i) => i.id === id)).map((m) => fmtTime(m.at));
+  it("seuls les produits liés sont espacés", () => {
+    const p = plan([{ a: "c1", b: "c2", min: 15 }]);
+    expect(at(p, "c1")).toEqual(["08:00"]);
+    expect(at(p, "cp")).toEqual(["08:00"]); // même heure que le collyre : pas de contrainte
+    expect(at(p, "c2")).toEqual(["08:15"]);
+  });
+  it("écarts différents selon la paire", () => {
+    const p = plan([{ a: "c1", b: "c2", min: 15 }, { a: "cp", b: "c2", min: 30 }]);
+    expect(at(p, "c2")).toEqual(["08:30"]);
+  });
+  it("ancien écart unique : appliqué à toutes les paires", () => {
+    const p = normalizePlan({ gap: 15, items: [{ id: "a", name: "A" }, { id: "b", name: "B" }, { id: "c", name: "C" }] });
+    expect(p.spacing).toHaveLength(3);
+    expect(p.spacing.every((x) => x.min === 15)).toBe(true);
+  });
+  it("paires invalides écartées", () => {
+    const p = plan([{ a: "c1", b: "zz", min: 15 }, { a: "c1", b: "c1", min: 15 }, { a: "c1", b: "c2", min: 7 }]);
+    expect(p.spacing).toEqual([]);
+  });
+});

@@ -12,14 +12,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowUp, ArrowDown, Trash2, Plus, Bell, BellOff, Download, Check, Pencil, Copy, Save } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
-import { Moon, X, ChevronDown, List, Share2, Mail } from "lucide-react";
+import { Moon, X, ChevronDown, List, Share2, Mail, Settings } from "lucide-react";
 import Chevet, { unlockAudio } from "./Chevet";
 import AppIcon from "@/components/AppIcon";
 import DateInput from "@/components/DateInput";
 import ContactLink from "@/components/ContactLink";
 import {
-  buildSchedule, defaultPlan, examplePlan, newItem, duplicateItem, addDuration, nextHalfHour, DURATIONS, normalizePlan, spreadTimes, toICS, momentText, momentSilent, withHistory, DOSE_QTYS, DOSE_UNITS, formatDose, qtyValue,
-  EVERY, NIGHT_EVERY, SPACES, minSpace, GAPS, RELANCES, MAX_ITEMS, MAX_TIMES, fmtEvery, fmtTime, dayKey, parseLocal, toLocalInput, MIN,
+  buildSchedule, defaultPlan, examplePlan, newItem, duplicateItem, addDuration, nextHalfHour, DURATIONS, normalizePlan, spreadTimes, toICS, momentText, momentSilent, withHistory, DOSE_QTYS, DOSE_UNITS, formatDose, qtyValue, SPACING, spacingOf, setSpacing,
+  EVERY, NIGHT_EVERY, SPACES, minSpace, RELANCES, MAX_ITEMS, MAX_TIMES, fmtEvery, fmtTime, dayKey, parseLocal, toLocalInput, MIN,
 } from "@/lib/rappels";
 
 const KEY = "rappels_v1";
@@ -129,6 +129,58 @@ function Choice({ value, options, onChange }) {
   );
 }
 
+/* « écart 15 min avec Tobrex, Quinofree » (regroupé par durée). */
+function spacingText(plan, item) {
+  const by = new Map();
+  for (const o of plan.items) {
+    if (o.id === item.id) continue;
+    const m = spacingOf(plan, item.id, o.id);
+    if (m) by.set(m, [...(by.get(m) || []), o.name]);
+  }
+  return [...by].sort((a, b) => a[0] - b[0]).map(([m, names]) => `écart ${fmtEvery(m)} avec ${names.join(", ")}`).join(" ; ");
+}
+
+/* Écarts minimums avec les autres produits : la contrainte vaut dans les deux sens. */
+function SpacingEditor({ item, plan, onSpacing }) {
+  const others = plan.items.filter((o) => o.id !== item.id);
+  const [bulk, setBulk] = useState(15);
+  const sameForm = item.doseUnit ? others.filter((o) => o.doseUnit === item.doseUnit) : [];
+  const formWord = DOSE_UNITS.find(([one]) => one === item.doseUnit)?.[1] || item.doseUnit;
+  return (
+    <div className="space-y-2">
+      {others.map((o) => {
+        const m = spacingOf(plan, item.id, o.id);
+        return (
+          <div key={o.id} className="flex items-center gap-2">
+            <label className="flex-1 min-w-0 flex items-center gap-2 font-bold cursor-pointer">
+              <input type="checkbox" className="w-5 h-5 accent-[#0E7490]" checked={m > 0} onChange={(e) => onSpacing(setSpacing(plan.spacing, item.id, o.id, e.target.checked ? 15 : 0))} />
+              <span className="w-3 h-3 rounded-full shrink-0" style={{ background: o.color }} />
+              <span className="truncate">{o.name}</span>
+            </label>
+            {m > 0 && (
+              <select className={`${box} shrink-0`} value={m} aria-label={`Écart avec ${o.name}`} onChange={(e) => onSpacing(setSpacing(plan.spacing, item.id, o.id, +e.target.value))}>
+                {SPACING.map((x) => <option key={x} value={x}>{fmtEvery(x)}</option>)}
+              </select>
+            )}
+          </div>
+        );
+      })}
+      {sameForm.length > 1 && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <button type="button" className="rounded-full border border-gray-300 bg-white px-3 py-1.5 font-bold text-[#0E7490]"
+            onClick={() => onSpacing(sameForm.reduce((sp, o) => setSpacing(sp, item.id, o.id, bulk), plan.spacing))}>
+            Appliquer avec tous les produits en {formWord}
+          </button>
+          <select className="rounded-xl border border-gray-300 bg-white px-2 py-1.5 text-sm" value={bulk} aria-label="Écart à appliquer" onChange={(e) => setBulk(+e.target.value)}>
+            {SPACING.map((x) => <option key={x} value={x}>{fmtEvery(x)}</option>)}
+          </select>
+        </div>
+      )}
+      <p className="text-xs text-gray-500">Vaut dans les deux sens. Si deux prises sont trop proches, celle du produit placé plus bas dans la liste est décalée.</p>
+    </div>
+  );
+}
+
 /* Posologie en clair, pour la carte repliée. */
 function posology(item) {
   if (item.kind === "times") {
@@ -139,7 +191,8 @@ function posology(item) {
 }
 
 /* Carte résumée d'un produit, en lecture (écran du traitement) : toucher = le modifier. */
-function ItemCard({ item, period, now, moments, done, onEdit }) {
+function ItemCard({ item, plan, period, now, moments, done, onEdit }) {
+  const sp = spacingText(plan, item);
   const ended = period && period.end < now;
   const mine = moments.filter((m) => m.items.some((x) => x.id === item.id));
   const today = dayKey(now);
@@ -157,6 +210,7 @@ function ItemCard({ item, period, now, moments, done, onEdit }) {
         <span className="block text-sm text-gray-600 mt-0.5">
           {posology(item)}
           {period && <><br />du {fmtShort(period.start)} au {fmtShort(period.end)} · {period.count} prise{period.count > 1 ? "s" : ""}</>}
+          {sp && <><br />{sp}</>}
         </span>
         {!ended && (todays.length > 0 || next) && (
           <span className="block text-sm font-bold text-[#164E63] mt-1">
@@ -303,7 +357,7 @@ function DurationPicker({ start, end, onEnd }) {
   );
 }
 
-function ItemEditor({ item, index, count, plan, period, open, onToggle, now, shift, preview, onChange, onMove, onRemove, onDuplicate }) {
+function ItemEditor({ item, index, count, plan, period, open, onToggle, now, shift, preview, onChange, onSpacing, onMove, onRemove, onDuplicate }) {
   const set = (patch) => onChange({ ...item, ...patch });
   const ended = period && period.end < now;
   const [editStart, setEditStart] = useState(false);
@@ -320,6 +374,7 @@ function ItemEditor({ item, index, count, plan, period, open, onToggle, now, shi
           <span className="block text-sm text-gray-600 mt-0.5">
             {posology(item)}
             <br />{period ? `du ${fmtShort(period.start)} au ${fmtShort(period.end)} · ${period.count} prise${period.count > 1 ? "s" : ""}` : <span className="text-red-600 font-bold">dates à corriger : la fin doit être après le début</span>}
+            {spacingText(plan, item) && <><br />{spacingText(plan, item)}</>}
             {shift >= 15 && <><br /><span className="text-orange-600 font-bold">décalé jusqu'à {fmtEvery(shift)} pour respecter l'écart</span></>}
           </span>
         )}
@@ -394,6 +449,12 @@ function ItemEditor({ item, index, count, plan, period, open, onToggle, now, shi
           {badDates && <p className="text-red-600 font-bold">La fin doit être après le début.</p>}
         </div>
       </div>
+      {count > 1 && (
+        <div className="space-y-2">
+          <span className={label}>Écart minimum avec</span>
+          <SpacingEditor item={item} plan={plan} onSpacing={onSpacing} />
+        </div>
+      )}
       {preview?.length > 0 && (
         <p className="rounded-xl bg-[#ECF7FA] px-3 py-2 text-sm">
           <span className="font-bold text-gray-600">{start > now ? "Premières prises" : "Prochaines prises"} : </span>
@@ -659,7 +720,14 @@ export default function RappelsApp() {
   const setItem = (i, it) => setPlan({ items: draft.items.map((x, j) => (j === i ? it : x)) });
   const moveItem = (i, d) => { const items = [...draft.items]; [items[i], items[i + d]] = [items[i + d], items[i]]; setPlan({ items }); };
   const addItem = () => { const it = newItem(draft.items.length, draft.items[0]?.start || nextHalfHour()); setPlan({ items: [...draft.items, it] }); setOpenItem(it.id); };
-  const dupItem = (i) => { const items = [...draft.items]; const it = duplicateItem(draft.items[i], draft.items.length); items.splice(i + 1, 0, it); setPlan({ items }); setOpenItem(it.id); };
+  const dupItem = (i) => {
+    const src = draft.items[i];
+    const items = [...draft.items]; const it = duplicateItem(src, draft.items.length); items.splice(i + 1, 0, it);
+    // la suite garde les écarts du produit d'origine
+    const spacing = [...(draft.spacing || [])];
+    for (const x of draft.spacing || []) if (x.a === src.id || x.b === src.id) spacing.push({ a: it.id, b: x.a === src.id ? x.b : x.a, min: x.min });
+    setPlan({ items, spacing }); setOpenItem(it.id);
+  };
 
   const activate = async (notify = true) => {
     setBusy(true); setMsg(null);
@@ -882,7 +950,13 @@ export default function RappelsApp() {
           : <p className="text-sm font-bold text-amber-700 flex items-center gap-2 flex-wrap"><BellOff size={16} /> Pas de notification sur cet appareil{store.devices ? ` · ${store.devices} appareil${store.devices > 1 ? "s" : ""} prévenu${store.devices > 1 ? "s" : ""}` : " · aucun appareil prévenu"}
               <button type="button" className="underline" disabled={busy} onClick={enableHere}>Activer ici</button>
               {store.devices > 0 && <button type="button" className="underline text-gray-500" onClick={() => setPanel(panel === "devices" ? null : "devices")}>Appareils</button>}</p>}
-        <h2 className="text-2xl font-extrabold mt-1">{plan.name}</h2>
+        <div className="flex items-start gap-2 mt-1">
+          <h2 className="flex-1 min-w-0 text-2xl font-extrabold">{plan.name}</h2>
+          <button type="button" className="shrink-0 rounded-full border border-gray-300 bg-white px-3 py-1.5 text-sm font-bold text-[#164E63] flex items-center gap-1"
+            onClick={() => { setCommonOpen(true); setDraft(normalizePlan(store.plan)); setView("edit"); setMsg(null); window.scrollTo(0, 0); }}>
+            <Settings size={16} /> Réglages
+          </button>
+        </div>
         {end && <p className="text-gray-600">Jusqu'au {fmtWhen(end)} · {moments.length} rappels</p>}
         {/* même référence sur tous les appareils qui suivent ce traitement */}
         <p className="text-xs text-gray-400 mt-1">Réf. {store.id.slice(0, 4).toUpperCase()} · journée {plan.dayFrom}–{plan.dayTo}{Number.isFinite(Date.parse(store.updated)) ? ` · modifié le ${fmtWhen(Date.parse(store.updated))}` : ""}</p>
@@ -912,7 +986,7 @@ export default function RappelsApp() {
         const isEnded = (i) => activeSched.periods[i.id].end < now;
         const live = items.filter((i) => !isEnded(i)), ended = items.filter(isEnded);
         const edit = (id) => { pendingOpen.current = id; setDraft(normalizePlan(store.plan)); setView("edit"); setMsg(null); };
-        const cardOf = (i) => <ItemCard key={i.id} item={i} period={activeSched.periods[i.id]} now={now} moments={moments} done={store.done} onEdit={() => edit(i.id)} />;
+        const cardOf = (i) => <ItemCard key={i.id} item={i} plan={plan} period={activeSched.periods[i.id]} now={now} moments={moments} done={store.done} onEdit={() => edit(i.id)} />;
         return (
           <section className={`${card} space-y-3`}>
             <h2 className="text-xl font-extrabold">Produits</h2>
@@ -1050,7 +1124,7 @@ export default function RappelsApp() {
         <span className="flex-1 min-w-0">
           <span className="block text-xl font-extrabold">{commonOpen ? "Réglages du traitement" : draft.name}</span>
           {!commonOpen && <span className="block text-sm text-gray-600 mt-0.5">
-            Journée {draft.dayFrom}–{draft.dayTo} · écart {draft.gap ? `${draft.gap} min` : "aucun"} · {draft.alerts.day === "sound" ? "son" : "silence"} le jour, {draft.alerts.night === "sound" ? "son" : "silence"} la nuit · {draft.relance ? `relance ${draft.relance} min` : "pas de relance"}
+            Journée {draft.dayFrom}–{draft.dayTo} · {draft.alerts.day === "sound" ? "son" : "silence"} le jour, {draft.alerts.night === "sound" ? "son" : "silence"} la nuit · {draft.relance ? `relance ${draft.relance} min` : "pas de relance"}
           </span>}
         </span>
         <ChevronDown size={22} className={`shrink-0 mt-1 text-gray-400 transition-transform ${commonOpen ? "rotate-180" : ""}`} />
@@ -1062,11 +1136,6 @@ export default function RappelsApp() {
           <Field label="Journée : fin"><TimeSelect value={draft.dayTo} onChange={(v) => setPlan({ dayTo: v })} /></Field>
         </div>
         <p className="text-xs text-gray-500 -mt-2">Vos heures de lever et de coucher. Les prises « N fois par jour » sont réparties dans cette plage ; en dehors, c'est la nuit : rythme de nuit (ou pas de prise) et type d'alerte de nuit.</p>
-        <Field label="Écart minimum entre deux produits" hint="Le premier de la liste garde ses heures ; les suivants sont décalés si besoin.">
-          <select className={input} value={draft.gap} onChange={(e) => setPlan({ gap: +e.target.value })}>
-            {GAPS.map((g) => <option key={g} value={g}>{g ? `${g} min` : "aucun"}</option>)}
-          </select>
-        </Field>
         <div className="grid grid-cols-2 gap-2">
           <Field label="Alerte le jour"><Choice value={draft.alerts.day} onChange={(day) => setPlan({ alerts: { ...draft.alerts, day } })} options={[["sound", "🔔 Son"], ["silent", "🔕 Silence"]]} /></Field>
           <Field label="Alerte la nuit"><Choice value={draft.alerts.night} onChange={(night) => setPlan({ alerts: { ...draft.alerts, night } })} options={[["sound", "🔔 Son"], ["silent", "🔕 Silence"]]} /></Field>
@@ -1084,7 +1153,8 @@ export default function RappelsApp() {
       {draft.items.map((it, i) => (
         <ItemEditor key={it.id} item={it} index={i} count={draft.items.length} plan={draft} period={sched.periods?.[it.id]}
           open={it.id === openId} onToggle={() => setOpenItem(it.id === openId ? null : it.id)} now={now} shift={shifts[it.id] || 0} preview={previews[it.id]}
-          onChange={(x) => setItem(i, x)} onMove={(d) => moveItem(i, d)} onRemove={() => setPlan({ items: draft.items.filter((_, j) => j !== i) })} onDuplicate={() => dupItem(i)} />
+          onChange={(x) => setItem(i, x)} onMove={(d) => moveItem(i, d)} onRemove={() => setPlan({ items: draft.items.filter((_, j) => j !== i), spacing: (draft.spacing || []).filter((x) => x.a !== it.id && x.b !== it.id) })}
+          onSpacing={(spacing) => setPlan({ spacing })} onDuplicate={() => dupItem(i)} />
       ))}
       {draft.items.length < MAX_ITEMS && (
         <button type="button" className={LIGHT} onClick={addItem}><Plus size={18} /> Ajouter un produit</button>
