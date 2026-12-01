@@ -254,3 +254,19 @@ describe("rappels — dose par étape", () => {
     expect(plan.items[0].end).toBe("2026-12-06T08:00");
   });
 });
+
+describe("rappels — étapes en jours pleins", () => {
+  it("3 jours à partir du mardi 15:30 : nouvelle posologie le vendredi matin", () => {
+    const plan = normalizePlan({ dayFrom: "07:00", dayTo: "23:00", items: [{ id: "a", name: "A", start: "2026-12-01T15:30", phases: [
+      { kind: "times", times: ["08:00", "12:00", "16:00", "20:00"], doseQty: "2", doseUnit: "goutte", dur: "3d" },
+      { kind: "times", times: ["08:00", "20:00"], doseQty: "1", doseUnit: "goutte", dur: "2d" },
+    ] }] });
+    expect(plan.items[0].end).toBe("2026-12-06T07:00");
+    const ms = buildSchedule(plan).moments;
+    const fri = ms.filter((m) => new Date(m.at).getDate() === 4);
+    expect(fri.map((m) => `${fmtTime(m.at)} ${m.items[0].dose}`)).toEqual(["08:00 1 goutte", "20:00 1 goutte"]);
+    const thu = ms.filter((m) => new Date(m.at).getDate() === 3);
+    expect(thu).toHaveLength(4);
+    expect(ms.some((m) => new Date(m.at).getDate() === 6)).toBe(false); // pas de prise le matin de la fin
+  });
+});
