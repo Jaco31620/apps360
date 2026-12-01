@@ -18,7 +18,7 @@ import AppIcon from "@/components/AppIcon";
 import DateInput from "@/components/DateInput";
 import ContactLink from "@/components/ContactLink";
 import {
-  buildSchedule, defaultPlan, examplePlan, newItem, duplicateItem, addDuration, nextHalfHour, DURATIONS, normalizePlan, spreadTimes, toICS, momentText, momentSilent, withHistory, phasesOf, phaseBounds, MAX_PHASES, DOSE_QTYS, DOSE_UNITS, formatDose, qtyValue, SPACING, spacingOf, setSpacing,
+  buildSchedule, defaultPlan, examplePlan, newItem, duplicateItem, addDuration, nextHalfHour, DURATIONS, normalizePlan, spreadTimes, toICS, momentText, momentSilent, withHistory, phasesOf, phaseBounds, normPhases, phasesEnd, MAX_PHASES, DOSE_QTYS, DOSE_UNITS, formatDose, qtyValue, SPACING, spacingOf, setSpacing,
   EVERY, NIGHT_EVERY, SPACES, minSpace, RELANCES, MAX_ITEMS, MAX_TIMES, fmtEvery, fmtTime, dayKey, parseLocal, toLocalInput, MIN,
 } from "@/lib/rappels";
 
@@ -196,11 +196,12 @@ function SpacingEditor({ item, plan, onSpacing }) {
 }
 
 /* Posologie en clair, pour la carte repliée (étapes : « 6×/j pendant 3 j → 2×/j jusqu'à la fin »). */
-const fmtDur = (h) => (h % 168 === 0 ? `${h / 168} sem.` : h % 24 === 0 ? `${h / 24} j` : `${h} h`);
+const fmtDur = (h) => (typeof h === "string" ? `${parseInt(h, 10)} mois` : h % 168 === 0 ? `${h / 168} sem.` : h % 24 === 0 ? `${h / 24} j` : `${h} h`);
 function posology(item) {
   const ph = phasesOf(item);
   if (ph.length > 1) {
-    return ph.map((x, k) => `${x.kind === "times" ? `${x.times.length}×/j` : `toutes les ${fmtEvery(x.day)}`} ${x.dur ? `pendant ${fmtDur(x.dur)}` : k === ph.length - 1 ? "jusqu'à la fin" : ""}`.trim()).join(" → ");
+    const doses = new Set(ph.map((x) => x.dose || ""));
+    return ph.map((x) => `${doses.size > 1 && x.dose ? `${x.dose}, ` : ""}${x.kind === "times" ? `${x.times.length}×/j` : `toutes les ${fmtEvery(x.day)}`} pendant ${fmtDur(x.dur)}`).join(" → ");
   }
   item = ph[0];
   if (item.kind === "times") {
@@ -234,7 +235,7 @@ function ItemCard({ item, plan, period, now, moments, done, onEdit }) {
           {period && <><br />du {fmtShort(period.start)} au {fmtShort(period.end)} · {period.count} prise{period.count > 1 ? "s" : ""}</>}
           {sp && <><br />{sp}</>}
         </span>
-        {step && !ended && <span className="block text-sm font-bold text-[#164E63] mt-1">Étape {step.index + 1}/{steps.length} : {step.phase.kind === "times" ? `${step.phase.times.length} fois par jour` : `toutes les ${fmtEvery(step.phase.day)}`} jusqu'au {fmtShort(step.end)}</span>}
+        {step && !ended && <span className="block text-sm font-bold text-[#164E63] mt-1">Étape {step.index + 1}/{steps.length} : {step.phase.dose ? `${step.phase.dose}, ` : ""}{step.phase.kind === "times" ? `${step.phase.times.length} fois par jour` : `toutes les ${fmtEvery(step.phase.day)}`} jusqu'au {fmtShort(step.end)}</span>}
         {!ended && (todays.length > 0 || next) && (
           <span className="block text-sm font-bold text-[#164E63] mt-1">
             {todays.length > 0 && `Aujourd'hui : ${doneToday} / ${todays.length} faite${doneToday > 1 ? "s" : ""}`}
@@ -349,60 +350,38 @@ const relTime = (t, now) => {
   return `${new Date(t).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric" })} ${fmtTime(t)}`;
 };
 
-/* Durée : raccourcis ou « autre » (nombre + unité) ; la fin est calculée. */
-function DurationPicker({ start, end, onEnd }) {
-  const active = DURATIONS.find(([d]) => addDuration(start, d) === end)?.[0];
-  const [other, setOther] = useState(false);
-  const [n, setN] = useState("");
-  const [u, setU] = useState("d");
-  const apply = (num, unit) => {
+
+/* Durée d'une étape : raccourcis (48 h, 7 j, 14 j, 1 mois) ou « autre… » (nombre + unité). */
+function StepDuration({ dur, onChange }) {
+  const preset = DURATIONS.some(([d]) => d === dur);
+  const [other, setOther] = useState(!preset);
+  const unit = typeof dur === "string" ? "m" : dur % 168 === 0 ? "w" : dur % 24 === 0 ? "d" : "h";
+  const val = typeof dur === "string" ? parseInt(dur, 10) : dur / { h: 1, d: 24, w: 168 }[unit];
+  const [n, setN] = useState(String(val || ""));
+  const [u, setU] = useState(unit);
+  const apply = (num, un) => {
     const v = Math.round(Number(num));
-    if (!(v >= 1 && v <= 400)) return;
-    onEnd(addDuration(start, unit === "m" ? `${v}m` : unit === "w" ? v * 168 : unit === "h" ? v : v * 24));
+    if (!(v >= 1)) return;
+    if (un === "m") { if (v <= 12) onChange(`${v}m`); return; }
+    const h = v * { h: 1, d: 24, w: 168 }[un];
+    if (h <= 400 * 24) onChange(h);
   };
   const chip = (on) => `px-3 py-1.5 rounded-full border text-sm font-bold ${on ? "bg-[#0E7490] border-[#0E7490] text-white" : "bg-white border-gray-300 text-gray-700"}`;
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap gap-2">
-        {DURATIONS.map(([d, l]) => <button key={d} type="button" className={chip(active === d && !other)} onClick={() => { setOther(false); onEnd(addDuration(start, d)); }}>{l}</button>)}
-        <button type="button" className={chip(other || !active)} onClick={() => setOther(true)}>autre…</button>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-sm font-bold text-gray-600">Pendant</span>
+        {DURATIONS.map(([d, l]) => <button key={d} type="button" className={chip(dur === d && !other)} onClick={() => { setOther(false); onChange(d); }}>{l}</button>)}
+        <button type="button" className={chip(other)} onClick={() => { setOther(true); setN(String(val || "")); setU(unit); }}>autre…</button>
       </div>
       {other && (
         <div className="flex items-center gap-2">
-          <input className={`${box} w-20`} inputMode="numeric" value={n} aria-label="Durée"
-            onChange={(e) => { setN(e.target.value); apply(e.target.value, u); }} />
+          <input className={`${box} w-20`} inputMode="numeric" value={n} aria-label="Durée" onChange={(e) => { setN(e.target.value); apply(e.target.value, u); }} />
           <select className={box} value={u} aria-label="Unité" onChange={(e) => { setU(e.target.value); apply(n, e.target.value); }}>
             <option value="h">heures</option><option value="d">jours</option><option value="w">semaines</option><option value="m">mois</option>
           </select>
         </div>
       )}
-    </div>
-  );
-}
-
-/* Durée d'une étape (heures) : nombre + unité ; la dernière peut aller « jusqu'à la fin ». */
-const UNIT_H = { h: 1, d: 24, w: 168 };
-function PhaseDuration({ dur, last, onChange }) {
-  const unit = dur == null ? "end" : dur % 168 === 0 ? "w" : dur % 24 === 0 ? "d" : "h";
-  const [n, setN] = useState(dur == null ? "" : String(dur / UNIT_H[unit]));
-  useEffect(() => { if (dur != null) setN(String(dur / UNIT_H[unit])); }, [dur, unit]);
-  const apply = (num, u) => {
-    if (u === "end") return onChange(null);
-    const v = Math.round(Number(num));
-    if (v >= 1 && v * UNIT_H[u] <= 400 * 24) onChange(v * UNIT_H[u]);
-  };
-  return (
-    <div className="flex items-center gap-2 text-sm">
-      <span className="font-bold text-gray-600">pendant</span>
-      {unit !== "end" && (
-        <input className="w-16 rounded-xl border border-gray-300 bg-white px-2 py-1.5 text-center font-bold" inputMode="numeric" value={n} aria-label="Durée de l'étape"
-          onChange={(e) => { setN(e.target.value); apply(e.target.value, unit); }} />
-      )}
-      <select className="rounded-xl border border-gray-300 bg-white px-2 py-1.5 font-bold" value={unit} aria-label="Unité"
-        onChange={(e) => apply(e.target.value === "end" ? "" : n || (e.target.value === "h" ? 24 : e.target.value === "w" ? 1 : 3), e.target.value)}>
-        <option value="h">heures</option><option value="d">jours</option><option value="w">semaines</option>
-        {last && <option value="end">jusqu'à la fin</option>}
-      </select>
     </div>
   );
 }
@@ -421,10 +400,14 @@ function PhaseEditor({ ph, k, count, plan, bound, start, onChange, onRemove }) {
       {multi && (
         <div className="flex items-center gap-2">
           <span className="w-7 h-7 rounded-full bg-[#164E63] text-white text-sm font-extrabold flex items-center justify-center shrink-0">{k + 1}</span>
-          <span className="flex-1 text-xs text-gray-500">{bound ? `du ${fmtShort(bound.start)} au ${fmtShort(bound.end)}` : "après la fin du produit"}</span>
+          <span className="flex-1 text-xs text-gray-500">{bound ? `du ${fmtShort(bound.start)} au ${fmtShort(bound.end)}` : ""}</span>
           <button type="button" className="p-1 text-gray-400" aria-label={`Retirer l'étape ${k + 1}`} onClick={onRemove}><X size={18} /></button>
         </div>
       )}
+      <div>
+        <span className="block text-sm font-bold text-gray-600 mb-1">Dose à chaque prise</span>
+        <DoseInput qty={ph.doseQty || ""} unit={ph.doseUnit || ""} onChange={set} />
+      </div>
       <Choice value={ph.kind} onChange={(kind) => set({ kind })} options={[["times", "N fois par jour"], ["every", "Toutes les…"]]} />
       {ph.kind === "times" ? (
         <TimesEditor times={ph.times} plan={plan} onChange={(times) => set({ times })} />
@@ -443,7 +426,7 @@ function PhaseEditor({ ph, k, count, plan, bound, start, onChange, onRemove }) {
         </div>
       )}
       {ph.kind === "times" && !ph.times.length && <p className="text-sm text-red-600 font-bold">Ajoutez au moins une heure.</p>}
-      {multi && <PhaseDuration dur={ph.dur} last={k === count - 1} onChange={(dur) => set({ dur })} />}
+      <StepDuration dur={ph.dur} onChange={(dur) => set({ dur })} />
       {k === 0 && ph.kind === "times" && (
         <details className="text-sm">
           <summary className="font-bold text-gray-600 cursor-pointer">Options avancées</summary>
@@ -477,7 +460,6 @@ function ItemEditor({ item, index, count, plan, period, open, onToggle, now, shi
   const set = (patch) => onChange({ ...item, ...patch });
   const ended = period && period.end < now;
   const [editStart, setEditStart] = useState(false);
-  const [editEnd, setEditEnd] = useState(false);
   const head = (
     <button type="button" className="w-full text-left flex items-start gap-2" onClick={onToggle} aria-expanded={open}>
       <span className="flex-1 min-w-0">
@@ -504,21 +486,16 @@ function ItemEditor({ item, index, count, plan, period, open, onToggle, now, shi
     );
   }
   // changer le début garde la durée
-  const setStart = (start) => {
-    const d = parseLocal(item.end) - parseLocal(item.start);
-    set({ start, end: d > 0 ? toLocalInput(new Date(parseLocal(start) + d)) : addDuration(start, 48) });
-  };
+  const setStart = (from) => setPhases(normPhases(item, item.start, item.end, (t) => t || []), from);
   const start = parseLocal(item.start), end = parseLocal(item.end);
   const badDates = !(end > start);
-  const phases = phasesOf(item);
-  const computed = phases[phases.length - 1].dur != null; // toutes les étapes ont une durée : fin calculée
-  const bounds = Number.isFinite(start) && end > start ? phaseBounds(item) : [];
-  // étapes modifiées : la 1re est recopiée au niveau du produit, et la fin suit si elle est calculée
-  const setPhases = (list) => {
+  const phases = normPhases(item, item.start, item.end, (t) => t || []);
+  const bounds = Number.isFinite(start) && end > start ? phaseBounds({ ...item, phases }) : [];
+  // étapes modifiées : la 1re est recopiée au niveau du produit ; la fin = somme des durées
+  const setPhases = (list, from = item.start) => {
     const p0 = list[0];
-    const total = list.every((x) => x.dur) ? list.reduce((a, x) => a + x.dur, 0) : 0;
-    set({ phases: list, kind: p0.kind, day: p0.day, night: p0.night, space: p0.space, times: p0.times,
-      ...(total && Number.isFinite(start) ? { end: toLocalInput(new Date(start + total * 60 * MIN)) } : {}) });
+    set({ phases: list, start: from, end: phasesEnd(from, list), kind: p0.kind, day: p0.day, night: p0.night, space: p0.space, times: p0.times,
+      doseQty: p0.doseQty, doseUnit: p0.doseUnit, dose: formatDose(p0.doseQty, p0.doseUnit) });
   };
   const label = "block text-xs font-extrabold uppercase tracking-wide text-gray-500 mb-1";
   return (
@@ -528,41 +505,29 @@ function ItemEditor({ item, index, count, plan, period, open, onToggle, now, shi
         <span className={label}>Produit</span>
         <input className={`${input} font-bold`} value={item.name} maxLength={40} onChange={(e) => set({ name: e.target.value })} aria-label="Nom du produit" />
       </div>
-      <div>
-        <span className={label}>Dose à chaque prise</span>
-        <DoseInput qty={item.doseQty || ""} unit={item.doseUnit || ""} onChange={set} />
-      </div>
       <div className="space-y-2">
-        <span className={label}>Rythme</span>
+        <span className={label}>Posologie{phases.length > 1 ? " par étape" : ""}</span>
         {phases.map((ph, k) => (
           <PhaseEditor key={k} ph={ph} k={k} count={phases.length} plan={plan} bound={bounds[k]} start={start}
             onChange={(x) => setPhases(phases.map((y, j) => (j === k ? x : y)))}
-            onRemove={() => setPhases(phases.filter((_, j) => j !== k).map((y, j, arr) => (j === arr.length - 1 && arr.length === 1 ? { ...y, dur: null } : y)))} />
+            onRemove={() => setPhases(phases.filter((_, j) => j !== k))} />
         ))}
         {phases.length < MAX_PHASES && (
           <button type="button" className="rounded-full border border-dashed border-gray-400 px-4 py-2 text-sm font-bold text-[#0E7490]" onClick={() => {
             const last = phases[phases.length - 1];
-            const head = phases.slice(0, -1);
-            setPhases([...head, { ...last, dur: last.dur ?? 72 }, { ...nextPhase(last, plan), dur: last.dur == null ? null : 72 }]);
-          }}>+ Puis… (changer de rythme ensuite)</button>
+            setPhases([...phases, { ...nextPhase(last, plan), dur: 72 }]);
+          }}>+ Puis… (changer de rythme ou de dose ensuite)</button>
         )}
       </div>
       <div className="space-y-2">
-        <span className={label}>{computed ? "Dates" : "Pendant"}</span>
-        {computed
-          ? <p className="text-sm text-gray-600">Fin calculée d'après la durée de chaque étape.</p>
-          : <DurationPicker start={item.start} end={item.end} onEnd={(e) => set({ end: e })} />}
+        <span className={label}>Dates</span>
         <div className="text-sm space-y-1">
           <p>
             À partir de <b>{Number.isFinite(start) ? fmtShort(start) : "?"}</b>{" "}
             <button type="button" className="font-bold text-[#0E7490] underline" onClick={() => setEditStart((v) => !v)}>{editStart ? "fermer" : "modifier"}</button>
           </p>
           {editStart && <DateTime value={item.start} onChange={setStart} />}
-          <p>
-            Jusqu'au <b>{Number.isFinite(end) ? fmtShort(end) : "?"}</b>{period ? ` · ${period.count} prise${period.count > 1 ? "s" : ""}` : ""}{" "}
-            {!computed && <button type="button" className="font-bold text-[#0E7490] underline" onClick={() => setEditEnd((v) => !v)}>{editEnd ? "fermer" : "fin exacte"}</button>}
-          </p>
-          {editEnd && !computed && <DateTime value={item.end} onChange={(e) => set({ end: e })} />}
+          <p>Jusqu'au <b>{Number.isFinite(end) ? fmtShort(end) : "?"}</b>{period ? ` · ${period.count} prise${period.count > 1 ? "s" : ""}` : ""} <span className="text-gray-500">(somme des durées)</span></p>
           {badDates && <p className="text-red-600 font-bold">La fin doit être après le début.</p>}
         </div>
       </div>

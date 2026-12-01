@@ -54,10 +54,9 @@ describe("rappels — planning", () => {
     expect(p.items[0].end).toBe("2026-12-01T16:00");
   });
 
-  it("fin avant le début : aucun rappel", () => {
-    const s = buildSchedule(plan({ end: "2026-11-29T15:00" }));
-    expect(s.moments).toEqual([]);
-    expect(s.warnings.length).toBe(3); // un avertissement par produit
+  it("fin avant le début (ancienne forme) : durée par défaut de 48 h", () => {
+    const p = normalizePlan(plan({ end: "2026-11-29T15:00" }));
+    for (const it of p.items) expect(parseLocal(it.end) - parseLocal(it.start)).toBe(48 * 3600 * 1000);
   });
 
   it("heures fixes hors période ignorées", () => {
@@ -240,6 +239,18 @@ describe("rappels — étapes d'un produit", () => {
   });
   it("ancien produit : une seule étape reprise", () => {
     const plan = normalizePlan({ items: [{ id: "a", name: "A", kind: "every", day: 120, night: 0, start: "2026-12-02T08:00", end: "2026-12-03T08:00" }] });
-    expect(plan.items[0].phases).toEqual([{ kind: "every", day: 120, night: 0, space: 0, times: [], dur: null }]);
+    expect(plan.items[0].phases).toEqual([{ doseQty: "", doseUnit: "", dose: "", kind: "every", day: 120, night: 0, space: 0, times: [], dur: 24 }]);
+  });
+});
+
+describe("rappels — dose par étape", () => {
+  it("la notification donne la dose de l'étape en cours", () => {
+    const plan = normalizePlan({ dayFrom: "07:00", dayTo: "23:00", items: [{ id: "a", name: "Cortisone", start: "2026-12-02T08:00", phases: [
+      { kind: "times", times: ["08:00"], doseQty: "2", doseUnit: "comprimé", dur: 48 },
+      { kind: "times", times: ["08:00"], doseQty: "1", doseUnit: "comprimé", dur: 48 },
+    ] }] });
+    const doses = buildSchedule(plan).moments.map((m) => m.items[0].dose);
+    expect(doses).toEqual(["2 comprimés", "2 comprimés", "1 comprimé", "1 comprimé", "1 comprimé"]); // fin incluse
+    expect(plan.items[0].end).toBe("2026-12-06T08:00");
   });
 });
