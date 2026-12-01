@@ -207,3 +207,39 @@ describe("rappels — écarts par paire de produits", () => {
     expect(p.spacing).toEqual([]);
   });
 });
+
+describe("rappels — étapes d'un produit", () => {
+  const p = (phases, end = "2026-12-20T08:00") => normalizePlan({
+    dayFrom: "07:00", dayTo: "23:00",
+    items: [{ id: "a", name: "A", start: "2026-12-02T08:00", end, phases }],
+  });
+  const days = (plan) => {
+    const by = {};
+    for (const m of buildSchedule(plan).moments) { const k = new Date(m.at).getDate(); by[k] = (by[k] || 0) + 1; }
+    return by;
+  };
+  it("6 fois par jour pendant 3 jours, puis 2 fois jusqu'à la fin", () => {
+    const plan = p([
+      { kind: "times", times: ["08:00", "10:30", "13:00", "15:30", "18:00", "20:30"], dur: 72 },
+      { kind: "times", times: ["08:00", "20:00"] },
+    ], "2026-12-07T08:00");
+    const d = days(plan);
+    expect(d[2]).toBe(6); expect(d[3]).toBe(6); expect(d[4]).toBe(6);
+    expect(d[5]).toBe(2); expect(d[6]).toBe(2);
+    expect(plan.items[0].end).toBe("2026-12-07T08:00"); // dernière étape sans durée : fin du produit
+  });
+  it("toutes les durées données : fin calculée", () => {
+    const plan = p([{ kind: "times", times: ["08:00", "20:00"], dur: 48 }, { kind: "times", times: ["08:00"], dur: 72 }]);
+    expect(plan.items[0].end).toBe("2026-12-07T08:00");
+  });
+  it("toutes les heures puis toutes les 4 h : le rythme continue sans prise forcée", () => {
+    const plan = p([{ kind: "every", day: 60, night: 0, dur: 4 }, { kind: "every", day: 240, night: 0, dur: 12 }]);
+    const t = buildSchedule(plan).moments.map((m) => fmtTime(m.at));
+    // 23:00 est la nuit (pas de prise la nuit), et le produit finit à minuit (4 h + 12 h)
+    expect(t).toEqual(["08:00", "09:00", "10:00", "11:00", "15:00", "19:00"]);
+  });
+  it("ancien produit : une seule étape reprise", () => {
+    const plan = normalizePlan({ items: [{ id: "a", name: "A", kind: "every", day: 120, night: 0, start: "2026-12-02T08:00", end: "2026-12-03T08:00" }] });
+    expect(plan.items[0].phases).toEqual([{ kind: "every", day: 120, night: 0, space: 0, times: [], dur: null }]);
+  });
+});

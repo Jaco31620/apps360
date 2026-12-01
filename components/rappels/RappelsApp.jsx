@@ -18,7 +18,7 @@ import AppIcon from "@/components/AppIcon";
 import DateInput from "@/components/DateInput";
 import ContactLink from "@/components/ContactLink";
 import {
-  buildSchedule, defaultPlan, examplePlan, newItem, duplicateItem, addDuration, nextHalfHour, DURATIONS, normalizePlan, spreadTimes, toICS, momentText, momentSilent, withHistory, DOSE_QTYS, DOSE_UNITS, formatDose, qtyValue, SPACING, spacingOf, setSpacing,
+  buildSchedule, defaultPlan, examplePlan, newItem, duplicateItem, addDuration, nextHalfHour, DURATIONS, normalizePlan, spreadTimes, toICS, momentText, momentSilent, withHistory, phasesOf, phaseBounds, MAX_PHASES, DOSE_QTYS, DOSE_UNITS, formatDose, qtyValue, SPACING, spacingOf, setSpacing,
   EVERY, NIGHT_EVERY, SPACES, minSpace, RELANCES, MAX_ITEMS, MAX_TIMES, fmtEvery, fmtTime, dayKey, parseLocal, toLocalInput, MIN,
 } from "@/lib/rappels";
 
@@ -195,8 +195,14 @@ function SpacingEditor({ item, plan, onSpacing }) {
   );
 }
 
-/* Posologie en clair, pour la carte repliée. */
+/* Posologie en clair, pour la carte repliée (étapes : « 6×/j pendant 3 j → 2×/j jusqu'à la fin »). */
+const fmtDur = (h) => (h % 168 === 0 ? `${h / 168} sem.` : h % 24 === 0 ? `${h / 24} j` : `${h} h`);
 function posology(item) {
+  const ph = phasesOf(item);
+  if (ph.length > 1) {
+    return ph.map((x, k) => `${x.kind === "times" ? `${x.times.length}×/j` : `toutes les ${fmtEvery(x.day)}`} ${x.dur ? `pendant ${fmtDur(x.dur)}` : k === ph.length - 1 ? "jusqu'à la fin" : ""}`.trim()).join(" → ");
+  }
+  item = ph[0];
   if (item.kind === "times") {
     const n = item.times.length;
     return n ? `${n} fois par jour : ${item.times.join(", ")}` : "aucune heure fixe";
@@ -207,6 +213,8 @@ function posology(item) {
 /* Carte résumée d'un produit, en lecture (écran du traitement) : toucher = le modifier. */
 function ItemCard({ item, plan, period, now, moments, done, onEdit }) {
   const sp = spacingText(plan, item);
+  const steps = period ? phaseBounds(item) : [];
+  const step = steps.length > 1 ? steps.find((b) => now >= b.start && now < b.end) : null;
   const ended = period && period.end < now;
   const mine = moments.filter((m) => m.items.some((x) => x.id === item.id));
   const today = dayKey(now);
@@ -226,6 +234,7 @@ function ItemCard({ item, plan, period, now, moments, done, onEdit }) {
           {period && <><br />du {fmtShort(period.start)} au {fmtShort(period.end)} · {period.count} prise{period.count > 1 ? "s" : ""}</>}
           {sp && <><br />{sp}</>}
         </span>
+        {step && !ended && <span className="block text-sm font-bold text-[#164E63] mt-1">Étape {step.index + 1}/{steps.length} : {step.phase.kind === "times" ? `${step.phase.times.length} fois par jour` : `toutes les ${fmtEvery(step.phase.day)}`} jusqu'au {fmtShort(step.end)}</span>}
         {!ended && (todays.length > 0 || next) && (
           <span className="block text-sm font-bold text-[#164E63] mt-1">
             {todays.length > 0 && `Aujourd'hui : ${doneToday} / ${todays.length} faite${doneToday > 1 ? "s" : ""}`}
@@ -371,7 +380,100 @@ function DurationPicker({ start, end, onEnd }) {
   );
 }
 
-function ItemEditor({ item, index, count, plan, period, open, onToggle, now, shift, preview, onChange, onSpacing, onMove, onRemove, onDuplicate }) {
+/* Durée d'une étape (heures) : nombre + unité ; la dernière peut aller « jusqu'à la fin ». */
+const UNIT_H = { h: 1, d: 24, w: 168 };
+function PhaseDuration({ dur, last, onChange }) {
+  const unit = dur == null ? "end" : dur % 168 === 0 ? "w" : dur % 24 === 0 ? "d" : "h";
+  const [n, setN] = useState(dur == null ? "" : String(dur / UNIT_H[unit]));
+  useEffect(() => { if (dur != null) setN(String(dur / UNIT_H[unit])); }, [dur, unit]);
+  const apply = (num, u) => {
+    if (u === "end") return onChange(null);
+    const v = Math.round(Number(num));
+    if (v >= 1 && v * UNIT_H[u] <= 400 * 24) onChange(v * UNIT_H[u]);
+  };
+  return (
+    <div className="flex items-center gap-2 text-sm">
+      <span className="font-bold text-gray-600">pendant</span>
+      {unit !== "end" && (
+        <input className="w-16 rounded-xl border border-gray-300 bg-white px-2 py-1.5 text-center font-bold" inputMode="numeric" value={n} aria-label="Durée de l'étape"
+          onChange={(e) => { setN(e.target.value); apply(e.target.value, unit); }} />
+      )}
+      <select className="rounded-xl border border-gray-300 bg-white px-2 py-1.5 font-bold" value={unit} aria-label="Unité"
+        onChange={(e) => apply(e.target.value === "end" ? "" : n || (e.target.value === "h" ? 24 : e.target.value === "w" ? 1 : 3), e.target.value)}>
+        <option value="h">heures</option><option value="d">jours</option><option value="w">semaines</option>
+        {last && <option value="end">jusqu'à la fin</option>}
+      </select>
+    </div>
+  );
+}
+
+/* Une étape du rythme : « N fois par jour » ou « toutes les… », et sa durée. */
+function PhaseEditor({ ph, k, count, plan, bound, start, onChange, onRemove }) {
+  const set = (patch) => onChange({ ...ph, ...patch });
+  const multi = count > 1;
+  // heures fixes sautées le premier jour car trop proches de la première prise
+  const space = ph.kind === "times" ? minSpace(ph) : 0;
+  const skipped = k === 0 && ph.kind === "times" && Number.isFinite(start)
+    ? ph.times.filter((t) => { const [h, m] = t.split(":").map(Number); const x = new Date(start); x.setHours(h, m, 0, 0); return x.getTime() > start && x.getTime() < start + space * MIN; })
+    : [];
+  return (
+    <div className={multi ? "rounded-xl border border-gray-200 bg-white p-3 space-y-2" : "space-y-2"}>
+      {multi && (
+        <div className="flex items-center gap-2">
+          <span className="w-7 h-7 rounded-full bg-[#164E63] text-white text-sm font-extrabold flex items-center justify-center shrink-0">{k + 1}</span>
+          <span className="flex-1 text-xs text-gray-500">{bound ? `du ${fmtShort(bound.start)} au ${fmtShort(bound.end)}` : "après la fin du produit"}</span>
+          <button type="button" className="p-1 text-gray-400" aria-label={`Retirer l'étape ${k + 1}`} onClick={onRemove}><X size={18} /></button>
+        </div>
+      )}
+      <Choice value={ph.kind} onChange={(kind) => set({ kind })} options={[["times", "N fois par jour"], ["every", "Toutes les…"]]} />
+      {ph.kind === "times" ? (
+        <TimesEditor times={ph.times} plan={plan} onChange={(times) => set({ times })} />
+      ) : (
+        <div className="grid grid-cols-2 gap-2">
+          <Field label="Le jour, toutes les">
+            <select className={input} value={ph.day} onChange={(e) => set({ day: +e.target.value })}>
+              {EVERY.map((m) => <option key={m} value={m}>{fmtEvery(m)}</option>)}
+            </select>
+          </Field>
+          <Field label={`La nuit (${plan.dayTo}–${plan.dayFrom})`}>
+            <select className={input} value={ph.night} onChange={(e) => set({ night: +e.target.value })}>
+              {NIGHT_EVERY.map((m) => <option key={m} value={m}>{m ? `toutes les ${fmtEvery(m)}` : "pas la nuit"}</option>)}
+            </select>
+          </Field>
+        </div>
+      )}
+      {ph.kind === "times" && !ph.times.length && <p className="text-sm text-red-600 font-bold">Ajoutez au moins une heure.</p>}
+      {multi && <PhaseDuration dur={ph.dur} last={k === count - 1} onChange={(dur) => set({ dur })} />}
+      {k === 0 && ph.kind === "times" && (
+        <details className="text-sm">
+          <summary className="font-bold text-gray-600 cursor-pointer">Options avancées</summary>
+          <div className="mt-2 space-y-2">
+            <Field label="Après la première prise, heure fixe suivante au moins">
+              <select className={input} value={ph.space} onChange={(e) => set({ space: +e.target.value })}>
+                {SPACES.map((m) => <option key={m} value={m}>{m ? `${fmtEvery(m)} après` : `automatique (${fmtEvery(minSpace({ ...ph, space: 0 }))} après)`}</option>)}
+              </select>
+            </Field>
+            <p className="text-xs text-gray-500">
+              Évite deux prises trop rapprochées le premier jour.
+              {skipped.length > 0 && ` Ici, première prise à ${fmtTime(start)} : ${skipped.join(", ")} ${skipped.length > 1 ? "sont sautées" : "est sautée"}.`}
+            </p>
+          </div>
+        </details>
+      )}
+    </div>
+  );
+}
+
+/* Étape suivante, préremplie en dégressif : une prise de moins par jour, ou un intervalle plus long. */
+function nextPhase(ph, plan) {
+  if (ph.kind === "times") {
+    const n = Math.max(1, ph.times.length - 1);
+    return { ...ph, times: n === ph.times.length ? ph.times : spreadTimes(n, addMin(plan.dayFrom, 60), addMin(plan.dayTo, -120)) };
+  }
+  return { ...ph, day: EVERY.find((m) => m > ph.day) || ph.day };
+}
+
+function ItemEditor({ item, index, count, plan, period, open, onToggle, now, shift, preview, onChange, onSpacing, onMove, onRemove }) {
   const set = (patch) => onChange({ ...item, ...patch });
   const ended = period && period.end < now;
   const [editStart, setEditStart] = useState(false);
@@ -408,11 +510,16 @@ function ItemEditor({ item, index, count, plan, period, open, onToggle, now, shi
   };
   const start = parseLocal(item.start), end = parseLocal(item.end);
   const badDates = !(end > start);
-  // heures fixes sautées le premier jour car trop proches de la première prise
-  const space = item.kind === "times" ? minSpace(item) : 0;
-  const skipped = item.kind === "times" && Number.isFinite(start)
-    ? item.times.filter((t) => { const [h, m] = t.split(":").map(Number); const x = new Date(start); x.setHours(h, m, 0, 0); return x.getTime() > start && x.getTime() < start + space * MIN; })
-    : [];
+  const phases = phasesOf(item);
+  const computed = phases[phases.length - 1].dur != null; // toutes les étapes ont une durée : fin calculée
+  const bounds = Number.isFinite(start) && end > start ? phaseBounds(item) : [];
+  // étapes modifiées : la 1re est recopiée au niveau du produit, et la fin suit si elle est calculée
+  const setPhases = (list) => {
+    const p0 = list[0];
+    const total = list.every((x) => x.dur) ? list.reduce((a, x) => a + x.dur, 0) : 0;
+    set({ phases: list, kind: p0.kind, day: p0.day, night: p0.night, space: p0.space, times: p0.times,
+      ...(total && Number.isFinite(start) ? { end: toLocalInput(new Date(start + total * 60 * MIN)) } : {}) });
+  };
   const label = "block text-xs font-extrabold uppercase tracking-wide text-gray-500 mb-1";
   return (
     <div id={`produit-${item.id}`} className={`rounded-2xl border p-3 space-y-4 scroll-mt-4 ${ended ? "bg-gray-100 border-gray-200" : "border-[#0E7490]/40 shadow-sm"}`} style={{ borderLeft: `6px solid ${item.color}` }}>
@@ -427,28 +534,24 @@ function ItemEditor({ item, index, count, plan, period, open, onToggle, now, shi
       </div>
       <div className="space-y-2">
         <span className={label}>Rythme</span>
-        <Choice value={item.kind} onChange={(kind) => set({ kind })} options={[["times", "N fois par jour"], ["every", "Toutes les…"]]} />
-        {item.kind === "times" ? (
-          <TimesEditor times={item.times} plan={plan} onChange={(times) => set({ times })} />
-        ) : (
-          <div className="grid grid-cols-2 gap-2">
-            <Field label="Le jour, toutes les">
-              <select className={input} value={item.day} onChange={(e) => set({ day: +e.target.value })}>
-                {EVERY.map((m) => <option key={m} value={m}>{fmtEvery(m)}</option>)}
-              </select>
-            </Field>
-            <Field label={`La nuit (${plan.dayTo}–${plan.dayFrom})`}>
-              <select className={input} value={item.night} onChange={(e) => set({ night: +e.target.value })}>
-                {NIGHT_EVERY.map((m) => <option key={m} value={m}>{m ? `toutes les ${fmtEvery(m)}` : "pas la nuit"}</option>)}
-              </select>
-            </Field>
-          </div>
+        {phases.map((ph, k) => (
+          <PhaseEditor key={k} ph={ph} k={k} count={phases.length} plan={plan} bound={bounds[k]} start={start}
+            onChange={(x) => setPhases(phases.map((y, j) => (j === k ? x : y)))}
+            onRemove={() => setPhases(phases.filter((_, j) => j !== k).map((y, j, arr) => (j === arr.length - 1 && arr.length === 1 ? { ...y, dur: null } : y)))} />
+        ))}
+        {phases.length < MAX_PHASES && (
+          <button type="button" className="rounded-full border border-dashed border-gray-400 px-4 py-2 text-sm font-bold text-[#0E7490]" onClick={() => {
+            const last = phases[phases.length - 1];
+            const head = phases.slice(0, -1);
+            setPhases([...head, { ...last, dur: last.dur ?? 72 }, { ...nextPhase(last, plan), dur: last.dur == null ? null : 72 }]);
+          }}>+ Puis… (changer de rythme ensuite)</button>
         )}
-        {item.kind === "times" && !item.times.length && <p className="text-sm text-red-600 font-bold">Ajoutez au moins une heure.</p>}
       </div>
       <div className="space-y-2">
-        <span className={label}>Pendant</span>
-        <DurationPicker start={item.start} end={item.end} onEnd={(e) => set({ end: e })} />
+        <span className={label}>{computed ? "Dates" : "Pendant"}</span>
+        {computed
+          ? <p className="text-sm text-gray-600">Fin calculée d'après la durée de chaque étape.</p>
+          : <DurationPicker start={item.start} end={item.end} onEnd={(e) => set({ end: e })} />}
         <div className="text-sm space-y-1">
           <p>
             À partir de <b>{Number.isFinite(start) ? fmtShort(start) : "?"}</b>{" "}
@@ -457,9 +560,9 @@ function ItemEditor({ item, index, count, plan, period, open, onToggle, now, shi
           {editStart && <DateTime value={item.start} onChange={setStart} />}
           <p>
             Jusqu'au <b>{Number.isFinite(end) ? fmtShort(end) : "?"}</b>{period ? ` · ${period.count} prise${period.count > 1 ? "s" : ""}` : ""}{" "}
-            <button type="button" className="font-bold text-[#0E7490] underline" onClick={() => setEditEnd((v) => !v)}>{editEnd ? "fermer" : "fin exacte"}</button>
+            {!computed && <button type="button" className="font-bold text-[#0E7490] underline" onClick={() => setEditEnd((v) => !v)}>{editEnd ? "fermer" : "fin exacte"}</button>}
           </p>
-          {editEnd && <DateTime value={item.end} onChange={(e) => set({ end: e })} />}
+          {editEnd && !computed && <DateTime value={item.end} onChange={(e) => set({ end: e })} />}
           {badDates && <p className="text-red-600 font-bold">La fin doit être après le début.</p>}
         </div>
       </div>
@@ -475,25 +578,8 @@ function ItemEditor({ item, index, count, plan, period, open, onToggle, now, shi
           {preview.map((p, i) => <span key={p.at} className="font-bold tabular-nums">{i ? " · " : ""}{relTime(p.at, now)}{p.shift ? <span className="text-orange-600"> (+{p.shift} min)</span> : null}</span>)}
         </p>
       )}
-      {item.kind === "times" && (
-        <details className="text-sm">
-          <summary className="font-bold text-gray-600 cursor-pointer">Options avancées</summary>
-          <div className="mt-2 space-y-2">
-            <Field label="Après la première prise, heure fixe suivante au moins">
-              <select className={input} value={item.space} onChange={(e) => set({ space: +e.target.value })}>
-                {SPACES.map((m) => <option key={m} value={m}>{m ? `${fmtEvery(m)} après` : `automatique (${fmtEvery(minSpace({ ...item, space: 0 }))} après)`}</option>)}
-              </select>
-            </Field>
-            <p className="text-xs text-gray-500">
-              Évite deux prises trop rapprochées le premier jour.
-              {skipped.length > 0 && ` Ici, première prise à ${fmtTime(start)} : ${skipped.join(", ")} ${skipped.length > 1 ? "sont sautées" : "est sautée"}.`}
-            </p>
-          </div>
-        </details>
-      )}
       <div className="border-t border-gray-100 pt-3 space-y-2">
         <div className="flex flex-wrap gap-2">
-          <button type="button" className={`${LIGHT} !py-2 text-sm`} disabled={count >= MAX_ITEMS} onClick={onDuplicate} title="La copie démarre à la fin de celui-ci (traitement dégressif)"><Copy size={16} /> Enchaîner une suite</button>
           <button type="button" className={`${LIGHT} !py-2 text-sm text-red-700`} disabled={count === 1} onClick={onRemove}><Trash2 size={16} /> Supprimer</button>
         </div>
         {count > 1 && (
@@ -732,16 +818,45 @@ export default function RappelsApp() {
 
   const setPlan = (patch) => setDraft((p) => ({ ...p, ...patch }));
   const setItem = (i, it) => setPlan({ items: draft.items.map((x, j) => (j === i ? it : x)) });
+  /* Produits « suite » (même nom et même dose, l'un commence quand l'autre finit) : regroupables en étapes. */
+  const chains = (() => {
+    const out = [], used = new Set();
+    const same = (a, b) => a.name.trim().toLowerCase() === b.name.trim().toLowerCase() && (a.dose || "") === (b.dose || "");
+    for (const a of draft.items) {
+      if (used.has(a.id)) continue;
+      const chain = [a];
+      for (let cur = a, nx; (nx = draft.items.find((b) => !used.has(b.id) && !chain.includes(b) && same(b, cur) && parseLocal(b.start) === parseLocal(cur.end))); cur = nx) chain.push(nx);
+      if (chain.length > 1 && chain.reduce((n, it) => n + phasesOf(it).length, 0) <= MAX_PHASES) { chain.forEach((it) => used.add(it.id)); out.push(chain); }
+    }
+    return out;
+  })();
+  const mergeChain = (chain) => {
+    const first = chain[0], ids = new Set(chain.map((it) => it.id));
+    const phases = [];
+    chain.forEach((it, ci) => {
+      const ph = phasesOf(it), lastPart = ci === chain.length - 1;
+      const total = Math.round((parseLocal(it.end) - parseLocal(it.start)) / (60 * MIN));
+      let used = 0;
+      ph.forEach((x, k) => {
+        const lastPh = k === ph.length - 1;
+        const dur = lastPh ? (lastPart ? x.dur ?? null : total - used) : x.dur || 72;
+        used += dur || 0;
+        phases.push({ kind: x.kind, day: x.day, night: x.night, space: x.space, times: x.times, dur });
+      });
+    });
+    const merged = { ...first, phases, kind: phases[0].kind, day: phases[0].day, night: phases[0].night, space: phases[0].space, times: phases[0].times, end: chain[chain.length - 1].end };
+    // écarts des différentes parties reportés sur le produit regroupé
+    let spacing = (draft.spacing || []).filter((x) => !ids.has(x.a) && !ids.has(x.b));
+    for (const x of draft.spacing || []) {
+      const a = ids.has(x.a) ? first.id : x.a, b = ids.has(x.b) ? first.id : x.b;
+      if (a !== b && !spacingOf({ spacing }, a, b)) spacing = setSpacing(spacing, a, b, x.min);
+    }
+    setPlan({ items: draft.items.filter((it) => it.id === first.id || !ids.has(it.id)).map((it) => (it.id === first.id ? merged : it)), spacing });
+    setOpenItem(first.id);
+  };
   const moveItem = (i, d) => { const items = [...draft.items]; [items[i], items[i + d]] = [items[i + d], items[i]]; setPlan({ items }); };
   const addItem = () => { const it = newItem(draft.items.length, draft.items[0]?.start || nextHalfHour()); setPlan({ items: [...draft.items, it] }); setOpenItem(it.id); };
-  const dupItem = (i) => {
-    const src = draft.items[i];
-    const items = [...draft.items]; const it = duplicateItem(src, draft.items.length); items.splice(i + 1, 0, it);
-    // la suite garde les écarts du produit d'origine
-    const spacing = [...(draft.spacing || [])];
-    for (const x of draft.spacing || []) if (x.a === src.id || x.b === src.id) spacing.push({ a: it.id, b: x.a === src.id ? x.b : x.a, min: x.min });
-    setPlan({ items, spacing }); setOpenItem(it.id);
-  };
+
 
   const activate = async (notify = true) => {
     setBusy(true); setMsg(null);
@@ -1164,11 +1279,17 @@ export default function RappelsApp() {
 
     <section className={`${card} space-y-3`}>
       <h2 className="text-xl font-extrabold">Produits</h2>
+      {chains.map((c) => (
+        <div key={c[0].id} className="rounded-2xl bg-sky-50 px-4 py-3 text-sky-900 text-sm space-y-2">
+          <p><b>{c[0].name}</b> est en {c.length} parties qui se suivent. Les regrouper en un seul produit à étapes ? Le planning reste le même, à une prise près au changement de rythme ; les prises passées ne bougent pas.</p>
+          <button type="button" className="rounded-full bg-[#0E7490] text-white px-4 py-2 font-bold" onClick={() => mergeChain(c)}>Regrouper en étapes</button>
+        </div>
+      ))}
       {draft.items.map((it, i) => (
         <ItemEditor key={it.id} item={it} index={i} count={draft.items.length} plan={draft} period={sched.periods?.[it.id]}
           open={it.id === openId} onToggle={() => setOpenItem(it.id === openId ? null : it.id)} now={now} shift={shifts[it.id] || 0} preview={previews[it.id]}
           onChange={(x) => setItem(i, x)} onMove={(d) => moveItem(i, d)} onRemove={() => setPlan({ items: draft.items.filter((_, j) => j !== i), spacing: (draft.spacing || []).filter((x) => x.a !== it.id && x.b !== it.id) })}
-          onSpacing={(spacing) => setPlan({ spacing })} onDuplicate={() => dupItem(i)} />
+          onSpacing={(spacing) => setPlan({ spacing })} />
       ))}
       {draft.items.length < MAX_ITEMS && (
         <button type="button" className={LIGHT} onClick={addItem}><Plus size={18} /> Ajouter un produit</button>
@@ -1219,7 +1340,8 @@ export default function RappelsApp() {
               <button type="button" className="shrink-0 rounded-full border border-gray-300 bg-white px-3 py-2 text-sm font-bold" disabled={busy} onClick={cancelEdit}>Annuler</button>
               <button type="button" className="shrink-0 rounded-full bg-[#0E7490] text-white px-4 py-2 text-sm font-bold flex items-center gap-1 disabled:opacity-40" disabled={busy || !upcoming.length} onClick={() => activate(!!store.here)}><Save size={16} /> {busy ? "…" : "Enregistrer"}</button>
             </>
-            : <button type="button" className={`${MAIN} shrink-0`} onClick={() => document.getElementById("enregistrer")?.scrollIntoView({ behavior: "smooth" })}>Enregistrer ↓</button>}
+            : <button type="button" className="shrink-0 rounded-full bg-[#0E7490] text-white px-4 py-2 text-sm font-bold flex items-center gap-1 disabled:opacity-40" disabled={busy || !upcoming.length}
+                onClick={() => activate(/Android|iPhone|iPad/.test(deviceLabel()))}><Save size={16} /> {busy ? "…" : "Enregistrer"}</button>}
         </div>
       </div>
     )}
