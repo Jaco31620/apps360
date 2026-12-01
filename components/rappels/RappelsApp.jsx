@@ -452,6 +452,8 @@ export default function RappelsApp() {
     setView("edit"); setBusy(false); setPanel(null); window.scrollTo(0, 0);
     setMsg({ ok: true, text: "Rappels arrêtés sur tous les appareils. Le réglage reste affiché si vous voulez en repartir." });
   };
+  /* Annuler la modification en cours : retour au traitement enregistré. */
+  const cancelEdit = () => { writeDraft(null); setDraft(normalizePlan(store.plan)); setRemote(false); setView("active"); setMsg(null); window.scrollTo(0, 0); };
   const toggle = async (m, ok) => {
     save({ done: { ...(store.done || {}), [m.at]: ok || undefined } });
     try { await api({ action: "done", id: store.id, key: store.key, at: new Date(m.at).toISOString(), done: ok }); } catch (e) { /* réessayé à la prochaine synchro */ }
@@ -647,7 +649,8 @@ export default function RappelsApp() {
         </div>
       </div>
     )}
-    {store?.active && <p className="rounded-2xl px-4 py-3 bg-amber-50 text-amber-800 font-bold">Modification en cours : rien n'est changé (ni ici ni sur les autres appareils) tant que vous n'avez pas enregistré (boutons sous le formulaire, avant le planning). <button type="button" className="underline" onClick={() => { writeDraft(null); setDraft(normalizePlan(store.plan)); setRemote(false); setView("active"); }}>Annuler</button></p>}
+    {store?.active && <p className="rounded-2xl px-4 py-3 bg-amber-50 text-amber-800 font-bold">Modification en cours : rien n'est changé (ni ici ni sur les autres appareils) tant que vous n'avez pas enregistré.</p>}
+    {store?.active && <button type="button" className={`${LIGHT} w-full`} onClick={cancelEdit}><X size={18} /> Annuler la modification</button>}
     {!store?.active && (
       <p className="text-gray-600">Réglez votre traitement : l'app calcule toutes les heures de prise et vous prévient sur ce téléphone, même app fermée.{" "}
         <button type="button" className="font-bold text-[#0E7490] underline" onClick={() => setDraft(examplePlan())}>Voir l'exemple « 3 collyres »</button></p>
@@ -697,6 +700,7 @@ export default function RappelsApp() {
           <Save size={20} /> {busy ? "Un instant…" : "Enregistrer les modifications"}
         </button>
         {!store.here && <button type="button" className={`${LIGHT} w-full`} disabled={busy || !upcoming.length} onClick={() => activate(true)}><Bell size={18} /> Enregistrer et recevoir les rappels ici</button>}
+        <button type="button" className={`${LIGHT} w-full`} disabled={busy} onClick={cancelEdit}><X size={18} /> Annuler la modification</button>
       </>) : (<>
         <button type="button" className={`${MAIN} w-full text-lg`} disabled={busy || !upcoming.length} onClick={() => activate(true)}>
           <Bell size={20} /> {busy ? "Un instant…" : "Activer les rappels sur cet appareil"}
@@ -725,10 +729,13 @@ export default function RappelsApp() {
     <Tips />
     {unsaved && (
       <div className="fixed bottom-0 inset-x-0 z-40 bg-amber-100 border-t-2 border-amber-300 shadow-lg">
-        <div className="max-w-xl mx-auto px-4 py-3 flex items-center gap-3">
-          <p className="flex-1 text-sm font-bold text-amber-900">{store?.active ? "Modifications non enregistrées : les autres appareils ne les voient pas encore." : "Traitement pas encore enregistré."}</p>
+        <div className="max-w-xl mx-auto px-4 py-3 flex items-center gap-2">
+          <p className="flex-1 text-sm font-bold text-amber-900">{store?.active ? "Non enregistré" : "Traitement pas encore enregistré."}</p>
           {store?.active
-            ? <button type="button" className={`${MAIN} shrink-0`} disabled={busy || !upcoming.length} onClick={() => activate(!!store.here)}><Save size={18} /> {busy ? "…" : "Enregistrer"}</button>
+            ? <>
+              <button type="button" className="shrink-0 rounded-full border border-gray-300 bg-white px-3 py-2 text-sm font-bold" disabled={busy} onClick={cancelEdit}>Annuler</button>
+              <button type="button" className="shrink-0 rounded-full bg-[#0E7490] text-white px-4 py-2 text-sm font-bold flex items-center gap-1 disabled:opacity-40" disabled={busy || !upcoming.length} onClick={() => activate(!!store.here)}><Save size={16} /> {busy ? "…" : "Enregistrer"}</button>
+            </>
             : <button type="button" className={`${MAIN} shrink-0`} onClick={() => document.getElementById("enregistrer")?.scrollIntoView({ behavior: "smooth" })}>Enregistrer ↓</button>}
         </div>
       </div>
