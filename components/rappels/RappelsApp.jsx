@@ -1061,7 +1061,7 @@ export default function RappelsApp() {
           <Field label="Journée : début"><TimeSelect value={draft.dayFrom} onChange={(v) => setPlan({ dayFrom: v })} /></Field>
           <Field label="Journée : fin"><TimeSelect value={draft.dayTo} onChange={(v) => setPlan({ dayTo: v })} /></Field>
         </div>
-        <p className="text-xs text-gray-500 -mt-2">En dehors, c'est la nuit : rythme de nuit et type d'alerte de nuit.</p>
+        <p className="text-xs text-gray-500 -mt-2">Vos heures de lever et de coucher. Les prises « N fois par jour » sont réparties dans cette plage ; en dehors, c'est la nuit : rythme de nuit (ou pas de prise) et type d'alerte de nuit.</p>
         <Field label="Écart minimum entre deux produits" hint="Le premier de la liste garde ses heures ; les suivants sont décalés si besoin.">
           <select className={input} value={draft.gap} onChange={(e) => setPlan({ gap: +e.target.value })}>
             {GAPS.map((g) => <option key={g} value={g}>{g ? `${g} min` : "aucun"}</option>)}
