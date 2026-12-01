@@ -19,7 +19,7 @@ import DateInput from "@/components/DateInput";
 import ContactLink from "@/components/ContactLink";
 import {
   buildSchedule, defaultPlan, examplePlan, newItem, duplicateItem, addDuration, nextHalfHour, DURATIONS, normalizePlan, spreadTimes, toICS, momentText, momentSilent, withHistory,
-  EVERY, NIGHT_EVERY, SPACES, minSpace, GAPS, RELANCES, MAX_ITEMS, fmtEvery, fmtTime, dayKey, parseLocal, toLocalInput, MIN,
+  EVERY, NIGHT_EVERY, SPACES, minSpace, GAPS, RELANCES, MAX_ITEMS, MAX_TIMES, fmtEvery, fmtTime, dayKey, parseLocal, toLocalInput, MIN,
 } from "@/lib/rappels";
 
 const KEY = "rappels_v1";
@@ -87,6 +87,28 @@ async function subscribe() {
   let sub = await reg.pushManager.getSubscription();
   if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(VAPID) });
   return sub.toJSON();
+}
+
+/* Répartir N prises dans la journée : raccourcis 1 à 6, ou nombre libre (jusqu'à 24). */
+function Spread({ onSpread }) {
+  const [n, setN] = useState("");
+  const go = () => { const v = Math.round(Number(n)); if (v >= 1 && v <= MAX_TIMES) { onSpread(v); setN(""); } };
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-sm text-gray-600">
+      Répartir
+      {[1, 2, 3, 4, 5, 6].map((k) => (
+        <button key={k} type="button" className="px-3 py-1 rounded-full border border-gray-300 font-bold" onClick={() => onSpread(k)}>{k}×</button>
+      ))}
+      <span className="inline-flex items-center gap-1">
+        ou
+        <input type="number" inputMode="numeric" min={1} max={MAX_TIMES} placeholder="10" aria-label="Nombre de prises par jour"
+          className="w-16 rounded-xl border border-gray-300 px-2 py-1 font-bold text-center" value={n}
+          onChange={(e) => setN(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); go(); } }} />
+        <button type="button" className="px-3 py-1 rounded-full bg-[#0E7490] text-white font-bold disabled:opacity-40" disabled={!(Number(n) >= 1 && Number(n) <= MAX_TIMES)} onClick={go}>OK</button>
+      </span>
+      fois par jour
+    </div>
+  );
 }
 
 function Field({ label, children, hint }) {
@@ -166,13 +188,7 @@ function ItemEditor({ item, index, count, plan, period, onChange, onMove, onRemo
             ))}
             <button type="button" className="text-sm font-bold text-[#0E7490]" onClick={() => set({ times: [...item.times, "12:00"] })}>+ heure</button>
           </div>
-          <div className="flex flex-wrap items-center gap-2 text-sm text-gray-600">
-            Répartir
-            {[1, 2, 3, 4, 5, 6].map((n) => (
-              <button key={n} type="button" className="px-3 py-1 rounded-full border border-gray-300 font-bold" onClick={() => set({ times: spreadTimes(n, addMin(plan.dayFrom, 60), addMin(plan.dayTo, -120)) })}>{n}×</button>
-            ))}
-            par jour
-          </div>
+          <Spread onSpread={(n) => set({ times: spreadTimes(n, addMin(plan.dayFrom, 60), addMin(plan.dayTo, -120)) })} />
           <Field label="Après la première prise, heure fixe suivante au moins">
             <select className={input} value={item.space} onChange={(e) => set({ space: +e.target.value })}>
               {SPACES.map((m) => <option key={m} value={m}>{m ? `${fmtEvery(m)} après` : `automatique (${fmtEvery(minSpace({ ...item, space: 0 }))} après)`}</option>)}

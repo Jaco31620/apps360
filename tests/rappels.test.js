@@ -145,3 +145,18 @@ describe("rappels — modification en cours de traitement", () => {
     expect(next.versions[0].plan.dayTo).toBe("23:00");
   });
 });
+
+describe("rappels — répartir N prises", () => {
+  it("10 fois par jour de 8h à 21h", () => {
+    const t = spreadTimes(10, "08:00", "21:00");
+    expect(t).toHaveLength(10);
+    expect(t[0]).toBe("08:00");
+    expect(t[9]).toBe("21:00");
+  });
+  it("journée qui finit à minuit", () => {
+    expect(spreadTimes(3, "08:00", "00:00")).toEqual(["00:00", "08:00", "16:00"]);
+  });
+  it("au plus 24", () => {
+    expect(spreadTimes(40, "07:00", "22:00").length).toBeLessThanOrEqual(24);
+  });
+});
