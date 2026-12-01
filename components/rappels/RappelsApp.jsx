@@ -194,7 +194,7 @@ function DoseInput({ qty, unit, onChange }) {
   return (
     <div className="flex gap-2">
       {freeQty
-        ? <input className={`${box} w-24 shrink-0`} value={qty} maxLength={10} inputMode="decimal" placeholder="1,5" aria-label="Quantité" autoFocus
+        ? <input className={`${box} w-24 shrink-0`} value={qty} maxLength={10} inputMode="decimal" aria-label="Quantité" autoFocus
             onChange={(e) => set(e.target.value, unit)} onBlur={() => { if (qty === "" || DOSE_QTYS.includes(qty)) setFreeQty(false); }} />
         : <select className={`${box} w-24 shrink-0 font-bold`} value={qty} aria-label="Quantité"
             onChange={(e) => (e.target.value === "*" ? (setFreeQty(true), set("", unit)) : set(e.target.value, unit))}>
@@ -275,7 +275,7 @@ function DurationPicker({ start, end, onEnd }) {
       </div>
       {other && (
         <div className="flex items-center gap-2">
-          <input className={`${box} w-20`} inputMode="numeric" value={n} placeholder="10" aria-label="Durée"
+          <input className={`${box} w-20`} inputMode="numeric" value={n} aria-label="Durée"
             onChange={(e) => { setN(e.target.value); apply(e.target.value, u); }} />
           <select className={box} value={u} aria-label="Unité" onChange={(e) => { setU(e.target.value); apply(n, e.target.value); }}>
             <option value="h">heures</option><option value="d">jours</option><option value="w">semaines</option><option value="m">mois</option>
