@@ -10,9 +10,9 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowUp, ArrowDown, Trash2, Plus, Bell, BellOff, Download, Check, Pencil, Copy, Smartphone, Save } from "lucide-react";
+import { ArrowUp, ArrowDown, Trash2, Plus, Bell, BellOff, Download, Check, Pencil, Copy, Save } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
-import { Moon, X, ChevronDown } from "lucide-react";
+import { Moon, X, ChevronDown, List, Share2, Mail } from "lucide-react";
 import Chevet, { unlockAudio } from "./Chevet";
 import AppIcon from "@/components/AppIcon";
 import DateInput from "@/components/DateInput";
@@ -26,8 +26,25 @@ const KEY = "rappels_v1";
 const DRAFT = "rappels_brouillon"; // réglage en cours, gardé à chaque changement { plan, editing }
 const readDraft = () => { try { return JSON.parse(localStorage.getItem(DRAFT)); } catch (e) { return null; } };
 const writeDraft = (v) => { try { if (v) localStorage.setItem(DRAFT, JSON.stringify(v)); else localStorage.removeItem(DRAFT); } catch (e) { /* stockage refusé */ } };
-const read = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } };
-const write = (v) => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) { /* stockage refusé */ } };
+/*
+ * Plusieurs traitements par appareil : { plans: [traitement…], current: id | null, blank: traitement pas encore enregistré }.
+ * Un traitement = { plan, id, key, active, done, here, devices, list, updated }.
+ * Ancienne forme (un seul traitement, clé rappels_v1) reprise au premier chargement.
+ */
+const KEY_ALL = "rappels_v2";
+function readAll() {
+  try {
+    const a = JSON.parse(localStorage.getItem(KEY_ALL));
+    if (a && Array.isArray(a.plans)) return a;
+  } catch (e) { /* illisible */ }
+  let old = null;
+  try { old = JSON.parse(localStorage.getItem(KEY)); } catch (e) { /* illisible */ }
+  if (old?.active && old.id) return { plans: [old], current: old.id, blank: null };
+  return { plans: [], current: null, blank: old?.plan ? old : null };
+}
+const writeAll = (a) => {
+  try { localStorage.setItem(KEY_ALL, JSON.stringify(a)); localStorage.removeItem(KEY); } catch (e) { /* stockage refusé */ } // ancienne forme reprise : plus utile
+};
 const VAPID = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || "";
 const C = "#0E7490";
 
@@ -471,7 +488,9 @@ function downloadICS(plan, moments) {
 }
 
 export default function RappelsApp() {
-  const [store, setStore] = useState(null); // { plan, id, key, active, done }
+  const [store, setStore] = useState(null); // traitement affiché { plan, id, key, active, done… }
+  const [plans, setPlans] = useState([]); // traitements suivis sur cet appareil
+  const plansRef = useRef([]);
   const [draft, setDraft] = useState(null);
   const [openItem, setOpenItem] = useState(undefined); // produit déplié, un seul à la fois (undefined : par défaut, null : aucun)
   const [commonOpen, setCommonOpen] = useState(true); // réglages communs : ouverts par défaut
@@ -490,31 +509,47 @@ export default function RappelsApp() {
   const [remote, setRemote] = useState(false); // modifié sur un autre appareil pendant une modification ici
 
   useEffect(() => {
-    let s = read();
-    // lien privé : #t=<id>.<clé>
+    const all = readAll();
+    let ps = all.plans.filter((x) => x?.id && x.active);
+    let cur = ps.find((x) => x.id === all.current) || null;
+    // lien privé : #t=<id>.<clé> — ajouté à la liste (ou repris s'il y est déjà)
     const m = /^#t=([0-9a-f-]{36})\.([0-9a-f]{32,64})$/i.exec(window.location.hash);
     if (m) {
       window.history.replaceState(null, "", window.location.pathname);
-      if (!(s?.active && s.id === m[1]) && (!s?.active || confirm("Ouvrir ce traitement à la place de celui de cet appareil ?"))) {
-        s = { id: m[1], key: m[2], active: true, done: {}, plan: s?.plan || defaultPlan(), here: false, updated: null };
-        write(s);
-        setMsg({ ok: true, text: "Traitement ouvert. Pour être prévenu aussi sur cet appareil : « Activer ici »." });
+      cur = ps.find((x) => x.id === m[1]);
+      if (!cur) {
+        cur = { id: m[1], key: m[2], active: true, done: {}, plan: defaultPlan(), here: false, updated: null };
+        ps = [...ps, cur];
+        setMsg({ ok: true, text: "Traitement ajouté sur cet appareil. Pour être prévenu ici aussi : « Activer ici »." });
       }
     }
-    // clic sur une notification : ?prise=<instant>&e=<rappel>&t=<jeton>
+    // clic sur une notification : ?prise=<instant>&e=<rappel>&t=<jeton>&p=<traitement>
     const q = new URLSearchParams(window.location.search);
     if (q.get("prise")) {
-      setPrise({ at: Number(q.get("prise")), e: q.get("e"), t: q.get("t") });
+      const at = Number(q.get("prise"));
+      setPrise({ at, e: q.get("e"), t: q.get("t") });
       window.history.replaceState(null, "", window.location.pathname);
+      cur = ps.find((x) => x.id === q.get("p"))
+        || ps.find((x) => buildSchedule(x.plan).moments.some((mo) => mo.at === at)) || cur || ps[0] || null;
     }
-    // réglage en cours retrouvé (rechargement, fermeture) : on y revient
+    if (!cur && !m && !q.get("prise") && ps.length === 1 && !all.blank) cur = ps[0];
+    plansRef.current = ps; setPlans(ps);
+    const blank = cur ? null : all.blank;
+    writeAll({ plans: ps, current: cur?.id || null, blank });
+    // réglage en cours retrouvé (rechargement, fermeture) : on y revient s'il concerne ce traitement
     const d = m ? null : readDraft();
-    if (s?.plan) {
-      setStore(s);
-      if (d?.plan && (!s.active || d.editing)) { setDraft(normalizePlan(d.plan)); setView("edit"); }
-      else { const p = normalizePlan(s.plan); setDraft(p); setView(s.active ? "active" : "edit"); if (!s.active) setBase(JSON.stringify(p)); }
-    } else if (d?.plan) setDraft(normalizePlan(d.plan));
-    else { const p = normalizePlan(defaultPlan()); setDraft(p); setBase(JSON.stringify(p)); }
+    const dOk = d?.plan && (d.id || null) === (cur?.id || null);
+    if (cur) {
+      setStore(cur);
+      if (dOk && d.editing) { setDraft(normalizePlan(d.plan)); setView("edit"); }
+      // plusieurs traitements : l'app s'ouvre sur la liste (sauf lien privé ou notification)
+      else { setDraft(normalizePlan(cur.plan)); setView(ps.length > 1 && !m && !q.get("prise") ? "home" : "active"); }
+    } else {
+      setStore(blank);
+      if (dOk) { setDraft(normalizePlan(d.plan)); setView("edit"); }
+      else if (ps.length) { setDraft(normalizePlan(defaultPlan())); setView("home"); }
+      else { const p = normalizePlan(blank?.plan || defaultPlan()); setDraft(p); setBase(JSON.stringify(p)); setView("edit"); }
+    }
     const i = setInterval(() => setNow(Date.now()), 30 * 1000);
     return () => clearInterval(i);
   }, []);
@@ -537,12 +572,40 @@ export default function RappelsApp() {
     if (!touched.current) { touched.current = true; return; } // pas au chargement
     // pas encore touché (formulaire de départ) : rien à garder
     if (!live.current?.active && base !== null && JSON.stringify(normalizePlan(draft)) === base) { writeDraft(null); return; }
-    writeDraft({ plan: draft, editing: !!live.current?.active });
+    writeDraft({ plan: draft, editing: !!live.current?.active, id: live.current?.active ? live.current.id : null });
   }, [draft, view, base]);
 
+  /* Met à jour le traitement affiché, et la liste des traitements de l'appareil. */
+  // calcul immédiat (pas dans un « updater » React) : la liste est à jour dès le retour de save()
   const save = useCallback((patch) => {
-    setStore((s) => { const n = { ...(s || {}), ...patch }; write(n); return n; });
+    const s = live.current;
+    const n = { ...(s || {}), ...patch };
+    const old = plansRef.current;
+    const at = old.findIndex((x) => x.id === s?.id);
+    let ps = old.filter((x) => x.id !== s?.id && x.id !== n.id);
+    if (n.active && n.id) ps.splice(at >= 0 ? at : ps.length, 0, n);
+    live.current = n; plansRef.current = ps;
+    setStore(n); setPlans(ps);
+    writeAll({ plans: ps, current: n.active && n.id ? n.id : null, blank: n.active ? null : n });
   }, []);
+  /* Ouvrir un traitement de la liste, ou en commencer un nouveau. */
+  const select = (id) => {
+    const p = plansRef.current.find((x) => x.id === id);
+    if (!p) return;
+    live.current = p; setStore(p); writeAll({ plans: plansRef.current, current: p.id, blank: null });
+    setDraft(normalizePlan(p.plan)); setRemote(false); setPanel(null); setMsg(null); setShowAll(false);
+    setView("active"); window.scrollTo(0, 0);
+  };
+  const selectRef = useRef(select);
+  selectRef.current = select;
+  const newTreatment = () => {
+    const p = { ...normalizePlan(defaultPlan()), name: "" }; // nom à donner (sert à reconnaître le traitement)
+    const blank = { plan: p, active: false };
+    live.current = blank; setStore(blank); writeAll({ plans: plansRef.current, current: null, blank });
+    writeDraft(null); setDraft(p); setBase(JSON.stringify(normalizePlan(p))); setRemote(false); setPanel(null); setMsg(null);
+    setView("edit"); window.scrollTo(0, 0);
+  };
+  const goHome = () => { setPanel(null); setMsg(null); setChevet(false); setPrise(null); setView("home"); window.scrollTo(0, 0); };
 
   // aperçu : les prises déjà passées restent celles du réglage enregistré
   const sched = useMemo(() => (draft ? buildSchedule(store?.active && store.plan ? withHistory(draft, store.plan) : draft) : null), [draft, store?.active, store?.plan]);
@@ -555,7 +618,12 @@ export default function RappelsApp() {
     try {
       const endpoint = await currentEndpoint();
       const r = await api({ action: "state", id: s.id, key: s.key, endpoint });
-      if (r.gone) { save({ active: false, id: null }); setView("edit"); setMsg({ ok: false, text: "Ce traitement a été arrêté (ici ou sur un autre appareil)." }); return; }
+      if (r.gone) {
+        save({ active: false, id: null });
+        setView(plansRef.current.length ? "home" : "edit");
+        setMsg({ ok: false, text: `« ${s.plan?.name || "Ce traitement"} » a été arrêté (ici ou sur un autre appareil).` });
+        return;
+      }
       const done = {};
       for (const e of r.events || []) if (e.done_at) done[new Date(e.at).getTime()] = true;
       // modifié depuis un autre appareil : on reprend sa version
@@ -565,7 +633,12 @@ export default function RappelsApp() {
     } catch (e) { /* hors ligne : on garde l'état local */ }
   }, [save]);
   useEffect(() => {
-    const onOpen = (e) => { if (e.data?.rappels === "open" && e.data.prise) { setPrise(e.data.prise); setNow(Date.now()); window.scrollTo(0, 0); } };
+    const onOpen = (e) => {
+      if (e.data?.rappels !== "open" || !e.data.prise) return;
+      const pid = e.data.prise.p;
+      if (pid && pid !== live.current?.id) selectRef.current(pid);
+      setPrise(e.data.prise); setNow(Date.now()); window.scrollTo(0, 0);
+    };
     navigator.serviceWorker?.addEventListener("message", onOpen);
     return () => navigator.serviceWorker?.removeEventListener("message", onOpen);
   }, []);
@@ -591,18 +664,22 @@ export default function RappelsApp() {
   const activate = async (notify = true) => {
     setBusy(true); setMsg(null);
     try {
+      if (!String(draft.name || "").trim() && plansRef.current.some((x) => x.id !== store?.id)) {
+        setCommonOpen(true);
+        throw new Error("Donnez un nom à ce traitement, pour le reconnaître parmi les autres.");
+      }
       const sub = notify ? await subscribe() : null;
       const t = Date.now();
       const { plan, moments } = buildSchedule(store?.active && store.plan ? withHistory(draft, store.plan, t) : draft);
-      const events = moments.filter((m) => m.at > t).map((m) => ({ at: new Date(m.at).toISOString(), ...momentText(m), silent: momentSilent(m, plan) }));
+      const events = moments.filter((m) => m.at > t).map((m) => ({ at: new Date(m.at).toISOString(), ...momentText(m, plan.name), silent: momentSilent(m, plan) }));
       if (!events.length) throw new Error("Aucun rappel à venir : vérifiez le début et la fin de chaque produit.");
       const key = store?.key || randomKey();
       const r = await api({ action: "save", id: store?.id, key, sub, device: deviceLabel(), plan, events });
       save({ plan, id: r.id, key, active: true, updated: r.updated_at, here: notify || !!store?.here, done: store?.id === r.id ? store.done || {} : {} });
       writeDraft(null);
       setRemote(false); setView("active"); window.scrollTo(0, 0);
-      setMsg({ ok: true, text: notify ? `${r.count} rappels programmés. Faites un essai pour vérifier le son.` : `${r.count} rappels enregistrés. Pour les recevoir sur un téléphone : « Ouvrir sur un autre appareil ».` });
-    } catch (e) { setMsg({ ok: false, text: e.message }); }
+      setMsg({ ok: true, text: notify ? `${r.count} rappels programmés. Faites un essai pour vérifier le son.` : `${r.count} rappels enregistrés. Pour les recevoir sur un téléphone : « Partager / autre appareil ».` });
+    } catch (e) { setMsg({ ok: false, text: e.message }); window.scrollTo(0, 0); }
     setBusy(false);
   };
   const test = async (silent) => {
@@ -621,7 +698,7 @@ export default function RappelsApp() {
       const sub = await subscribe();
       const { plan, moments } = buildSchedule(store.plan);
       const t = Date.now();
-      const events = moments.filter((m) => m.at > t).map((m) => ({ at: new Date(m.at).toISOString(), ...momentText(m), silent: momentSilent(m, plan) }));
+      const events = moments.filter((m) => m.at > t).map((m) => ({ at: new Date(m.at).toISOString(), ...momentText(m, plan.name), silent: momentSilent(m, plan) }));
       const r = await api({ action: "save", id: store.id, key: store.key, sub, device: deviceLabel(), plan, events });
       save({ here: true, updated: r.updated_at });
       setMsg({ ok: true, text: "Cet appareil sera prévenu lui aussi. Faites un essai pour vérifier le son." });
@@ -658,7 +735,7 @@ export default function RappelsApp() {
     const p = normalizePlan(defaultPlan());
     save({ active: false, id: null, key: null, done: {}, here: false, plan: p });
     writeDraft(null); setDraft(p); setBase(JSON.stringify(p));
-    setView("edit"); setBusy(false); setPanel(null); window.scrollTo(0, 0);
+    setView(plansRef.current.length ? "home" : "edit"); setBusy(false); setPanel(null); window.scrollTo(0, 0);
     setMsg({ ok: true, text: "Cet appareil ne suit plus ce traitement. Les autres appareils continuent d'être prévenus. Pour le retrouver ici : rouvrez le lien privé." });
   };
   const stopAll = async () => {
@@ -669,8 +746,9 @@ export default function RappelsApp() {
     // le réglage reste affiché, comme modèle pour un prochain traitement
     const p = normalizePlan(store.plan);
     writeDraft(null); setDraft(p); setBase(JSON.stringify(p));
-    setView("edit"); setBusy(false); setPanel(null); window.scrollTo(0, 0);
-    setMsg({ ok: true, text: "Rappels arrêtés sur tous les appareils. Le réglage reste affiché si vous voulez en repartir." });
+    const left = plansRef.current.length > 0;
+    setView(left ? "home" : "edit"); setBusy(false); setPanel(null); window.scrollTo(0, 0);
+    setMsg({ ok: true, text: left ? "Rappels de ce traitement arrêtés sur tous les appareils." : "Rappels arrêtés sur tous les appareils. Le réglage reste affiché si vous voulez en repartir." });
   };
   /* Annuler la modification en cours : retour au traitement enregistré. */
   const cancelEdit = () => { writeDraft(null); setDraft(normalizePlan(store.plan)); setRemote(false); setView("active"); setMsg(null); window.scrollTo(0, 0); };
@@ -685,10 +763,15 @@ export default function RappelsApp() {
   const header = (
     <header className="flex items-center gap-3">
       <AppIcon app="rappels" className="w-14 h-14" />
-      <div>
+      <div className="flex-1 min-w-0">
         <h1 className="text-3xl font-extrabold text-[#164E63]">Rappels</h1>
         <p className="text-gray-600 text-sm">Vos prises à l'heure, même app fermée.</p>
       </div>
+      {view !== "home" && plans.length > 0 && (
+        <button type="button" className="shrink-0 rounded-full border border-gray-300 bg-white px-3 py-2 text-sm font-bold text-[#164E63] flex items-center gap-1" onClick={goHome}>
+          <List size={16} /> Mes traitements
+        </button>
+      )}
     </header>
   );
   const footer = (
@@ -703,6 +786,42 @@ export default function RappelsApp() {
       <main className="max-w-xl mx-auto px-4 pt-5 pb-28 space-y-5">{header}{children}{footer}</main>
     </div>
   );
+
+  /* --- liste des traitements de l'appareil --- */
+  if (view === "home") {
+    return shell(<>
+      {Msg}
+      <section className={`${card} space-y-3`}>
+        <h2 className="text-xl font-extrabold">Mes traitements</h2>
+        {plans.map((p) => {
+          const { moments } = buildSchedule(p.plan);
+          const next = moments.find((m) => m.at > now - MIN);
+          const last = moments.length ? moments[moments.length - 1].at : null;
+          const ended = !next;
+          const late = moments.filter((m) => m.at <= now && m.at > now - 6 * 60 * MIN && !p.done?.[m.at]).length;
+          return (
+            <button key={p.id} type="button" onClick={() => select(p.id)}
+              className={`w-full text-left rounded-2xl border p-4 flex items-start gap-3 ${ended ? "bg-gray-100 border-gray-200 opacity-75" : "bg-white border-gray-200"}`}>
+              <span className="flex-1 min-w-0">
+                <span className="flex items-center gap-2 flex-wrap">
+                  <span className="text-lg font-extrabold">{p.plan?.name || "Traitement"}</span>
+                  {ended && <span className="text-xs font-bold rounded-full bg-gray-300 text-gray-700 px-2 py-0.5">Terminé</span>}
+                </span>
+                <span className="block text-sm text-gray-600 mt-0.5">
+                  {next ? <>Prochaine prise : <b>{relTime(next.at, now)}</b> · {next.items.map((i) => i.name).join(" + ")}</> : last ? `Terminé le ${fmtShort(last)}` : ""}
+                </span>
+                {late > 0 && <span className="block text-sm font-bold text-orange-600">{late} prise{late > 1 ? "s" : ""} pas encore marquée{late > 1 ? "s" : ""} faite{late > 1 ? "s" : ""}</span>}
+                <span className={`block text-xs font-bold mt-1 ${p.here ? "text-emerald-700" : "text-gray-400"}`}>{p.here ? "Notifications sur cet appareil" : "Pas de notification sur cet appareil"}</span>
+              </span>
+              <ChevronDown size={20} className="-rotate-90 shrink-0 mt-1 text-gray-400" />
+            </button>
+          );
+        })}
+        <button type="button" className={`${MAIN} w-full`} onClick={newTreatment}><Plus size={18} /> Nouveau traitement</button>
+      </section>
+      <Tips />
+    </>);
+  }
 
   /* --- mode chevet --- */
   if (chevet && store?.active && activeSched) {
@@ -829,7 +948,7 @@ export default function RappelsApp() {
       <section className="flex flex-wrap gap-2">
         <button type="button" className={LIGHT} onClick={() => { setDraft(normalizePlan(store.plan)); setView("edit"); setMsg(null); window.scrollTo(0, 0); }}><Pencil size={18} /> Modifier</button>
         <button type="button" className={LIGHT} onClick={() => downloadICS(plan, moments.filter((m) => m.at > now))}><Download size={18} /> Agenda (.ics)</button>
-        <button type="button" className={LIGHT} onClick={() => setPanel(panel === "link" ? null : "link")}><Smartphone size={18} /> Ouvrir sur un autre appareil</button>
+        <button type="button" className={LIGHT} onClick={() => setPanel(panel === "link" ? null : "link")}><Share2 size={18} /> Partager / autre appareil</button>
         <button type="button" className={LIGHT} onClick={() => setPanel(panel === "devices" ? null : "devices")}><Bell size={18} /> Appareils prévenus{store.devices ? ` (${store.devices})` : ""}</button>
         <button type="button" className={`${btn} bg-white border border-red-300 text-red-700`} disabled={busy} onClick={() => setPanel(panel === "stop" ? null : "stop")}><BellOff size={18} /> Arrêter</button>
       </section>
@@ -837,12 +956,24 @@ export default function RappelsApp() {
         const url = `${window.location.origin}/rappels#t=${store.id}.${store.key}`;
         return (
           <section className={`${card} space-y-3`}>
-            <h2 className="text-xl font-extrabold">Ouvrir sur un autre appareil</h2>
+            <h2 className="text-xl font-extrabold">Partager ce traitement</h2>
             <p className="text-gray-600 text-sm">Scannez ce code ou envoyez-vous le lien : sur l'autre appareil, vous verrez et modifierez le même traitement, et pourrez y activer les notifications (par exemple le téléphone d'un proche).</p>
             <div className="flex justify-center"><QRCodeSVG value={url} size={200} marginSize={2} /></div>
-            <button type="button" className={`${MAIN} w-full`} onClick={async () => {
-              try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch (e) { prompt("Copiez le lien :", url); }
-            }}><Copy size={18} /> {copied ? "Lien copié" : "Copier le lien"}</button>
+            {(() => {
+              const subject = `Traitement « ${plan.name} » (Rappels)`;
+              const text = `Traitement « ${plan.name} » : ouvrez ce lien pour le suivre et être prévenu à chaque prise.\n${url}\n\nCe lien donne accès au traitement : ne le transmettez qu'à une personne de confiance.`;
+              return (
+                <div className="grid gap-2">
+                  {typeof navigator !== "undefined" && navigator.share && (
+                    <button type="button" className={`${MAIN} w-full`} onClick={() => navigator.share({ title: subject, text }).catch(() => null)}><Share2 size={18} /> Partager (message, mail…)</button>
+                  )}
+                  <a className={`${LIGHT} w-full`} href={`mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`}><Mail size={18} /> Envoyer par mail</a>
+                  <button type="button" className={`${LIGHT} w-full`} onClick={async () => {
+                    try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch (e) { prompt("Copiez le lien :", url); }
+                  }}><Copy size={18} /> {copied ? "Lien copié" : "Copier le lien"}</button>
+                </div>
+              );
+            })()}
             <p className="text-xs text-gray-500">Ce lien est la clé du traitement : toute personne qui l'a peut le voir et le modifier. Ne l'envoyez qu'à vous-même ou à un proche de confiance.</p>
           </section>
         );
@@ -925,7 +1056,7 @@ export default function RappelsApp() {
         <ChevronDown size={22} className={`shrink-0 mt-1 text-gray-400 transition-transform ${commonOpen ? "rotate-180" : ""}`} />
       </button>
       {commonOpen && (<>
-        <Field label="Nom du traitement"><input className={input} value={draft.name} maxLength={60} onChange={(e) => setPlan({ name: e.target.value })} /></Field>
+        <Field label="Nom du traitement"><input className={input} value={draft.name} maxLength={60} placeholder="ex. Collyres, Traitement de papa" onChange={(e) => setPlan({ name: e.target.value })} /></Field>
         <div className="grid grid-cols-2 gap-2">
           <Field label="Journée : début"><TimeSelect value={draft.dayFrom} onChange={(v) => setPlan({ dayFrom: v })} /></Field>
           <Field label="Journée : fin"><TimeSelect value={draft.dayTo} onChange={(v) => setPlan({ dayTo: v })} /></Field>
