@@ -386,13 +386,13 @@ function StepDuration({ dur, onChange }) {
           </select>
         </div>
       )}
-      {typeof dur === "string" && <p className="text-xs text-gray-500">En jours pleins : le jour du début compte, l'étape suivante commence le matin.</p>}
+      {typeof dur === "string" && <p className="text-xs text-gray-500">En jours pleins : l'étape suivante commence le matin.</p>}
     </div>
   );
 }
 
 /* Une étape du rythme : « N fois par jour » ou « toutes les… », et sa durée. */
-function PhaseEditor({ ph, k, count, plan, bound, start, onChange, onRemove }) {
+function PhaseEditor({ ph, k, count, plan, bound, start, firstDay, onFirstDay, onChange, onRemove }) {
   const set = (patch) => onChange({ ...ph, ...patch });
   const multi = count > 1;
   // heures fixes sautées le premier jour car trop proches de la première prise
@@ -430,6 +430,12 @@ function PhaseEditor({ ph, k, count, plan, bound, start, onChange, onRemove }) {
       )}
       {ph.kind === "times" && !ph.times.length && <p className="text-sm text-red-600 font-bold">Ajoutez au moins une heure.</p>}
       <StepDuration dur={ph.dur} onChange={(dur) => set({ dur })} />
+      {k === 0 && typeof ph.dur === "string" && Number.isFinite(start) && (
+        <label className="flex items-center gap-2 text-sm font-bold cursor-pointer">
+          <input type="checkbox" className="w-5 h-5 accent-[#0E7490]" checked={firstDay !== false} onChange={(e) => onFirstDay(e.target.checked)} />
+          Y compris le jour du début ({new Date(start).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "short" })})
+        </label>
+      )}
       {k === 0 && ph.kind === "times" && (
         <details className="text-sm">
           <summary className="font-bold text-gray-600 cursor-pointer">Options avancées</summary>
@@ -497,7 +503,7 @@ function ItemEditor({ item, index, count, plan, period, open, onToggle, now, shi
   // étapes modifiées : la 1re est recopiée au niveau du produit ; la fin = somme des durées
   const setPhases = (list, from = item.start) => {
     const p0 = list[0];
-    set({ phases: list, start: from, end: phasesEnd(from, list, plan.dayFrom), kind: p0.kind, day: p0.day, night: p0.night, space: p0.space, times: p0.times,
+    set({ phases: list, start: from, end: phasesEnd(from, list, plan.dayFrom, item.firstDay !== false), kind: p0.kind, day: p0.day, night: p0.night, space: p0.space, times: p0.times,
       doseQty: p0.doseQty, doseUnit: p0.doseUnit, dose: formatDose(p0.doseQty, p0.doseUnit) });
   };
   const label = "block text-xs font-extrabold uppercase tracking-wide text-gray-500 mb-1";
@@ -512,6 +518,7 @@ function ItemEditor({ item, index, count, plan, period, open, onToggle, now, shi
         <span className={label}>Posologie{phases.length > 1 ? " par étape" : ""}</span>
         {phases.map((ph, k) => (
           <PhaseEditor key={k} ph={ph} k={k} count={phases.length} plan={plan} bound={bounds[k]} start={start}
+            firstDay={item.firstDay} onFirstDay={(v) => set({ firstDay: v, end: phasesEnd(item.start, phases, plan.dayFrom, v) })}
             onChange={(x) => setPhases(phases.map((y, j) => (j === k ? x : y)))}
             onRemove={() => setPhases(phases.filter((_, j) => j !== k))} />
         ))}

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildSchedule, examplePlan, fmtTime, itemTimes, normalizePlan, spreadTimes, toICS, isNight, parseLocal, withHistory } from "@/lib/rappels";
+import { buildSchedule, examplePlan, fmtTime, itemTimes, normalizePlan, spreadTimes, toICS, isNight, parseLocal, withHistory, phaseBounds } from "@/lib/rappels";
 
 const plan = ({ start = "2026-11-29T16:00", end = "2026-12-01T16:00", ...patch } = {}) => {
   const p = { ...examplePlan(new Date(2026, 10, 29, 15, 50).getTime()), ...patch };
@@ -268,5 +268,21 @@ describe("rappels — étapes en jours pleins", () => {
     const thu = ms.filter((m) => new Date(m.at).getDate() === 3);
     expect(thu).toHaveLength(4);
     expect(ms.some((m) => new Date(m.at).getDate() === 6)).toBe(false); // pas de prise le matin de la fin
+  });
+});
+
+describe("rappels — jour du début", () => {
+  const mk = (firstDay) => normalizePlan({ dayFrom: "07:00", dayTo: "23:00", items: [{ id: "a", name: "A", start: "2026-12-01T19:00", firstDay, phases: [
+    { kind: "times", times: ["08:00", "20:00"], dur: "3d" }, { kind: "times", times: ["08:00"], dur: "1d" }] }] });
+  it("compté : mardi soir + mer., jeu. ; nouvelle posologie vendredi", () => {
+    expect(phaseBounds(mk(true).items[0], undefined, undefined, "07:00")[1].start).toBe(parseLocal("2026-12-04T07:00"));
+  });
+  it("non compté : mer., jeu., ven. ; nouvelle posologie samedi", () => {
+    const p = mk(false);
+    expect(phaseBounds(p.items[0], undefined, undefined, "07:00")[1].start).toBe(parseLocal("2026-12-05T07:00"));
+    expect(p.items[0].end).toBe("2026-12-06T07:00");
+  });
+  it("anciens produits : le jour du début compte", () => {
+    expect(normalizePlan({ items: [{ id: "a", name: "A" }] }).items[0].firstDay).toBe(true);
   });
 });
