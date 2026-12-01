@@ -151,6 +151,39 @@ function posology(item) {
   return `toutes les ${fmtEvery(item.day)}${item.night ? `, la nuit toutes les ${fmtEvery(item.night)}` : ", pas la nuit"}`;
 }
 
+/* Carte résumée d'un produit, en lecture (écran du traitement) : toucher = le modifier. */
+function ItemCard({ item, period, now, moments, done, onEdit }) {
+  const ended = period && period.end < now;
+  const mine = moments.filter((m) => m.items.some((x) => x.id === item.id));
+  const today = dayKey(now);
+  const todays = mine.filter((m) => dayKey(m.at) === today);
+  const doneToday = todays.filter((m) => done?.[m.at]).length;
+  const next = mine.find((m) => m.at > now);
+  return (
+    <button type="button" onClick={onEdit} className={`w-full text-left rounded-2xl border p-3 flex items-start gap-2 ${ended ? "bg-gray-100 border-gray-200 opacity-75" : "border-gray-200 bg-white"}`} style={{ borderLeft: `6px solid ${item.color}` }}>
+      <span className="flex-1 min-w-0">
+        <span className="flex items-center gap-2 flex-wrap">
+          <span className="font-extrabold text-lg">{item.name}{item.dose ? <span className="font-bold text-gray-500"> – {item.dose}</span> : null}</span>
+          {ended && <span className="text-xs font-bold rounded-full bg-gray-300 text-gray-700 px-2 py-0.5">Terminé</span>}
+          {period && !ended && period.start > now && <span className="text-xs font-bold rounded-full bg-sky-100 text-sky-800 px-2 py-0.5">À venir</span>}
+        </span>
+        <span className="block text-sm text-gray-600 mt-0.5">
+          {posology(item)}
+          {period && <><br />du {fmtShort(period.start)} au {fmtShort(period.end)} · {period.count} prise{period.count > 1 ? "s" : ""}</>}
+        </span>
+        {!ended && (todays.length > 0 || next) && (
+          <span className="block text-sm font-bold text-[#164E63] mt-1">
+            {todays.length > 0 && `Aujourd'hui : ${doneToday} / ${todays.length} faite${doneToday > 1 ? "s" : ""}`}
+            {todays.length > 0 && next && " · "}
+            {next && `prochaine : ${dayKey(next.at) === today ? "" : `${new Date(next.at).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric" })} `}${fmtTime(next.at)}`}
+          </span>
+        )}
+      </span>
+      <Pencil size={18} className="shrink-0 mt-1 text-gray-400" />
+    </button>
+  );
+}
+
 function ItemEditor({ item, index, count, plan, period, open, onToggle, now, shift, onChange, onMove, onRemove, onDuplicate }) {
   const set = (patch) => onChange({ ...item, ...patch });
   const ended = period && period.end < now;
@@ -175,7 +208,7 @@ function ItemEditor({ item, index, count, plan, period, open, onToggle, now, shi
   );
   if (!open) {
     return (
-      <div className={`rounded-2xl border p-3 ${ended ? "bg-gray-100 border-gray-200 opacity-75" : "border-gray-200"}`} style={{ borderLeft: `6px solid ${item.color}` }}>{head}</div>
+      <div id={`produit-${item.id}`} className={`rounded-2xl border p-3 scroll-mt-4 ${ended ? "bg-gray-100 border-gray-200 opacity-75" : "border-gray-200"}`} style={{ borderLeft: `6px solid ${item.color}` }}>{head}</div>
     );
   }
   // changer le début garde la durée
@@ -184,7 +217,7 @@ function ItemEditor({ item, index, count, plan, period, open, onToggle, now, shi
     set({ start, end: d > 0 ? toLocalInput(new Date(parseLocal(start) + d)) : addDuration(start, 48) });
   };
   return (
-    <div className={`rounded-2xl border p-3 space-y-3 ${ended ? "bg-gray-100 border-gray-200" : "border-[#0E7490]/40 shadow-sm"}`} style={{ borderLeft: `6px solid ${item.color}` }}>
+    <div id={`produit-${item.id}`} className={`rounded-2xl border p-3 space-y-3 scroll-mt-4 ${ended ? "bg-gray-100 border-gray-200" : "border-[#0E7490]/40 shadow-sm"}`} style={{ borderLeft: `6px solid ${item.color}` }}>
       {head}
       <div className="flex gap-2">
         <input className={`${box} flex-1 min-w-0 font-bold`} value={item.name} maxLength={40} onChange={(e) => set({ name: e.target.value })} aria-label="Nom du produit" />
@@ -346,7 +379,15 @@ export default function RappelsApp() {
   }, []);
   live.current = store;
   viewRef.current = view;
-  useEffect(() => { if (view === "edit") setOpenItem(undefined); }, [view]);
+  const pendingOpen = useRef(undefined); // produit à déplier en arrivant dans « Modifier »
+  useEffect(() => {
+    if (view !== "edit") return;
+    const id = pendingOpen.current;
+    pendingOpen.current = undefined;
+    setOpenItem(id);
+    if (id) setTimeout(() => document.getElementById(`produit-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+  }, [view]);
+  const [showEnded, setShowEnded] = useState(false);
 
   // chaque changement du réglage est gardé sur l'appareil
   const touched = useRef(false);
@@ -584,7 +625,7 @@ export default function RappelsApp() {
         <h2 className="text-2xl font-extrabold mt-1">{plan.name}</h2>
         {end && <p className="text-gray-600">Jusqu'au {fmtWhen(end)} · {moments.length} rappels</p>}
         {/* même référence sur tous les appareils qui suivent ce traitement */}
-        <p className="text-xs text-gray-400 mt-1">Réf. {store.id.slice(0, 4).toUpperCase()} · journée {plan.dayFrom}–{plan.dayTo}{store.updated ? ` · modifié le ${fmtWhen(new Date(store.updated).getTime())}` : ""}</p>
+        <p className="text-xs text-gray-400 mt-1">Réf. {store.id.slice(0, 4).toUpperCase()} · journée {plan.dayFrom}–{plan.dayTo}{Number.isFinite(Date.parse(store.updated)) ? ` · modifié le ${fmtWhen(Date.parse(store.updated))}` : ""}</p>
         {store.id && !store.updated && store.plan?.name === "Mon traitement" ? <p className="mt-3 text-gray-500 font-bold">Chargement du traitement…</p> : next ? (
           <div className="mt-4 rounded-2xl bg-[#ECF7FA] p-4">
             <p className="text-sm font-bold text-gray-500">Prochaine prise</p>
@@ -605,6 +646,27 @@ export default function RappelsApp() {
           </div>
         )}
       </section>
+
+      {(() => {
+        const items = plan.items.filter((i) => activeSched.periods?.[i.id]);
+        const isEnded = (i) => activeSched.periods[i.id].end < now;
+        const live = items.filter((i) => !isEnded(i)), ended = items.filter(isEnded);
+        const edit = (id) => { pendingOpen.current = id; setDraft(normalizePlan(store.plan)); setView("edit"); setMsg(null); };
+        const cardOf = (i) => <ItemCard key={i.id} item={i} period={activeSched.periods[i.id]} now={now} moments={moments} done={store.done} onEdit={() => edit(i.id)} />;
+        return (
+          <section className={`${card} space-y-3`}>
+            <h2 className="text-xl font-extrabold">Produits</h2>
+            {live.map(cardOf)}
+            {ended.length > 0 && (live.length === 0 || showEnded ? ended.map(cardOf) : null)}
+            {ended.length > 0 && live.length > 0 && (
+              <button type="button" className="text-sm font-bold text-gray-500 flex items-center gap-1" onClick={() => setShowEnded((v) => !v)}>
+                <ChevronDown size={16} className={showEnded ? "rotate-180" : ""} />
+                {showEnded ? "Masquer" : `${ended.length} produit${ended.length > 1 ? "s" : ""} terminé${ended.length > 1 ? "s" : ""}`}
+              </button>
+            )}
+          </section>
+        );
+      })()}
 
       <section className={card}>
         <div className="flex items-center justify-between mb-2">
