@@ -18,7 +18,7 @@ import AppIcon from "@/components/AppIcon";
 import DateInput from "@/components/DateInput";
 import ContactLink from "@/components/ContactLink";
 import {
-  buildSchedule, defaultPlan, examplePlan, newItem, duplicateItem, addDuration, nextHalfHour, DURATIONS, normalizePlan, spreadTimes, toICS, momentText, momentSilent, withHistory,
+  buildSchedule, defaultPlan, examplePlan, newItem, duplicateItem, addDuration, nextHalfHour, DURATIONS, normalizePlan, spreadTimes, toICS, momentText, momentSilent, withHistory, DOSE_QTYS, DOSE_UNITS, formatDose, qtyValue,
   EVERY, NIGHT_EVERY, SPACES, minSpace, GAPS, RELANCES, MAX_ITEMS, MAX_TIMES, fmtEvery, fmtTime, dayKey, parseLocal, toLocalInput, MIN,
 } from "@/lib/rappels";
 
@@ -89,27 +89,6 @@ async function subscribe() {
   return sub.toJSON();
 }
 
-/* Répartir N prises dans la journée : raccourcis 1 à 6, ou nombre libre (jusqu'à 24). */
-function Spread({ onSpread }) {
-  const [n, setN] = useState("");
-  const go = () => { const v = Math.round(Number(n)); if (v >= 1 && v <= MAX_TIMES) { onSpread(v); setN(""); } };
-  return (
-    <div className="flex flex-wrap items-center gap-2 text-sm text-gray-600">
-      Répartir
-      {[1, 2, 3, 4, 5, 6].map((k) => (
-        <button key={k} type="button" className="px-3 py-1 rounded-full border border-gray-300 font-bold" onClick={() => onSpread(k)}>{k}×</button>
-      ))}
-      <span className="inline-flex items-center gap-1">
-        ou
-        <input type="number" inputMode="numeric" min={1} max={MAX_TIMES} placeholder="10" aria-label="Nombre de prises par jour"
-          className="w-16 rounded-xl border border-gray-300 px-2 py-1 font-bold text-center" value={n}
-          onChange={(e) => setN(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); go(); } }} />
-        <button type="button" className="px-3 py-1 rounded-full bg-[#0E7490] text-white font-bold disabled:opacity-40" disabled={!(Number(n) >= 1 && Number(n) <= MAX_TIMES)} onClick={go}>OK</button>
-      </span>
-      fois par jour
-    </div>
-  );
-}
 
 function Field({ label, children, hint }) {
   return (
@@ -121,15 +100,6 @@ function Field({ label, children, hint }) {
   );
 }
 
-function DateTime({ value, onChange }) {
-  const [d, t] = String(value || "").split("T");
-  return (
-    <div className="flex gap-2">
-      <DateInput className={`${box} flex-1 min-w-0`} value={d || ""} onChange={(e) => e.target.value && onChange(`${e.target.value}T${t || "08:00"}`)} />
-      <input type="time" className={`${box} w-32 shrink-0`} value={t || ""} onChange={(e) => e.target.value && onChange(`${d}T${e.target.value}`)} />
-    </div>
-  );
-}
 
 function Choice({ value, options, onChange }) {
   return (
@@ -184,9 +154,143 @@ function ItemCard({ item, period, now, moments, done, onEdit }) {
   );
 }
 
-function ItemEditor({ item, index, count, plan, period, open, onToggle, now, shift, onChange, onMove, onRemove, onDuplicate }) {
+/* Heure au format français 24 h (deux listes), quel que soit le réglage du navigateur. */
+function TimeSelect({ value, onChange, className = "" }) {
+  const [h, m] = String(value || "08:00").split(":").map(Number);
+  const mins = [...new Set([...Array.from({ length: 12 }, (_, i) => i * 5), m])].sort((a, b) => a - b);
+  const sel = "rounded-xl border border-gray-300 bg-white px-2 py-2 text-base font-bold tabular-nums";
+  return (
+    <span className={`inline-flex items-center gap-1 ${className}`}>
+      <select className={sel} value={h} aria-label="Heure" onChange={(e) => onChange(`${pad2(+e.target.value)}:${pad2(m)}`)}>
+        {Array.from({ length: 24 }, (_, i) => <option key={i} value={i}>{pad2(i)} h</option>)}
+      </select>
+      <select className={sel} value={m} aria-label="Minutes" onChange={(e) => onChange(`${pad2(h)}:${pad2(+e.target.value)}`)}>
+        {mins.map((x) => <option key={x} value={x}>{pad2(x)}</option>)}
+      </select>
+    </span>
+  );
+}
+const pad2 = (n) => String(n).padStart(2, "0");
+
+/* Date (calendrier natif) + heure française ; la date choisie est rappelée en clair. */
+function DateTime({ value, onChange }) {
+  const [d, t] = String(value || "").split("T");
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <DateInput className={`${box} flex-1 min-w-[9rem]`} value={d || ""} onChange={(e) => e.target.value && onChange(`${e.target.value}T${t || "08:00"}`)} />
+      <TimeSelect value={t || "08:00"} onChange={(x) => onChange(`${d}T${x}`)} />
+    </div>
+  );
+}
+
+/* Dose : quantité (fractions comprises) + forme, chacune avec « autre… » en saisie libre. */
+function DoseInput({ qty, unit, onChange }) {
+  const knownQty = qty === "" || DOSE_QTYS.includes(qty);
+  const knownUnit = unit === "" || DOSE_UNITS.some(([one]) => one === unit);
+  const [freeQty, setFreeQty] = useState(!knownQty);
+  const [freeUnit, setFreeUnit] = useState(!knownUnit);
+  const set = (q, u) => onChange({ doseQty: q, doseUnit: u, dose: formatDose(q, u).slice(0, 40) });
+  const plural = qtyValue(qty) >= 2;
+  return (
+    <div className="flex gap-2">
+      {freeQty
+        ? <input className={`${box} w-24 shrink-0`} value={qty} maxLength={10} inputMode="decimal" placeholder="1,5" aria-label="Quantité" autoFocus
+            onChange={(e) => set(e.target.value, unit)} onBlur={() => { if (qty === "" || DOSE_QTYS.includes(qty)) setFreeQty(false); }} />
+        : <select className={`${box} w-24 shrink-0 font-bold`} value={qty} aria-label="Quantité"
+            onChange={(e) => (e.target.value === "*" ? (setFreeQty(true), set("", unit)) : set(e.target.value, unit))}>
+            <option value="">—</option>
+            {DOSE_QTYS.map((q) => <option key={q} value={q}>{q}</option>)}
+            <option value="*">autre…</option>
+          </select>}
+      {freeUnit
+        ? <input className={`${box} flex-1 min-w-0`} value={unit} maxLength={30} placeholder="ex. bouffée, noisette de crème" aria-label="Forme" autoFocus
+            onChange={(e) => set(qty, e.target.value)} onBlur={() => { if (unit === "" || DOSE_UNITS.some(([one]) => one === unit)) setFreeUnit(false); }} />
+        : <select className={`${box} flex-1 min-w-0 font-bold`} value={unit} aria-label="Forme"
+            onChange={(e) => (e.target.value === "*" ? (setFreeUnit(true), set(qty, "")) : set(qty, e.target.value))}>
+            <option value="">—</option>
+            {DOSE_UNITS.map(([one, many]) => <option key={one} value={one}>{plural ? many : one}</option>)}
+            <option value="*">autre…</option>
+          </select>}
+    </div>
+  );
+}
+
+/* Heures fixes : compteur « N fois par jour » (répartition automatique) + pastilles modifiables. */
+function TimesEditor({ times, plan, onChange }) {
+  const [editing, setEditing] = useState(null);
+  const spread = (n) => onChange(spreadTimes(n, addMin(plan.dayFrom, 60), addMin(plan.dayTo, -120)));
+  const n = times.length;
+  const stepBtn = "w-10 h-10 rounded-full border border-gray-300 bg-white text-xl font-extrabold disabled:opacity-30";
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center gap-3">
+        <button type="button" className={stepBtn} disabled={n <= 1} aria-label="Une prise de moins" onClick={() => spread(n - 1)}>−</button>
+        <span className="text-2xl font-extrabold tabular-nums w-8 text-center">{n}</span>
+        <button type="button" className={stepBtn} disabled={n >= MAX_TIMES} aria-label="Une prise de plus" onClick={() => spread(n + 1)}>+</button>
+        <span className="font-bold text-gray-700">fois par jour</span>
+      </div>
+      <div className="flex flex-wrap gap-2 items-center">
+        {times.map((t, i) => (editing === i ? (
+          <span key={i} className="inline-flex items-center gap-1 rounded-2xl bg-sky-50 p-1">
+            <TimeSelect value={t} onChange={(x) => { const ts = [...times]; ts[i] = x; onChange(ts); }} />
+            <button type="button" className="px-2 py-1 font-bold text-[#0E7490]" onClick={() => setEditing(null)}>OK</button>
+            {n > 1 && <button type="button" aria-label="Retirer cette heure" className="px-2 py-1 text-gray-500" onClick={() => { setEditing(null); onChange(times.filter((_, j) => j !== i)); }}><Trash2 size={16} /></button>}
+          </span>
+        ) : (
+          <button key={i} type="button" className="rounded-full border border-gray-300 bg-white px-3 py-1.5 font-bold tabular-nums" onClick={() => setEditing(i)} title="Changer cette heure">{t}</button>
+        )))}
+        {n < MAX_TIMES && <button type="button" className="rounded-full border border-dashed border-gray-400 px-3 py-1.5 text-sm font-bold text-[#0E7490]"
+          onClick={() => { const last = times[times.length - 1]; onChange([...times, last ? addMin(last, 60) : "12:00"]); setEditing(times.length); }}>+ heure</button>}
+      </div>
+      <p className="text-xs text-gray-500">Le compteur répartit les prises sur la journée ; touchez une heure pour la changer.</p>
+    </div>
+  );
+}
+
+/* « 15:30 », « demain 08:00 », « mer. 08:00 » */
+const relTime = (t, now) => {
+  const k = dayKey(t), today = dayKey(now), tomorrow = dayKey(new Date(now).setDate(new Date(now).getDate() + 1));
+  if (k === today) return fmtTime(t);
+  if (k === tomorrow) return `demain ${fmtTime(t)}`;
+  return `${new Date(t).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric" })} ${fmtTime(t)}`;
+};
+
+/* Durée : raccourcis ou « autre » (nombre + unité) ; la fin est calculée. */
+function DurationPicker({ start, end, onEnd }) {
+  const active = DURATIONS.find(([d]) => addDuration(start, d) === end)?.[0];
+  const [other, setOther] = useState(false);
+  const [n, setN] = useState("");
+  const [u, setU] = useState("d");
+  const apply = (num, unit) => {
+    const v = Math.round(Number(num));
+    if (!(v >= 1 && v <= 400)) return;
+    onEnd(addDuration(start, unit === "m" ? `${v}m` : unit === "w" ? v * 168 : unit === "h" ? v : v * 24));
+  };
+  const chip = (on) => `px-3 py-1.5 rounded-full border text-sm font-bold ${on ? "bg-[#0E7490] border-[#0E7490] text-white" : "bg-white border-gray-300 text-gray-700"}`;
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-2">
+        {DURATIONS.map(([d, l]) => <button key={d} type="button" className={chip(active === d && !other)} onClick={() => { setOther(false); onEnd(addDuration(start, d)); }}>{l}</button>)}
+        <button type="button" className={chip(other || !active)} onClick={() => setOther(true)}>autre…</button>
+      </div>
+      {other && (
+        <div className="flex items-center gap-2">
+          <input className={`${box} w-20`} inputMode="numeric" value={n} placeholder="10" aria-label="Durée"
+            onChange={(e) => { setN(e.target.value); apply(e.target.value, u); }} />
+          <select className={box} value={u} aria-label="Unité" onChange={(e) => { setU(e.target.value); apply(n, e.target.value); }}>
+            <option value="h">heures</option><option value="d">jours</option><option value="w">semaines</option><option value="m">mois</option>
+          </select>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ItemEditor({ item, index, count, plan, period, open, onToggle, now, shift, preview, onChange, onMove, onRemove, onDuplicate }) {
   const set = (patch) => onChange({ ...item, ...patch });
   const ended = period && period.end < now;
+  const [editStart, setEditStart] = useState(false);
+  const [editEnd, setEditEnd] = useState(false);
   const head = (
     <button type="button" className="w-full text-left flex items-start gap-2" onClick={onToggle} aria-expanded={open}>
       <span className="flex-1 min-w-0">
@@ -198,7 +302,7 @@ function ItemEditor({ item, index, count, plan, period, open, onToggle, now, shi
         {!open && (
           <span className="block text-sm text-gray-600 mt-0.5">
             {posology(item)}
-            <br />{period ? `du ${fmtShort(period.start)} au ${fmtShort(period.end)} · ${period.count} prise${period.count > 1 ? "s" : ""}` : "dates à corriger (la fin doit être après le début)"}
+            <br />{period ? `du ${fmtShort(period.start)} au ${fmtShort(period.end)} · ${period.count} prise${period.count > 1 ? "s" : ""}` : <span className="text-red-600 font-bold">dates à corriger : la fin doit être après le début</span>}
             {shift >= 15 && <><br /><span className="text-orange-600 font-bold">décalé jusqu'à {fmtEvery(shift)} pour respecter l'écart</span></>}
           </span>
         )}
@@ -216,60 +320,97 @@ function ItemEditor({ item, index, count, plan, period, open, onToggle, now, shi
     const d = parseLocal(item.end) - parseLocal(item.start);
     set({ start, end: d > 0 ? toLocalInput(new Date(parseLocal(start) + d)) : addDuration(start, 48) });
   };
+  const start = parseLocal(item.start), end = parseLocal(item.end);
+  const badDates = !(end > start);
+  // heures fixes sautées le premier jour car trop proches de la première prise
+  const space = item.kind === "times" ? minSpace(item) : 0;
+  const skipped = item.kind === "times" && Number.isFinite(start)
+    ? item.times.filter((t) => { const [h, m] = t.split(":").map(Number); const x = new Date(start); x.setHours(h, m, 0, 0); return x.getTime() > start && x.getTime() < start + space * MIN; })
+    : [];
+  const label = "block text-xs font-extrabold uppercase tracking-wide text-gray-500 mb-1";
   return (
-    <div id={`produit-${item.id}`} className={`rounded-2xl border p-3 space-y-3 scroll-mt-4 ${ended ? "bg-gray-100 border-gray-200" : "border-[#0E7490]/40 shadow-sm"}`} style={{ borderLeft: `6px solid ${item.color}` }}>
+    <div id={`produit-${item.id}`} className={`rounded-2xl border p-3 space-y-4 scroll-mt-4 ${ended ? "bg-gray-100 border-gray-200" : "border-[#0E7490]/40 shadow-sm"}`} style={{ borderLeft: `6px solid ${item.color}` }}>
       {head}
-      <div className="flex gap-2">
-        <input className={`${box} flex-1 min-w-0 font-bold`} value={item.name} maxLength={40} onChange={(e) => set({ name: e.target.value })} aria-label="Nom du produit" />
-        <input className={`${box} w-32 shrink-0`} value={item.dose} maxLength={40} placeholder="1 goutte" onChange={(e) => set({ dose: e.target.value })} aria-label="Dose" />
+      <div>
+        <span className={label}>Produit</span>
+        <input className={`${input} font-bold`} value={item.name} maxLength={40} onChange={(e) => set({ name: e.target.value })} aria-label="Nom du produit" />
       </div>
-      <Field label="Début (première prise)"><DateTime value={item.start} onChange={setStart} /></Field>
-      <Field label="Fin"><DateTime value={item.end} onChange={(end) => set({ end })} /></Field>
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        <span className="text-gray-500">Durée :</span>
-        {DURATIONS.map(([d, l]) => (
-          <button key={d} type="button" className="px-3 py-1 rounded-full border border-gray-300 font-bold" onClick={() => set({ end: addDuration(item.start, d) })}>{l}</button>
-        ))}
+      <div>
+        <span className={label}>Dose à chaque prise</span>
+        <DoseInput qty={item.doseQty || ""} unit={item.doseUnit || ""} onChange={set} />
       </div>
-      <Choice value={item.kind} onChange={(kind) => set({ kind })} options={[["every", "Toutes les…"], ["times", "À heures fixes"]]} />
-      {item.kind === "every" ? (
-        <div className="grid grid-cols-2 gap-2">
-          <Field label="Le jour, toutes les">
-            <select className={input} value={item.day} onChange={(e) => set({ day: +e.target.value })}>
-              {EVERY.map((m) => <option key={m} value={m}>{fmtEvery(m)}</option>)}
-            </select>
-          </Field>
-          <Field label="La nuit">
-            <select className={input} value={item.night} onChange={(e) => set({ night: +e.target.value })}>
-              {NIGHT_EVERY.map((m) => <option key={m} value={m}>{m ? `toutes les ${fmtEvery(m)}` : "pas la nuit"}</option>)}
-            </select>
-          </Field>
-        </div>
-      ) : (
-        <div className="space-y-2">
-          <div className="flex flex-wrap gap-2 items-center">
-            {item.times.map((t, i) => (
-              <span key={i} className="inline-flex items-center gap-1">
-                <input type="time" className={`${box} w-32 shrink-0`} value={t} onChange={(e) => { const times = [...item.times]; times[i] = e.target.value; set({ times }); }} />
-                <button type="button" aria-label="Retirer cette heure" className="text-gray-400 px-1" onClick={() => set({ times: item.times.filter((_, j) => j !== i) })}>✕</button>
-              </span>
-            ))}
-            <button type="button" className="text-sm font-bold text-[#0E7490]" onClick={() => set({ times: [...item.times, "12:00"] })}>+ heure</button>
+      <div className="space-y-2">
+        <span className={label}>Rythme</span>
+        <Choice value={item.kind} onChange={(kind) => set({ kind })} options={[["times", "N fois par jour"], ["every", "Toutes les…"]]} />
+        {item.kind === "times" ? (
+          <TimesEditor times={item.times} plan={plan} onChange={(times) => set({ times })} />
+        ) : (
+          <div className="grid grid-cols-2 gap-2">
+            <Field label="Le jour, toutes les">
+              <select className={input} value={item.day} onChange={(e) => set({ day: +e.target.value })}>
+                {EVERY.map((m) => <option key={m} value={m}>{fmtEvery(m)}</option>)}
+              </select>
+            </Field>
+            <Field label={`La nuit (${plan.dayTo}–${plan.dayFrom})`}>
+              <select className={input} value={item.night} onChange={(e) => set({ night: +e.target.value })}>
+                {NIGHT_EVERY.map((m) => <option key={m} value={m}>{m ? `toutes les ${fmtEvery(m)}` : "pas la nuit"}</option>)}
+              </select>
+            </Field>
           </div>
-          <Spread onSpread={(n) => set({ times: spreadTimes(n, addMin(plan.dayFrom, 60), addMin(plan.dayTo, -120)) })} />
-          <Field label="Après la première prise, heure fixe suivante au moins">
-            <select className={input} value={item.space} onChange={(e) => set({ space: +e.target.value })}>
-              {SPACES.map((m) => <option key={m} value={m}>{m ? `${fmtEvery(m)} après` : `automatique (${fmtEvery(minSpace({ ...item, space: 0 }))} après)`}</option>)}
-            </select>
-          </Field>
+        )}
+        {item.kind === "times" && !item.times.length && <p className="text-sm text-red-600 font-bold">Ajoutez au moins une heure.</p>}
+      </div>
+      <div className="space-y-2">
+        <span className={label}>Pendant</span>
+        <DurationPicker start={item.start} end={item.end} onEnd={(e) => set({ end: e })} />
+        <div className="text-sm space-y-1">
+          <p>
+            À partir de <b>{Number.isFinite(start) ? fmtShort(start) : "?"}</b>{" "}
+            <button type="button" className="font-bold text-[#0E7490] underline" onClick={() => setEditStart((v) => !v)}>{editStart ? "fermer" : "modifier"}</button>
+          </p>
+          {editStart && <DateTime value={item.start} onChange={setStart} />}
+          <p>
+            Jusqu'au <b>{Number.isFinite(end) ? fmtShort(end) : "?"}</b>{period ? ` · ${period.count} prise${period.count > 1 ? "s" : ""}` : ""}{" "}
+            <button type="button" className="font-bold text-[#0E7490] underline" onClick={() => setEditEnd((v) => !v)}>{editEnd ? "fermer" : "fin exacte"}</button>
+          </p>
+          {editEnd && <DateTime value={item.end} onChange={(e) => set({ end: e })} />}
+          {badDates && <p className="text-red-600 font-bold">La fin doit être après le début.</p>}
         </div>
+      </div>
+      {preview?.length > 0 && (
+        <p className="rounded-xl bg-[#ECF7FA] px-3 py-2 text-sm">
+          <span className="font-bold text-gray-600">{start > now ? "Premières prises" : "Prochaines prises"} : </span>
+          {preview.map((p, i) => <span key={p.at} className="font-bold tabular-nums">{i ? " · " : ""}{relTime(p.at, now)}{p.shift ? <span className="text-orange-600"> (+{p.shift} min)</span> : null}</span>)}
+        </p>
       )}
-      <div className="flex gap-1 items-center justify-end text-gray-500">
-        <span className="mr-auto text-sm">{period ? `${period.count} prise${period.count > 1 ? "s" : ""}` : ""}</span>
-        <button type="button" className="p-2 disabled:opacity-30" disabled={count >= MAX_ITEMS} aria-label="Dupliquer (suite du traitement)" title="Dupliquer : la copie démarre à la fin de celui-ci" onClick={onDuplicate}><Copy size={18} /></button>
-        <button type="button" className="p-2 disabled:opacity-30" disabled={index === 0} aria-label="Monter (prioritaire)" onClick={() => onMove(-1)}><ArrowUp size={18} /></button>
-        <button type="button" className="p-2 disabled:opacity-30" disabled={index === count - 1} aria-label="Descendre" onClick={() => onMove(1)}><ArrowDown size={18} /></button>
-        <button type="button" className="p-2 disabled:opacity-30" disabled={count === 1} aria-label="Supprimer ce produit" onClick={onRemove}><Trash2 size={18} /></button>
+      {item.kind === "times" && (
+        <details className="text-sm">
+          <summary className="font-bold text-gray-600 cursor-pointer">Options avancées</summary>
+          <div className="mt-2 space-y-2">
+            <Field label="Après la première prise, heure fixe suivante au moins">
+              <select className={input} value={item.space} onChange={(e) => set({ space: +e.target.value })}>
+                {SPACES.map((m) => <option key={m} value={m}>{m ? `${fmtEvery(m)} après` : `automatique (${fmtEvery(minSpace({ ...item, space: 0 }))} après)`}</option>)}
+              </select>
+            </Field>
+            <p className="text-xs text-gray-500">
+              Évite deux prises trop rapprochées le premier jour.
+              {skipped.length > 0 && ` Ici, première prise à ${fmtTime(start)} : ${skipped.join(", ")} ${skipped.length > 1 ? "sont sautées" : "est sautée"}.`}
+            </p>
+          </div>
+        </details>
+      )}
+      <div className="border-t border-gray-100 pt-3 space-y-2">
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={`${LIGHT} !py-2 text-sm`} disabled={count >= MAX_ITEMS} onClick={onDuplicate} title="La copie démarre à la fin de celui-ci (traitement dégressif)"><Copy size={16} /> Enchaîner une suite</button>
+          <button type="button" className={`${LIGHT} !py-2 text-sm text-red-700`} disabled={count === 1} onClick={onRemove}><Trash2 size={16} /> Supprimer</button>
+        </div>
+        {count > 1 && (
+          <div className="flex items-center gap-2 text-sm text-gray-500">
+            <span className="flex-1">Priorité : en haut = garde son heure si deux prises tombent ensemble</span>
+            <button type="button" className="p-2 rounded-full border border-gray-300 disabled:opacity-30" disabled={index === 0} aria-label="Monter (plus prioritaire)" onClick={() => onMove(-1)}><ArrowUp size={16} /></button>
+            <button type="button" className="p-2 rounded-full border border-gray-300 disabled:opacity-30" disabled={index === count - 1} aria-label="Descendre" onClick={() => onMove(1)}><ArrowDown size={16} /></button>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -657,6 +798,15 @@ export default function RappelsApp() {
           <section className={`${card} space-y-3`}>
             <h2 className="text-xl font-extrabold">Produits</h2>
             {live.map(cardOf)}
+            {plan.items.length < MAX_ITEMS && (
+              <button type="button" className={LIGHT} onClick={() => {
+                // nouveau produit, déplié directement dans « Modifier »
+                const p = normalizePlan(store.plan);
+                const it = newItem(p.items.length, nextHalfHour());
+                pendingOpen.current = it.id;
+                setDraft({ ...p, items: [...p.items, it] }); setView("edit"); setMsg(null);
+              }}><Plus size={18} /> Ajouter un produit</button>
+            )}
             {ended.length > 0 && (live.length === 0 || showEnded ? ended.map(cardOf) : null)}
             {ended.length > 0 && live.length > 0 && (
               <button type="button" className="text-sm font-bold text-gray-500 flex items-center gap-1" onClick={() => setShowEnded((v) => !v)}>
@@ -737,7 +887,11 @@ export default function RappelsApp() {
   // produit déplié : par défaut le premier pour un nouveau traitement, aucun en modification
   const openId = openItem === undefined ? (store?.active ? null : draft.items[0]?.id) : openItem;
   const shifts = {};
-  for (const m of moments) for (const it of m.items) if (it.shift > (shifts[it.id] || 0)) shifts[it.id] = it.shift;
+  const previews = {}; // 4 prochaines prises de chaque produit, dans la carte
+  for (const m of moments) for (const it of m.items) {
+    if (it.shift > (shifts[it.id] || 0)) shifts[it.id] = it.shift;
+    if (m.at >= now - MIN && (previews[it.id] ||= []).length < 4) previews[it.id].push({ at: m.at, shift: it.shift });
+  }
   // réglage différent de la version enregistrée (ou rien d'enregistré) : barre « Enregistrer » toujours visible
   const unsaved = store?.active
     ? JSON.stringify(normalizePlan(draft)) !== JSON.stringify(normalizePlan(store.plan))
@@ -773,8 +927,8 @@ export default function RappelsApp() {
       {commonOpen && (<>
         <Field label="Nom du traitement"><input className={input} value={draft.name} maxLength={60} onChange={(e) => setPlan({ name: e.target.value })} /></Field>
         <div className="grid grid-cols-2 gap-2">
-          <Field label="Journée : début"><input type="time" className={input} value={draft.dayFrom} onChange={(e) => e.target.value && setPlan({ dayFrom: e.target.value })} /></Field>
-          <Field label="Journée : fin"><input type="time" className={input} value={draft.dayTo} onChange={(e) => e.target.value && setPlan({ dayTo: e.target.value })} /></Field>
+          <Field label="Journée : début"><TimeSelect value={draft.dayFrom} onChange={(v) => setPlan({ dayFrom: v })} /></Field>
+          <Field label="Journée : fin"><TimeSelect value={draft.dayTo} onChange={(v) => setPlan({ dayTo: v })} /></Field>
         </div>
         <p className="text-xs text-gray-500 -mt-2">En dehors, c'est la nuit : rythme de nuit et type d'alerte de nuit.</p>
         <Field label="Écart minimum entre deux produits" hint="Le premier de la liste garde ses heures ; les suivants sont décalés si besoin.">
@@ -798,7 +952,7 @@ export default function RappelsApp() {
       <h2 className="text-xl font-extrabold">Produits</h2>
       {draft.items.map((it, i) => (
         <ItemEditor key={it.id} item={it} index={i} count={draft.items.length} plan={draft} period={sched.periods?.[it.id]}
-          open={it.id === openId} onToggle={() => setOpenItem(it.id === openId ? null : it.id)} now={now} shift={shifts[it.id] || 0}
+          open={it.id === openId} onToggle={() => setOpenItem(it.id === openId ? null : it.id)} now={now} shift={shifts[it.id] || 0} preview={previews[it.id]}
           onChange={(x) => setItem(i, x)} onMove={(d) => moveItem(i, d)} onRemove={() => setPlan({ items: draft.items.filter((_, j) => j !== i) })} onDuplicate={() => dupItem(i)} />
       ))}
       {draft.items.length < MAX_ITEMS && (

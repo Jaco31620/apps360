@@ -160,3 +160,19 @@ describe("rappels — répartir N prises", () => {
     expect(spreadTimes(40, "07:00", "22:00").length).toBeLessThanOrEqual(24);
   });
 });
+
+describe("rappels — dose", () => {
+  it("pluriel à partir de 2, fractions au singulier", async () => {
+    const { formatDose, parseDose } = await import("@/lib/rappels");
+    expect(formatDose("½", "comprimé")).toBe("½ comprimé");
+    expect(formatDose("1½", "comprimé")).toBe("1½ comprimé");
+    expect(formatDose("2", "goutte")).toBe("2 gouttes");
+    expect(formatDose("", "noisette de crème")).toBe("noisette de crème");
+    expect(parseDose("2 gouttes")).toEqual({ qty: "2", unit: "goutte" });
+    expect(parseDose("une noisette")).toEqual({ qty: "", unit: "une noisette" });
+  });
+  it("anciens produits : dose texte reprise en deux champs", () => {
+    const p = normalizePlan({ items: [{ id: "a", name: "A", dose: "1 goutte", start: "2026-12-01T08:00", end: "2026-12-02T08:00" }] });
+    expect(p.items[0]).toMatchObject({ doseQty: "1", doseUnit: "goutte", dose: "1 goutte" });
+  });
+});
