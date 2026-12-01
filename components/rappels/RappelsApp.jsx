@@ -150,7 +150,7 @@ function spacingText(plan, item) {
     const m = spacingOf(plan, item.id, o.id);
     if (m) by.set(m, [...(by.get(m) || []), o.name]);
   }
-  return [...by].sort((a, b) => a[0] - b[0]).map(([m, names]) => `écart ${fmtEvery(m)} avec ${names.join(", ")}`).join(" ; ");
+  return [...by].sort((a, b) => a[0] - b[0]).map(([m, names]) => `au moins ${fmtEvery(m)} entre ses prises et celles de ${names.join(", ")}`).join(" ; ");
 }
 
 /* Écarts minimums avec les autres produits : la contrainte vaut dans les deux sens. */
@@ -171,7 +171,7 @@ function SpacingEditor({ item, plan, onSpacing }) {
               <span className="truncate">{o.name}</span>
             </label>
             {m > 0 && (
-              <select className={`${box} shrink-0`} value={m} aria-label={`Écart avec ${o.name}`} onChange={(e) => onSpacing(setSpacing(plan.spacing, item.id, o.id, +e.target.value))}>
+              <select className={`${box} shrink-0`} value={m} aria-label={`Délai minimum avec ${o.name}`} onChange={(e) => onSpacing(setSpacing(plan.spacing, item.id, o.id, +e.target.value))}>
                 {SPACING.map((x) => <option key={x} value={x}>{fmtEvery(x)}</option>)}
               </select>
             )}
@@ -184,13 +184,13 @@ function SpacingEditor({ item, plan, onSpacing }) {
             onClick={() => onSpacing(sameForm.reduce((sp, o) => setSpacing(sp, item.id, o.id, bulk), plan.spacing))}>
             Appliquer avec tous les produits en {formWord}
           </button>
-          <select className="rounded-xl border border-gray-300 bg-white px-2 py-1.5 text-sm" value={bulk} aria-label="Écart à appliquer" onChange={(e) => setBulk(+e.target.value)}>
+          <select className="rounded-xl border border-gray-300 bg-white px-2 py-1.5 text-sm" value={bulk} aria-label="Délai à appliquer" onChange={(e) => setBulk(+e.target.value)}>
             {SPACING.map((x) => <option key={x} value={x}>{fmtEvery(x)}</option>)}
           </select>
         </div>
       )}
       {!others.length && <p className="text-sm text-gray-500">Aucun autre produit pris en même temps.</p>}
-      <p className="text-xs text-gray-500">Seuls les produits pris pendant la même période sont proposés. L'écart vaut dans les deux sens ; si deux prises sont trop proches, celle du produit placé plus bas dans la liste est décalée.</p>
+      <p className="text-xs text-gray-500">Seuls les produits pris pendant la même période sont proposés. Le délai vaut dans les deux sens ; si deux prises sont trop proches, celle du produit placé plus bas dans la liste est décalée.</p>
     </div>
   );
 }
@@ -481,7 +481,7 @@ function ItemEditor({ item, index, count, plan, period, open, onToggle, now, shi
             {posology(item)}
             <br />{period ? `du ${fmtShort(period.start)} au ${fmtShort(period.end)} · ${period.count} prise${period.count > 1 ? "s" : ""}` : <span className="text-red-600 font-bold">dates à corriger : la fin doit être après le début</span>}
             {spacingText(plan, item) && <><br />{spacingText(plan, item)}</>}
-            {shift >= 15 && <><br /><span className="text-orange-600 font-bold">décalé jusqu'à {fmtEvery(shift)} pour respecter l'écart</span></>}
+            {shift >= 15 && <><br /><span className="text-orange-600 font-bold">décalé jusqu'à {fmtEvery(shift)} pour respecter le délai entre produits</span></>}
           </span>
         )}
       </span>
@@ -542,7 +542,7 @@ function ItemEditor({ item, index, count, plan, period, open, onToggle, now, shi
       </div>
       {count > 1 && (
         <div className="space-y-2">
-          <span className={label}>Écart minimum avec</span>
+          <span className={label}>Délai minimum entre ses prises et celles de…</span>
           <SpacingEditor item={item} plan={plan} onSpacing={onSpacing} />
         </div>
       )}
