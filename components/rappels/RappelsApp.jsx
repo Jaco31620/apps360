@@ -12,7 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowUp, ArrowDown, Trash2, Plus, Bell, BellOff, Download, Check, Pencil, Copy, Smartphone, Save } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
-import { Moon, X } from "lucide-react";
+import { Moon, X, ChevronDown } from "lucide-react";
 import Chevet, { unlockAudio } from "./Chevet";
 import AppIcon from "@/components/AppIcon";
 import DateInput from "@/components/DateInput";
@@ -142,15 +142,50 @@ function Choice({ value, options, onChange }) {
   );
 }
 
-function ItemEditor({ item, index, count, plan, period, onChange, onMove, onRemove, onDuplicate }) {
+/* Posologie en clair, pour la carte repliée. */
+function posology(item) {
+  if (item.kind === "times") {
+    const n = item.times.length;
+    return n ? `${n} fois par jour : ${item.times.join(", ")}` : "aucune heure fixe";
+  }
+  return `toutes les ${fmtEvery(item.day)}${item.night ? `, la nuit toutes les ${fmtEvery(item.night)}` : ", pas la nuit"}`;
+}
+
+function ItemEditor({ item, index, count, plan, period, open, onToggle, now, shift, onChange, onMove, onRemove, onDuplicate }) {
   const set = (patch) => onChange({ ...item, ...patch });
+  const ended = period && period.end < now;
+  const head = (
+    <button type="button" className="w-full text-left flex items-start gap-2" onClick={onToggle} aria-expanded={open}>
+      <span className="flex-1 min-w-0">
+        <span className="flex items-center gap-2 flex-wrap">
+          <span className="font-extrabold text-lg">{item.name}{item.dose ? <span className="font-bold text-gray-500"> – {item.dose}</span> : null}</span>
+          {ended && <span className="text-xs font-bold rounded-full bg-gray-300 text-gray-700 px-2 py-0.5">Terminé</span>}
+          {period && !ended && period.start > now && <span className="text-xs font-bold rounded-full bg-sky-100 text-sky-800 px-2 py-0.5">À venir</span>}
+        </span>
+        {!open && (
+          <span className="block text-sm text-gray-600 mt-0.5">
+            {posology(item)}
+            <br />{period ? `du ${fmtShort(period.start)} au ${fmtShort(period.end)} · ${period.count} prise${period.count > 1 ? "s" : ""}` : "dates à corriger (la fin doit être après le début)"}
+            {shift >= 15 && <><br /><span className="text-orange-600 font-bold">décalé jusqu'à {fmtEvery(shift)} pour respecter l'écart</span></>}
+          </span>
+        )}
+      </span>
+      <ChevronDown size={22} className={`shrink-0 mt-1 text-gray-400 transition-transform ${open ? "rotate-180" : ""}`} />
+    </button>
+  );
+  if (!open) {
+    return (
+      <div className={`rounded-2xl border p-3 ${ended ? "bg-gray-100 border-gray-200 opacity-75" : "border-gray-200"}`} style={{ borderLeft: `6px solid ${item.color}` }}>{head}</div>
+    );
+  }
   // changer le début garde la durée
   const setStart = (start) => {
     const d = parseLocal(item.end) - parseLocal(item.start);
     set({ start, end: d > 0 ? toLocalInput(new Date(parseLocal(start) + d)) : addDuration(start, 48) });
   };
   return (
-    <div className="rounded-2xl border border-gray-200 p-3 space-y-3" style={{ borderLeft: `6px solid ${item.color}` }}>
+    <div className={`rounded-2xl border p-3 space-y-3 ${ended ? "bg-gray-100 border-gray-200" : "border-[#0E7490]/40 shadow-sm"}`} style={{ borderLeft: `6px solid ${item.color}` }}>
+      {head}
       <div className="flex gap-2">
         <input className={`${box} flex-1 min-w-0 font-bold`} value={item.name} maxLength={40} onChange={(e) => set({ name: e.target.value })} aria-label="Nom du produit" />
         <input className={`${box} w-32 shrink-0`} value={item.dose} maxLength={40} placeholder="1 goutte" onChange={(e) => set({ dose: e.target.value })} aria-label="Dose" />
@@ -264,6 +299,8 @@ function downloadICS(plan, moments) {
 export default function RappelsApp() {
   const [store, setStore] = useState(null); // { plan, id, key, active, done }
   const [draft, setDraft] = useState(null);
+  const [openItem, setOpenItem] = useState(undefined); // produit déplié, un seul à la fois (undefined : par défaut, null : aucun)
+  const [commonOpen, setCommonOpen] = useState(true); // réglages communs : ouverts par défaut
   const [base, setBase] = useState(null); // réglage de départ, pour un traitement pas encore enregistré (null : déjà modifié)
   const [view, setView] = useState("edit");
   const [busy, setBusy] = useState(false);
@@ -309,6 +346,7 @@ export default function RappelsApp() {
   }, []);
   live.current = store;
   viewRef.current = view;
+  useEffect(() => { if (view === "edit") setOpenItem(undefined); }, [view]);
 
   // chaque changement du réglage est gardé sur l'appareil
   const touched = useRef(false);
@@ -365,8 +403,8 @@ export default function RappelsApp() {
   const setPlan = (patch) => setDraft((p) => ({ ...p, ...patch }));
   const setItem = (i, it) => setPlan({ items: draft.items.map((x, j) => (j === i ? it : x)) });
   const moveItem = (i, d) => { const items = [...draft.items]; [items[i], items[i + d]] = [items[i + d], items[i]]; setPlan({ items }); };
-  const addItem = () => setPlan({ items: [...draft.items, newItem(draft.items.length, draft.items[0]?.start || nextHalfHour())] });
-  const dupItem = (i) => { const items = [...draft.items]; items.splice(i + 1, 0, duplicateItem(draft.items[i], draft.items.length)); setPlan({ items }); };
+  const addItem = () => { const it = newItem(draft.items.length, draft.items[0]?.start || nextHalfHour()); setPlan({ items: [...draft.items, it] }); setOpenItem(it.id); };
+  const dupItem = (i) => { const items = [...draft.items]; const it = duplicateItem(draft.items[i], draft.items.length); items.splice(i + 1, 0, it); setPlan({ items }); setOpenItem(it.id); };
 
   const activate = async (notify = true) => {
     setBusy(true); setMsg(null);
@@ -634,6 +672,10 @@ export default function RappelsApp() {
   const { moments, warnings } = sched;
   const upcoming = moments.filter((m) => m.at > now);
   const nights = moments.filter((m) => m.night).length;
+  // produit déplié : par défaut le premier pour un nouveau traitement, aucun en modification
+  const openId = openItem === undefined ? (store?.active ? null : draft.items[0]?.id) : openItem;
+  const shifts = {};
+  for (const m of moments) for (const it of m.items) if (it.shift > (shifts[it.id] || 0)) shifts[it.id] = it.shift;
   // réglage différent de la version enregistrée (ou rien d'enregistré) : barre « Enregistrer » toujours visible
   const unsaved = store?.active
     ? JSON.stringify(normalizePlan(draft)) !== JSON.stringify(normalizePlan(store.plan))
@@ -657,39 +699,49 @@ export default function RappelsApp() {
     )}
 
     <section className={`${card} space-y-4`}>
-      <Field label="Nom du traitement"><input className={input} value={draft.name} maxLength={60} onChange={(e) => setPlan({ name: e.target.value })} /></Field>
-      <div className="grid grid-cols-2 gap-2">
-        <Field label="Journée : début"><input type="time" className={input} value={draft.dayFrom} onChange={(e) => e.target.value && setPlan({ dayFrom: e.target.value })} /></Field>
-        <Field label="Journée : fin"><input type="time" className={input} value={draft.dayTo} onChange={(e) => e.target.value && setPlan({ dayTo: e.target.value })} /></Field>
-      </div>
-      <p className="text-xs text-gray-500 -mt-2">En dehors, c'est la nuit : rythme de nuit et type d'alerte de nuit.</p>
+      <button type="button" className="w-full text-left flex items-start gap-2" onClick={() => setCommonOpen((v) => !v)} aria-expanded={commonOpen}>
+        <span className="flex-1 min-w-0">
+          <span className="block text-xl font-extrabold">{commonOpen ? "Réglages du traitement" : draft.name}</span>
+          {!commonOpen && <span className="block text-sm text-gray-600 mt-0.5">
+            Journée {draft.dayFrom}–{draft.dayTo} · écart {draft.gap ? `${draft.gap} min` : "aucun"} · {draft.alerts.day === "sound" ? "son" : "silence"} le jour, {draft.alerts.night === "sound" ? "son" : "silence"} la nuit · {draft.relance ? `relance ${draft.relance} min` : "pas de relance"}
+          </span>}
+        </span>
+        <ChevronDown size={22} className={`shrink-0 mt-1 text-gray-400 transition-transform ${commonOpen ? "rotate-180" : ""}`} />
+      </button>
+      {commonOpen && (<>
+        <Field label="Nom du traitement"><input className={input} value={draft.name} maxLength={60} onChange={(e) => setPlan({ name: e.target.value })} /></Field>
+        <div className="grid grid-cols-2 gap-2">
+          <Field label="Journée : début"><input type="time" className={input} value={draft.dayFrom} onChange={(e) => e.target.value && setPlan({ dayFrom: e.target.value })} /></Field>
+          <Field label="Journée : fin"><input type="time" className={input} value={draft.dayTo} onChange={(e) => e.target.value && setPlan({ dayTo: e.target.value })} /></Field>
+        </div>
+        <p className="text-xs text-gray-500 -mt-2">En dehors, c'est la nuit : rythme de nuit et type d'alerte de nuit.</p>
+        <Field label="Écart minimum entre deux produits" hint="Le premier de la liste garde ses heures ; les suivants sont décalés si besoin.">
+          <select className={input} value={draft.gap} onChange={(e) => setPlan({ gap: +e.target.value })}>
+            {GAPS.map((g) => <option key={g} value={g}>{g ? `${g} min` : "aucun"}</option>)}
+          </select>
+        </Field>
+        <div className="grid grid-cols-2 gap-2">
+          <Field label="Alerte le jour"><Choice value={draft.alerts.day} onChange={(day) => setPlan({ alerts: { ...draft.alerts, day } })} options={[["sound", "🔔 Son"], ["silent", "🔕 Silence"]]} /></Field>
+          <Field label="Alerte la nuit"><Choice value={draft.alerts.night} onChange={(night) => setPlan({ alerts: { ...draft.alerts, night } })} options={[["sound", "🔔 Son"], ["silent", "🔕 Silence"]]} /></Field>
+        </div>
+        <Field label="Relance si la prise n'est pas marquée faite">
+          <select className={input} value={draft.relance} onChange={(e) => setPlan({ relance: +e.target.value })}>
+            {RELANCES.map((r) => <option key={r} value={r}>{r ? `au bout de ${r} min` : "pas de relance"}</option>)}
+          </select>
+        </Field>
+      </>)}
     </section>
 
     <section className={`${card} space-y-3`}>
       <h2 className="text-xl font-extrabold">Produits</h2>
       {draft.items.map((it, i) => (
         <ItemEditor key={it.id} item={it} index={i} count={draft.items.length} plan={draft} period={sched.periods?.[it.id]}
+          open={it.id === openId} onToggle={() => setOpenItem(it.id === openId ? null : it.id)} now={now} shift={shifts[it.id] || 0}
           onChange={(x) => setItem(i, x)} onMove={(d) => moveItem(i, d)} onRemove={() => setPlan({ items: draft.items.filter((_, j) => j !== i) })} onDuplicate={() => dupItem(i)} />
       ))}
       {draft.items.length < MAX_ITEMS && (
         <button type="button" className={LIGHT} onClick={addItem}><Plus size={18} /> Ajouter un produit</button>
       )}
-      <Field label="Écart minimum entre deux produits" hint="Le premier de la liste garde ses heures ; les suivants sont décalés si besoin.">
-        <select className={input} value={draft.gap} onChange={(e) => setPlan({ gap: +e.target.value })}>
-          {GAPS.map((g) => <option key={g} value={g}>{g ? `${g} min` : "aucun"}</option>)}
-        </select>
-      </Field>
-    </section>
-
-    <section className={`${card} space-y-4`}>
-      <h2 className="text-xl font-extrabold">Alertes</h2>
-      <Field label="Le jour"><Choice value={draft.alerts.day} onChange={(day) => setPlan({ alerts: { ...draft.alerts, day } })} options={[["sound", "🔔 Sonore"], ["silent", "🔕 Silencieuse"]]} /></Field>
-      <Field label="La nuit"><Choice value={draft.alerts.night} onChange={(night) => setPlan({ alerts: { ...draft.alerts, night } })} options={[["sound", "🔔 Sonore"], ["silent", "🔕 Silencieuse"]]} /></Field>
-      <Field label="Relance si la prise n'est pas marquée faite">
-        <select className={input} value={draft.relance} onChange={(e) => setPlan({ relance: +e.target.value })}>
-          {RELANCES.map((r) => <option key={r} value={r}>{r ? `au bout de ${r} min` : "pas de relance"}</option>)}
-        </select>
-      </Field>
     </section>
 
     <section id="enregistrer" className="space-y-3 scroll-mt-4">
@@ -717,9 +769,9 @@ export default function RappelsApp() {
       {warnings.map((w) => <p key={w} className="text-orange-600 font-bold mb-2">{w}</p>)}
       <ul className="mb-4 space-y-1 text-sm">
         {sched.plan.items.filter((i) => sched.periods?.[i.id]).map((i) => (
-          <li key={i.id} className="flex gap-2 items-baseline">
+          <li key={i.id} className={`flex gap-2 items-baseline ${sched.periods[i.id].end < now ? "text-gray-400" : ""}`}>
             <span className="w-3 h-3 rounded-full shrink-0 self-center" style={{ background: i.color }} />
-            <span><b>{i.name}</b> : du {fmtShort(sched.periods[i.id].start)} au {fmtShort(sched.periods[i.id].end)}</span>
+            <span><b>{i.name}</b> : du {fmtShort(sched.periods[i.id].start)} au {fmtShort(sched.periods[i.id].end)}{sched.periods[i.id].end < now ? " · terminé" : ""}</span>
           </li>
         ))}
       </ul>
