@@ -129,11 +129,24 @@ function Choice({ value, options, onChange }) {
   );
 }
 
+/*
+ * Produits avec qui un écart a un sens : ceux dont la période croise celle-ci,
+ * hors produits terminés (sauf si celui-ci l'est aussi).
+ */
+function spacingPeers(plan, item, now = Date.now()) {
+  const a = parseLocal(item.start), b = parseLocal(item.end);
+  const ended = b < now;
+  return plan.items.filter((o) => {
+    if (o.id === item.id) return false;
+    const c = parseLocal(o.start), d = parseLocal(o.end);
+    return c < b && a < d && (ended || d >= now);
+  });
+}
+
 /* « écart 15 min avec Tobrex, Quinofree » (regroupé par durée). */
 function spacingText(plan, item) {
   const by = new Map();
-  for (const o of plan.items) {
-    if (o.id === item.id) continue;
+  for (const o of spacingPeers(plan, item)) {
     const m = spacingOf(plan, item.id, o.id);
     if (m) by.set(m, [...(by.get(m) || []), o.name]);
   }
@@ -142,7 +155,7 @@ function spacingText(plan, item) {
 
 /* Écarts minimums avec les autres produits : la contrainte vaut dans les deux sens. */
 function SpacingEditor({ item, plan, onSpacing }) {
-  const others = plan.items.filter((o) => o.id !== item.id);
+  const others = spacingPeers(plan, item);
   const [bulk, setBulk] = useState(15);
   const sameForm = item.doseUnit ? others.filter((o) => o.doseUnit === item.doseUnit) : [];
   const formWord = DOSE_UNITS.find(([one]) => one === item.doseUnit)?.[1] || item.doseUnit;
@@ -176,7 +189,8 @@ function SpacingEditor({ item, plan, onSpacing }) {
           </select>
         </div>
       )}
-      <p className="text-xs text-gray-500">Vaut dans les deux sens. Si deux prises sont trop proches, celle du produit placé plus bas dans la liste est décalée.</p>
+      {!others.length && <p className="text-sm text-gray-500">Aucun autre produit pris en même temps.</p>}
+      <p className="text-xs text-gray-500">Seuls les produits pris pendant la même période sont proposés. L'écart vaut dans les deux sens ; si deux prises sont trop proches, celle du produit placé plus bas dans la liste est décalée.</p>
     </div>
   );
 }
