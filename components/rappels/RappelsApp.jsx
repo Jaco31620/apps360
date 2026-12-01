@@ -386,7 +386,6 @@ function StepDuration({ dur, onChange }) {
           </select>
         </div>
       )}
-      {typeof dur === "string" && <p className="text-xs text-gray-500">En jours pleins : l'étape suivante commence le matin.</p>}
     </div>
   );
 }
