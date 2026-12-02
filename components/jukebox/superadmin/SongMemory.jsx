@@ -245,6 +245,12 @@ export function SongMemory({ call, total, proposals = 0, focus, enrich, night, b
     await load();
     onChanged?.();
   };
+  const [recheck, setRecheck] = useState(null); // contre-vérification des « pas de clip »
+  const runRecheck = async () => {
+    setRecheck({ busy: true });
+    try { const d = await call("POST", { action: "recheckNoClip" }); setRecheck({ report: d.report }); loadCounts(); }
+    catch (e) { setRecheck(null); alert(e.message); }
+  };
   // appels successifs (~45 s chacun, MusicBrainz : 1 requête / s) jusqu'au bout
   const stopEnrich = useRef(false);
   const enrichNow = async () => {
@@ -306,6 +312,15 @@ export function SongMemory({ call, total, proposals = 0, focus, enrich, night, b
             à la fois. <b>🔎 Catalogue</b> : tout le reste, pour chercher et corriger au cas par cas.
           </p>
           {clips && (clips.paroles > 0 || clips.clips > 0 || clips.last) && <VersionScan clips={clips} call={call} onDone={() => { onChanged?.(); load(); }} />}
+          {(counts.noclip > 0 || recheck) && (
+            <div className="flex flex-wrap items-center gap-2 text-xs bg-gray-50 text-gray-600 rounded-xl px-3 py-2">
+              <span>🚫 Pas de clip : vérifier dans les recherches paroles déjà en cache (sans quota) si un clip y figure ; les clips trouvés arrivent dans « Proposés », à adopter ou refuser.</span>
+              {recheck?.busy ? <span className="font-bold">⏳ Vérification…</span> : (
+                <button onClick={runRecheck} className="font-bold bg-gray-700 text-white px-3 py-1 rounded-full">🔁 Contre-vérifier</button>
+              )}
+              {recheck?.report && <span className="font-semibold">{recheck.report.checked} vérifiés : {recheck.report.found} clip{recheck.report.found > 1 ? "s" : ""} proposé{recheck.report.found > 1 ? "s" : ""}, {recheck.report.noCache} sans recherche en cache.</span>}
+            </div>
+          )}
           {(enrich > 0 || enriching) && (
             <div className="flex flex-wrap items-center gap-3 text-xs bg-sky-50 text-sky-800 rounded-xl px-3 py-2">
               <span>🔎 {enrich} ligne{enrich > 1 ? "s" : ""} à compléter (année, langue ou ISRC) : complétées automatiquement chaque nuit (Deezer + MusicBrainz, sans quota YouTube). Le bouton ne sert que si vous en avez besoin tout de suite.</span>

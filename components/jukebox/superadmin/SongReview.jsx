@@ -246,7 +246,7 @@ export function SongReview({ review, setReview, songs, run, changeRun, call, bus
 /* Changements de vidéo d'un titre (lib/jukeboxChanges.js) : propositions
  * faites en soirée (titre validé) à adopter / refuser, et dernier changement
  * appliqué (qui, quand) avec retour à la vidéo d'avant. */
-const changeWho = (c) => (c.bySuper ? "super-admin" : [c.organizer && `👤 ${c.organizer}`, c.sessionName && `soirée « ${c.sessionName} »`].filter(Boolean).join(" · ") || "une soirée");
+const changeWho = (c) => (c.sessionCode === "recheck" ? "la contre-vérification des « pas de clip » (recherche paroles en cache)" : c.bySuper ? "super-admin" : [c.organizer && `👤 ${c.organizer}`, c.sessionName && `soirée « ${c.sessionName} »`].filter(Boolean).join(" · ") || "une soirée");
 const changeWhen = (c) => fmtDate(c.at);
 export function ChangeInfo({ song, run, onCompare, onPreview, compare }) {
   const props = song.proposals || [];
