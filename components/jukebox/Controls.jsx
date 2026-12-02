@@ -628,6 +628,7 @@ export function PreviewThumb({ videoId, src, active, onClick, className = "w-24"
   );
 }
 
+const REJECT_LABELS = { blocked: "non intégrables ou bloquées en France", live: "directs", long: "trop longues", short: "trop courtes", notMusic: "hors musique" };
 /* Fenêtre générique : load() → { current, candidates } ; choose(videoId). */
 export function VideoChooser({ title, subtitle, initial, load, choose: save, onClose, onDone, mute, heading = "Mauvaise vidéo ?", help = null }) {
   const [list, setList] = useState(null);
@@ -636,10 +637,11 @@ export function VideoChooser({ title, subtitle, initial, load, choose: save, onC
   const [busy, setBusy] = useState("");
   const [link, setLink] = useState("");
   const [preview, setPreview] = useState(null); // vidéo en aperçu
+  const [searches, setSearches] = useState(null); // diagnostic des recherches YouTube (super-admin)
 
   useEffect(() => {
     load()
-      .then((d) => { setList(d.candidates || []); setCurrent(d.current); })
+      .then((d) => { setList(d.candidates || []); setCurrent(d.current); setSearches(d.searches || null); })
       .catch((e) => { setList([]); setError(e.message); });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -700,6 +702,9 @@ export function VideoChooser({ title, subtitle, initial, load, choose: save, onC
               </li>
             ))}
             {list.length === 0 && !error && <li className="text-sm text-white/50 text-center py-3">Aucune autre version trouvée.</li>}
+            {searches && <li className="text-[11px] text-white/40 space-y-0.5 pt-1">{searches.map((x, k) => (
+              <p key={k}>🔎 « {x.query || "?"} » : {x.error ? `erreur (${x.error})` : x.cached ? `${x.kept} (cache)` : `${x.found ?? 0} renvoyée${x.found > 1 ? "s" : ""} par YouTube, ${x.kept ?? 0} gardée${x.kept > 1 ? "s" : ""}${Object.keys(x.rejected || {}).length ? ` (écartées : ${Object.entries(x.rejected).map(([r, n]) => `${n} ${REJECT_LABELS[r] || r}`).join(", ")})` : ""}`}</p>
+            ))}</li>}
           </ul>
         )}
 
