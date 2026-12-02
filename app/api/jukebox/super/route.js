@@ -61,7 +61,7 @@ import { notify } from "@/lib/jukeboxLive";
 import { likeStats } from "@/lib/jukeboxVotes";
 import { getVersion, parseKey } from "@/lib/jukeboxCatalog";
 import { withSiblings, searchVersion, copyVersion, songFacets, noClipSong, validateWithClip, markSongsChanged } from "@/lib/jukeboxServer";
-import { scanVersions, scanState, recheckNoClip } from "@/lib/jukeboxClip";
+import { scanVersions, scanState } from "@/lib/jukeboxClip";
 import { runBackup, backupLast } from "@/lib/jukeboxBackup";
 
 export const runtime = "nodejs";
@@ -237,8 +237,6 @@ export async function POST(req) {
         if (!err) await settleProposals(body.key); // clip proposé refusé par ce choix
         return err ? Response.json({ error: err }, { status: 422 }) : Response.json({ ok: true });
       }
-      case "recheckNoClip": // contre-vérification des « pas de clip » dans le cache (sans quota)
-        return Response.json({ ok: true, report: await recheckNoClip() });
       case "scanVersions": { // à la main : quelques versions manquantes sur le quota du jour (1 à 20)
         const n = Math.max(1, Math.min(20, parseInt(body.max, 10) || 5));
         return Response.json({ ok: true, report: await scanVersions(50e3, n), clips: await scanState() });
@@ -458,6 +456,6 @@ export async function POST(req) {
 /* Actions qui changent les compteurs des filtres de la mémoire ; DUP_ACTIONS :
  * aussi les doublons (texte, vidéo, chansons ajoutées, fusionnées ou oubliées). */
 const DUP_ACTIONS = new Set(["songText", "mergeSongs", "ignoreDup", "importSongs", "forgetSong", "replaceSong", "changeAccept",
-  "changeRevert", "retargetSong", "addLink", "noClip", "searchVersion", "copyVersion", "validateWithClip", "prefill", "scanVersions", "recheckNoClip"]);
+  "changeRevert", "retargetSong", "addLink", "noClip", "searchVersion", "copyVersion", "validateWithClip", "prefill", "scanVersions"]);
 const COUNT_ACTIONS = new Set([...DUP_ACTIONS, "changeReject", "blindSong", "ignoreLink", "closeReports", "checkYears", "answerYear",
   "blindDecide", "songMeta", "enrich", "validateSong", "prefillEdit", "clearPrefill"]);
