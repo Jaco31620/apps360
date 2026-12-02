@@ -10,6 +10,7 @@
  */
 import { useCallback, useEffect, useState } from "react";
 import { formatCode, getSuperToken } from "../storage";
+import { SongMemory } from "./SongMemory";
 
 const monthLabel = (k) => new Date(`${k}-01T12:00:00`).toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
 const monthShort = (k) => new Date(`${k}-01T12:00:00`).toLocaleDateString("fr-FR", { month: "short", year: "2-digit" });
@@ -108,7 +109,11 @@ function aggregate(days) {
   return t;
 }
 
-export function Stats({ sessions = [], requests, activations, call, onReview }) {
+export function Stats({ sessions = [], requests, activations, call }) {
+  // revue d'un ou plusieurs titres, ouverte par-dessus les Stats (sans passer par le catalogue)
+  const [rv, setRv] = useState(null); // { keys, title, blind }
+  const onReview = (keys, title, blind = false) => keys.length && setRv({ keys, title, blind, at: Date.now() });
+  const reviewHost = rv && <SongMemory reviewOnly call={call} focusReview={rv} />;
   const [period, setPeriod] = useState(() => { try { return Number(localStorage.getItem("jukebox:statsPeriod") ?? 30); } catch (e) { return 30; } });
   const [d, setD] = useState(undefined); // undefined : chargement ; null : erreur
   const load = useCallback(() => {
@@ -192,6 +197,7 @@ export function Stats({ sessions = [], requests, activations, call, onReview }) 
 
   return (
     <div className="space-y-4">
+      {reviewHost}
       {head}
       {d.needSql && (
         <p className="text-sm bg-amber-50 border border-amber-200 text-amber-800 rounded-xl px-3 py-2">

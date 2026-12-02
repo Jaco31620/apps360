@@ -93,7 +93,7 @@ const SORT_DIR = {
   alpha: ["A → Z", "Z → A"],
 };
 const LANG_FILTERS = [["", "Toutes langues"], ["fr", "Français"], ["intl", "🌍 International"], ["unknown", "❓ Langue inconnue"]];
-export function SongMemory({ call, total, proposals = 0, focus, focusReview, onReturn, enrich, night, backup, clips, years, onChanged, onTodo }) {
+export function SongMemory({ call, total, proposals = 0, focus, focusReview, onReturn, reviewOnly = false, enrich, night, backup, clips, years, onChanged, onTodo }) {
   const [open, setOpen] = useState(true);
   const [q, setQ] = useState("");
   const [view, setView] = useState("todo"); // todo : files à vider ; catalog : exploration
@@ -105,7 +105,10 @@ export function SongMemory({ call, total, proposals = 0, focus, focusReview, onR
   const [openId, setOpenId] = useState(null); // chanson dépliée (vue compacte : une ligne par chanson)
   // tuile « Titres en mémoire » : liste complète, sans filtre
   useEffect(() => {
-    if (!focus) return;
+    if (reviewOnly && focusReview?.keys?.length) setReview({ keys: focusReview.keys, i: 0, title: focusReview.title, blind: !!focusReview.blind });
+  }, [reviewOnly, focusReview]);
+  useEffect(() => {
+    if (!focus || reviewOnly) return;
     setOpen(true);
     setView("catalog");
     setStatus("all");
@@ -164,6 +167,7 @@ export function SongMemory({ call, total, proposals = 0, focus, focusReview, onR
   const lastAct = useRef(0); // liste relue avant la dernière action : périmée
   const queue = useRef(Promise.resolve());
   const load = useCallback(async () => {
+    if (reviewOnly) { setExtra([]); setFetchedKeys(new Set()); return; } // revue seule (Stats) : ses titres relus, pas de liste
     const started = Date.now();
     try {
       const qs = new URLSearchParams({ songs: "1", q, status, mode, lang, decade, sort, ...(source ? { source } : {}), ...(blind ? { blind } : {}), ...(sortRev ? { rev: "1" } : {}) });
@@ -185,10 +189,10 @@ export function SongMemory({ call, total, proposals = 0, focus, focusReview, onR
     } catch (e) {
       setErr(e.message);
     }
-  }, [q, status, blind, mode, lang, decade, source, sort, sortRev, loadCounts]);
+  }, [q, status, blind, mode, lang, decade, source, sort, sortRev, loadCounts, reviewOnly]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || reviewOnly) return;
     const t = setTimeout(load, 250);
     return () => clearTimeout(t);
   }, [open, load]);
@@ -217,7 +221,13 @@ export function SongMemory({ call, total, proposals = 0, focus, focusReview, onR
   const reviewKey = review && review.i < review.keys.length ? review.keys[review.i] : null;
   const reviewLoading = !!reviewKey && !fetchedKeys.has(reviewKey) && !(songs || []).some((s) => s.key === reviewKey) && !extra.some((s) => s.key === reviewKey);
   // fin de revue : retour à l'onglet d'origine (revue ouverte depuis les Stats)
-  const closeReview = () => { const back = review?.back; setReview(null); load(); if (back) onReturn?.(back); };
+  const closeReview = () => {
+    const back = review?.back;
+    setReview(null);
+    if (reviewOnly) { onReturn?.(); return; } // revue ouverte par-dessus les Stats : on y reste (« Annuler » encore visible)
+    load();
+    if (back) onReturn?.(back);
+  };
 
   // Effet affiché dès le clic, actions envoyées dans l'ordre ; la liste n'est
   // pas relue après chaque action (un titre validé reste visible jusqu'au
@@ -355,6 +365,46 @@ export function SongMemory({ call, total, proposals = 0, focus, focusReview, onR
       onChanged?.();
     } catch (e) { alert(e.message); } finally { setChecking(false); }
   };
+
+  const reviewSongs = [...(songs || []), ...extra.filter((e) => !songs?.some((s) => s.key === e.key))];
+  const choosers = (
+    <>
+      {retitling && <SongTitleChooser song={retitling} call={call} onClose={() => setRetitling(null)}
+        onDone={(key) => {
+          // revue en cours : la ligne change de clé (autre titre Deezer)
+          if (key && key !== retitling.key) setReview((r) => r && { ...r, keys: r.keys.map((k) => (k === retitling.key ? key : k)) });
+          load();
+        }} />}
+      {fixing && <SongVideoChooser song={fixing} call={call} onClose={() => setFixing(null)}
+        onDone={() => {
+          setStatus((st) => (st === "ok" ? "all" : st));
+          // vidéo disparue remplacée depuis la liste : le titre sort du filtre ⚠️, on ouvre sa fiche
+          // (vérifier, rogner, valider) au lieu de le laisser disparaître
+          if (!review) { if (fixing.missing) setReview({ keys: [fixing.key], i: 0 }); else setPreview(fixing.key); }
+          load();
+        }} />}
+    </>
+  );
+  const reviews = (
+    <>
+      {review?.blind && (
+        <BlindReview review={review} setReview={setReview} title={review.title} songs={reviewSongs}
+          run={run} loading={reviewLoading} onClose={closeReview} />
+      )}
+      {review && !review.blind && (
+        <SongReview review={review} setReview={setReview} songs={reviewSongs} run={run} changeRun={changeRun} call={call}
+          busy={!!(fixing || retitling)} onFix={setFixing} onRetitle={setRetitling} loading={reviewLoading} onClose={closeReview} />
+      )}
+    </>
+  );
+  const toast = pending && (
+    <div key={pending.id} className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[60] flex items-center gap-3 bg-gray-900 text-white text-sm rounded-full pl-5 pr-2 py-2 shadow-2xl max-w-[calc(100vw-32px)]">
+      <span className="truncate">✓ {pending.label}</span>
+      <button onClick={cancelPending} className="font-bold bg-white text-gray-900 px-3 py-1 rounded-full shrink-0">Annuler</button>
+    </div>
+  );
+  // revue seule, par-dessus une autre page (Stats) : sans la liste du catalogue
+  if (reviewOnly) return <>{toast}{reviews}{choosers}</>;
 
   return (
     <div className="bg-white rounded-2xl border border-purple-100">
@@ -525,28 +575,8 @@ export function SongMemory({ call, total, proposals = 0, focus, focusReview, onR
             )}
           </div>
           {err && <p className="text-sm text-red-600">{err}</p>}
-          {review?.blind && (
-            <BlindReview review={review} setReview={setReview} title={review.title} songs={[...(songs || []), ...extra.filter((e) => !songs?.some((s) => s.key === e.key))]}
-              run={run} loading={reviewLoading} onClose={closeReview} />
-          )}
-          {review && !review.blind && (
-            <SongReview review={review} setReview={setReview} songs={[...(songs || []), ...extra.filter((e) => !songs?.some((s) => s.key === e.key))]} run={run} changeRun={changeRun} call={call}
-              busy={!!(fixing || retitling)} onFix={setFixing} onRetitle={setRetitling} loading={reviewLoading} onClose={closeReview} />
-          )}
-          {retitling && <SongTitleChooser song={retitling} call={call} onClose={() => setRetitling(null)}
-            onDone={(key) => {
-              // revue en cours : la ligne change de clé (autre titre Deezer)
-              if (key && key !== retitling.key) setReview((r) => r && { ...r, keys: r.keys.map((k) => (k === retitling.key ? key : k)) });
-              load();
-            }} />}
-          {fixing && <SongVideoChooser song={fixing} call={call} onClose={() => setFixing(null)}
-            onDone={() => {
-              setStatus((st) => (st === "ok" ? "all" : st));
-              // vidéo disparue remplacée depuis la liste : le titre sort du filtre ⚠️, on ouvre sa fiche
-              // (vérifier, rogner, valider) au lieu de le laisser disparaître
-              if (!review) { if (fixing.missing) setReview({ keys: [fixing.key], i: 0 }); else setPreview(fixing.key); }
-              load();
-            }} />}
+          {reviews}
+          {choosers}
           {view === "todo" && status === "links" ? null : songs === null ? <p className="text-sm text-gray-400">Chargement…</p> : songs.length === 0 ? (
             <p className="text-sm text-gray-400">{view === "todo" ? (q || mode || lang || decade || source ? "Rien dans cette file avec ces filtres." : status === "rerank" ? "Rien à reclasser : pas encore assez de réponses au blind test 👍" : "File vide 🎉") : "Aucun titre."}</p>
           ) : (

@@ -190,7 +190,7 @@ export default function SuperAdmin() {
         </>
       )}
 
-      {tab === "stats" && data && <Stats sessions={data.sessions} requests={data.requests} activations={data.activations} call={call} onReview={(keys, title, blind = false) => goTo("memory", { keys, title, blind, back: "stats" })} />}
+      {tab === "stats" && data && <Stats sessions={data.sessions} requests={data.requests} activations={data.activations} call={call} />}
 
       {tab === "demandes" && data && (
         <Requests list={data.requests} creationMode={cfg?.creationMode} activations={data.activations} defaults={cfg?.defaultFeatures} origin={origin} action={action} highlight={demande}
