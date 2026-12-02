@@ -61,10 +61,10 @@ export function SongReview({ review, setReview, songs, run, changeRun, call, bus
   const act = {
     validateClip: () => { if (song && canClipCopy) runR({ action: "validateWithClip", key: song.key }); go(1); },
     validate: () => { if (song && !song.missing && song.videoId) runR({ action: "validateSong", key: song.key, validated: true }); go(1); },
-    noClip: () => { if (song && clipInfo.canNoClip) runR({ action: "noClip", key: song.key }); go(1); },
+    noClip: () => { if (song && clipInfo.canNoClip && !song.noClip) runR({ action: "noClip", key: song.key }); go(1); },
     // « pas de clip » avec un clip proposé (contre-vérification, soirée) : garder la décision ou adopter
-    keepNoClip: () => { (song?.proposals || []).forEach((c) => runR({ action: "changeReject", id: c.id })); go(1); },
-    adoptNext: () => { const c = song?.proposals?.[0]; if (c) runR({ action: "changeAccept", id: c.id }); go(1); },
+    keepNoClip: () => { commitDraft(); (song?.proposals || []).forEach((c) => changeRun({ action: "changeReject", id: c.id })); go(1); },
+    adoptNext: () => { commitDraft(); const c = song?.proposals?.[0]; if (c) changeRun({ action: "changeAccept", id: c.id }); go(1); },
     lyrics: () => song && runR({ action: "lyricsSong", key: song.key, lyrics: !song.lyrics }),
     fix: () => song && onFix(song),
     text: () => song && setEditing("title"),
@@ -186,7 +186,7 @@ export function SongReview({ review, setReview, songs, run, changeRun, call, bus
                     {song.plays > 0 && <b className="text-gray-500">▶ joué {song.plays}× · </b>}{formatDuration(song.duration)}
                   </span>
                 </div>
-                <ChangeInfo song={song} run={changeRun} compare={compare} onPreview={(v) => setCompare(compare === v ? null : v)} />
+                <ChangeInfo song={song} run={(body, confirmText) => { if (confirmText && !confirm(confirmText)) return; commitDraft(); const r = changeRun(body); if (body.action === "changeAccept" || body.action === "changeReject") go(1); return r; }} compare={compare} onPreview={(v) => setCompare(compare === v ? null : v)} />
                 <OtherVersions song={song} songs={songs} peek={peek} setPeek={setPeek} />
                 {artistOpen && song.artist && <div className="max-h-48 overflow-y-auto mt-2"><ArtistSongs artist={song.artist} current={song.key} workId={song.workId} /></div>}
               </div>
@@ -219,10 +219,10 @@ export function SongReview({ review, setReview, songs, run, changeRun, call, bus
                   </>
                 ) : (<>
                 {song.mode === "clip" && (
-                  <button onClick={act.noClip} disabled={!clipInfo.canNoClip || song.noClip}
+                  <button onClick={act.noClip} disabled={!clipInfo.canNoClip && !song.noClip}
                     title={clipInfo.canNoClip ? "Aucune vidéo convenable : la version paroles passera en soirée clip" : "Validez d'abord la version paroles : c'est elle qui passera à la place du clip"}
                     className="text-sm font-bold text-gray-700 bg-gray-200 hover:bg-gray-300 px-3 py-3 rounded-2xl disabled:opacity-40 whitespace-nowrap">
-                    🚫 Pas de clip
+                    {song.noClip ? "🚫 Garder « pas de clip » et suivant" : "🚫 Pas de clip"}
                   </button>
                 )}
                 <button onClick={act.validate} disabled={song.missing || !song.videoId}
