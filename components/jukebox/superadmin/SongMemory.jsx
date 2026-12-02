@@ -706,7 +706,9 @@ function VersionScan({ clips, call, onDone }) {
           </span>
         )}
       </div>
-      {last?.at && <p>Dernier passage {new Date(last.at).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} : {last.clips || 0} clip{last.clips > 1 ? "s" : ""}, {last.paroles || 0} version{last.paroles > 1 ? "s" : ""} paroles{last.review ? `, ${last.review} introuvable${last.review > 1 ? "s" : ""} (envoyé${last.review > 1 ? "s" : ""} en revue)` : ""}{last.failed ? `, ${last.failed} sans résultat` : ""} ({SCAN_STOP[last.stop] || last.stop}).</p>}
+      {last?.at && <p>Dernier passage {new Date(last.at).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} : {last.clips || 0} clip{last.clips > 1 ? "s" : ""}, {last.paroles || 0} version{last.paroles > 1 ? "s" : ""} paroles{last.review ? `, ${last.review} introuvable${last.review > 1 ? "s" : ""} (envoyé${last.review > 1 ? "s" : ""} en revue)` : ""}{last.failed ? `, ${last.failed} sans résultat` : ""} ({SCAN_STOP[last.stop] || last.stop}).
+        {last.needSql && <b className="text-amber-700"> SQL {last.needSql} à appliquer pour envoyer les introuvables en revue.</b>}
+        {last.error && <span className="text-amber-700"> Erreur : {last.error}</span>}</p>}
     </div>
   );
 }

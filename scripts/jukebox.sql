@@ -836,3 +836,13 @@ revoke all on function public.jukebox_session_rev()
   from public, anon, authenticated;
 revoke all on function public.jukebox_child_rev()
   from public, anon, authenticated;
+
+-- v46 (02/12/2026) : clip introuvable (recherche sans
+-- résultat) = version clip sans vidéo, en revue
+-- (file « Clips introuvables »), plus cherchée la nuit.
+alter table public.jukebox_versions
+  drop constraint if exists jukebox_versions_video_chk;
+alter table public.jukebox_versions
+  add constraint jukebox_versions_video_chk
+  check (video_id is not null
+    or no_clip or kind = 'clip');
