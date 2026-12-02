@@ -4,8 +4,9 @@ import { clipState, playFor, noClipError, CLIP_SEARCH_MAX } from "@/lib/jukeboxC
 vi.mock("@/lib/supabaseAdmin", () => ({ getSupabaseAdmin: () => ({}) }));
 const { clipRows } = await import("@/lib/jukeboxServer");
 
-const P = { ok: { validated: true }, todo: { validated: false }, gone: { validated: false, missing: true } };
-const C = { ok: { validated: true }, todo: { validated: false }, no: { validated: true, no_clip: true }, gone: { validated: false, missing: true } };
+const P = { ok: { validated: true, video_id: "p" }, todo: { validated: false, video_id: "p" }, gone: { validated: false, missing: true, video_id: "p" } };
+const C = { ok: { validated: true, video_id: "c" }, todo: { validated: false, video_id: "c" }, no: { validated: true, no_clip: true }, gone: { validated: false, missing: true, video_id: "c" },
+  notfound: { validated: false, video_id: null } };
 
 describe("clipState", () => {
   it("statuts", () => {
@@ -14,6 +15,7 @@ describe("clipState", () => {
     expect(clipState(C.todo)).toBe("todo");
     expect(clipState(C.ok)).toBe("ok");
     expect(clipState(C.no)).toBe("noclip");
+    expect(clipState(C.notfound)).toBe("notfound"); // recherche sans résultat : en revue, plus cherché
     expect(clipState({ ...C.no, missing: true })).toBe("noclip"); // la décision reste
   });
 });
@@ -44,17 +46,26 @@ describe("playFor : soirée clip", () => {
   });
 });
 
+describe("playFor : clip introuvable", () => {
+  it("version paroles comme « pas de clip », sans nouvelle recherche de clip", () => {
+    expect(playFor(C.notfound, P.ok)).toBe("paroles");
+    expect(playFor(C.notfound, P.todo)).toBe("paroles");
+    expect(playFor(C.notfound, null)).toBe("searchParoles");
+  });
+});
+
 describe("noClipError", () => {
   it("seulement avec une version paroles validée", () => {
     expect(noClipError(C.todo, P.ok)).toBe(null);
     expect(noClipError(C.todo, P.todo)).toMatch(/paroles/);
     expect(noClipError(C.todo, P.gone)).toMatch(/paroles/);
     expect(noClipError(null, P.ok)).toMatch(/Aucune/);
+    expect(noClipError(C.notfound, P.ok)).toBe(null); // clip introuvable : « pas de clip » possible
   });
 });
 
 describe("clipRows : une ligne par chanson (ce qui passera)", () => {
-  const row = (work_id, mode, extra) => ({ work_id, mode, video_id: `${work_id}-${mode}`, ...extra });
+  const row = (work_id, mode, extra) => ({ work_id, mode, ...extra, video_id: `${work_id}-${mode}` });
   it("clip validé, paroles faute de clip, clip à vérifier = hors catalogue (il passe, non validé)", () => {
     const out = clipRows([
       row("a", "clip", C.ok), row("a", "normal", P.ok),
@@ -72,5 +83,9 @@ describe("clipRows : une ligne par chanson (ce qui passera)", () => {
   });
   it("jamais la vidéo refusée d'un « pas de clip »", () => {
     expect(clipRows([row("c", "clip", C.no)])).toEqual([]);
+  });
+  it("clip introuvable : la version paroles, rien sans elle", () => {
+    expect(clipRows([{ work_id: "f", mode: "clip", ...C.notfound }, row("f", "normal", P.ok)])).toMatchObject([{ video_id: "f-normal", noClip: true }]);
+    expect(clipRows([{ work_id: "g", mode: "clip", ...C.notfound }])).toEqual([]);
   });
 });

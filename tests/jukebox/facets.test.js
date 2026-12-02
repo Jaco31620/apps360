@@ -5,9 +5,9 @@ vi.mock("@/lib/supabaseAdmin", () => ({ getSupabaseAdmin: () => sb }));
 const { songFacets } = await import("@/lib/jukeboxServer");
 it("total", async () => {
   const rows = [
-    { key: "w:A:normal", work_id: "A", mode: "normal", label: "Queen – Bohemian Rhapsody", validated: true, fr: false, year: 1975, enriched_at: "x" },
-    { key: "w:A:clip", work_id: "A", mode: "clip", label: "Queen – Bohemian Rhapsody", validated: false, fr: false, year: 1975, enriched_at: "x" },
-    { key: "w:B:normal", work_id: "B", mode: "normal", label: "Indochine – L'aventurier", validated: false, fr: true, year: 1982, enriched_at: "x" },
+    { key: "w:A:normal", work_id: "A", mode: "normal", video_id: "v1", label: "Queen – Bohemian Rhapsody", validated: true, fr: false, year: 1975, enriched_at: "x" },
+    { key: "w:A:clip", work_id: "A", mode: "clip", video_id: "v2", label: "Queen – Bohemian Rhapsody", validated: false, fr: false, year: 1975, enriched_at: "x" },
+    { key: "w:B:normal", work_id: "B", mode: "normal", video_id: "v3", label: "Indochine – L'aventurier", validated: false, fr: true, year: 1982, enriched_at: "x" },
   ];
   sb = fakeSupabase(() => ({ data: rows, error: null }));
   expect((await songFacets({})).total).toEqual({ versions: 3, songs: 2 });

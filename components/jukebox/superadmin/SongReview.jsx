@@ -129,9 +129,15 @@ export function SongReview({ review, setReview, songs, run, changeRun, call, edi
                 </div>
               ) : !song.videoId ? (
                 <div className="aspect-video w-full rounded-2xl bg-gray-100 flex flex-col items-center justify-center gap-2 p-4 text-center">
-                  <p className="text-3xl">🚫</p>
-                  <p className="font-bold text-gray-700">Pas de clip : aucune vidéo retenue</p>
-                  <p className="text-xs text-gray-500 max-w-sm">La version paroles passe en soirée clip. Pour proposer un clip : 🎬 Changer vidéo (il repassera « à vérifier »).</p>
+                  {song.noClip ? <>
+                    <p className="text-3xl">🚫</p>
+                    <p className="font-bold text-gray-700">Pas de clip : aucune vidéo retenue</p>
+                    <p className="text-xs text-gray-500 max-w-sm">La version paroles passe en soirée clip. Pour proposer un clip : 🎬 Changer vidéo (il repassera « à vérifier »).</p>
+                  </> : <>
+                    <p className="text-3xl">🔍</p>
+                    <p className="font-bold text-gray-700">Clip introuvable : la recherche automatique n'a rien trouvé</p>
+                    <p className="text-xs text-gray-500 max-w-sm">🎬 Changer vidéo pour en choisir une (ou coller un lien), sinon 🚫 Pas de clip. En attendant, la version paroles passe en soirée clip.</p>
+                  </>}
                 </div>
               ) : <TrimPlayer key={song.key} song={song} busy={busy} previewStart={song.duration > REVIEW_START + 20 ? REVIEW_START : 0}
                 onSave={(t) => run({ action: "trimVideo", ...t, kind: song.mode })}
@@ -168,7 +174,7 @@ export function SongReview({ review, setReview, songs, run, changeRun, call, edi
                     : <span className={`${tag} bg-gray-100 text-gray-500`}>À vérifier</span>}
                   <button onClick={() => editYear(song)} title="Année de sortie (cliquer pour corriger)"
                     className={`${tag} ${song.year ? "bg-indigo-100 text-indigo-700" : "bg-gray-100 text-gray-400"}`}>
-                    {song.year || (song.enriched ? "année ?" : "…")}
+                    {song.year || (song.yearSuggestSrc === "manual" ? "année inconnue" : song.enriched ? "année ?" : "…")}
                   </button>
                   {clipInfo.same && <span className={`${tag} bg-amber-100 text-amber-800`} title="Cette vidéo est aussi celle de la version paroles">🔁 Même vidéo que la version paroles{clipInfo.paroles?.lyrics ? " (avec paroles)" : ""}</span>}
                   <YearSuggest song={song} run={runR} lookup />

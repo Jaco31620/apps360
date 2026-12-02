@@ -34,7 +34,7 @@ function applySong(list, body) {
     case "trimVideo": return list.map((s) => (s.videoId === body.videoId && (!body.kind || s.mode === body.kind) ? { ...s, start: body.start || 0, end: body.end ?? null, trimKind: body.kind || null } : s)); // rognage propre à la version
     case "songMeta": return list.map((s) => (s.key.split(":")[1] !== id ? s : {
       ...s, enriched: true,
-      ...("year" in body ? { year: parseInt(body.year, 10) || null, yearSuggest: null } : {}),
+      ...("year" in body ? { year: parseInt(body.year, 10) || null, yearSuggest: null, yearSuggestSrc: "manual" } : {}),
       ...("fr" in body ? { fr: body.fr } : {}),
     }));
     default: return list;
@@ -71,13 +71,14 @@ const QUEUES = [
   { id: "reports", label: "🚩 Signalements", help: "Problèmes signalés par l'organisateur pendant une soirée (pas la bonne chanson, mauvaise version, temps mort…). Seulement les vidéos déjà validées : celles pas encore vérifiées restent dans « Versions à valider », avec le signalement affiché dans la revue. Corrigez (vidéo, rognage, texte…) puis ✓ Traité ou ✕ Pas d'accord." },
   { id: "missing", label: "⚠️ Vidéos disparues", help: "Vidéos qui n'existent plus, ne sont plus lisibles, ou dont le propriétaire interdit la lecture hors de YouTube (erreur 101/150 en soirée) : choisissez-en une autre (Remplacer la vidéo) avant la prochaine soirée." },
   { id: "changes", label: "🔄 Proposés en soirée", help: "« Mauvaise vidéo ? » utilisé en soirée sur des titres déjà vérifiés : la soirée a changé de vidéo, la mémoire non. Comparez puis adoptez la vidéo proposée (pour toutes les soirées) ou gardez l'actuelle." },
+  { id: "notfound", label: "🔍 Clips introuvables", help: "Clips que la recherche automatique (nuit ou « Chercher ») n'a pas trouvés : ils ne sont plus cherchés. 🎬 Changer vidéo pour en choisir un (ou coller un lien YouTube), sinon 🚫 Pas de clip. En attendant, la version paroles passe en soirée clip." },
   { id: "todo", label: "🎬 Versions à valider", help: "Vidéos trouvées automatiquement, pas encore vérifiées : les suspectes d'abord (durée, titre absent, live, reprise…), puis les trouvailles les plus sûres. Validez, rognez ou changez la vidéo. Version clip : si aucune vidéo ne convient (même après « Changer la vidéo »), 🚫 Pas de clip — la version paroles passera en soirée clip (elle doit être validée)." },
   { id: "links", label: "🔗 Ajoutés par lien", list: true, help: "Vidéos ajoutées par lien YouTube en soirée : hors mémoire (pas de fiche Deezer), elles ne profitent ni de la validation, ni du rognage, ni du blind test. Ajoutez-les à la mémoire en choisissant la chanson, ou ignorez-les (pas une chanson, sans intérêt)." },
   { id: "dups", label: "👯 Doublons", list: true, help: "Chansons qui se ressemblent (même vidéo, même ISRC, ou interprète et titre proches). « Garder celui-ci » fusionne le groupe : écoutes, étiquettes, versions et fiches Deezer sont regroupées sur la chanson gardée." },
   { id: "blindq", label: "🕵️ Blind test à décider", blind: true, help: "Chansons dont la place au blind test n'est pas encore décidée : pas au blind, oui, ou oui difficile. Les « oui » d'avant (déjà joués en soirée) d'abord, à confirmer. Une décision, et la chanson suivante." },
   { id: "rerank", label: "📊 Blind à reclasser", blind: true, help: "D'après les réponses des invités reçues depuis votre décision (au moins 8) : difficulté normale mais trouvé par moins d'1 joueur sur 4, ou difficile mais trouvé par 7 sur 10 ou plus. Reclassez, ou gardez : seules les réponses suivantes compteront." },
   { id: "yearq", label: "📅 Années à vérifier", list: true, help: "L'année trouvée vient parfois d'une réédition (remaster, compilation) : la vérification a trouvé une sortie plus ancienne. Acceptez-la (✓), gardez l'année actuelle (✕, plus reproposée), ou cliquez l'année pour en taper une autre." },
-  { id: "meta", label: "📅 Année ou langue manquante", help: "Chansons enrichies sans année ou sans langue trouvée (filtres du blind test et du catalogue invités) : cliquez l'année ou la langue pour la renseigner." },
+  { id: "meta", label: "📅 Année ou langue manquante", help: "Chansons enrichies sans année ou sans langue trouvée (filtres du blind test et du catalogue invités) : cliquez l'année ou la langue pour la renseigner. Année introuvable : cliquez-la et laissez vide (« année inconnue ») : la chanson sort de la file." },
 ];
 const VERSION_FILTERS = [["all", "Toutes les vidéos"], ["todo", "Vidéos à vérifier"], ["ok", "Vidéos validées"], ["noclip", "🚫 Pas de clip"], ["lyrics", "📝 Avec paroles"], ["missing", "⚠️ Vidéos disparues"]];
 const BLIND_FILTERS = [["", "Blind test : tous"], ["undecided", "🕵️ À décider"], ["yes", "🕵️ Oui"], ["hard", "🎓 Difficile"], ["no", "Pas au blind"]];
@@ -146,7 +147,8 @@ export function SongMemory({ call, total, proposals = 0, focus, enrich, night, b
   const laterTimer = useRef(null);
   useEffect(() => () => clearTimeout(laterTimer.current), []);
   const countsAfter = (body, row) => {
-    const todo = row && !row.missing && !row.sibling ? (row.validated ? 0 : 1) : 0;
+    if (row && !row.videoId && !row.noClip && body.action === "noClip") setCounts((c) => ({ ...c, notfound: Math.max(0, (c.notfound || 0) - 1) })); // clip introuvable décidé
+    const todo = row && row.videoId && !row.missing && !row.sibling ? (row.validated ? 0 : 1) : 0;
     let d = 0;
     if (["noClip", "validateWithClip", "forgetSong"].includes(body.action) || (body.action === "validateSong" && body.validated)) d = -todo;
     else if (body.action === "validateSong" && !body.validated && row?.validated && !row.missing) d = 1;
@@ -291,7 +293,7 @@ export function SongMemory({ call, total, proposals = 0, focus, enrich, night, b
     } catch (e) { alert(e.message); } finally { setChecking(false); }
   };
   const editYear = (s) => {
-    const v = prompt(`Année de sortie de « ${s.label} » (vide : inconnue)`, s.year || "");
+    const v = prompt(`Année de sortie de « ${s.label} » (laisser vide : année inconnue, décidé)`, s.year || "");
     if (v !== null) run({ action: "songMeta", key: s.key, year: v.trim() });
   };
 
@@ -538,7 +540,7 @@ export function SongMemory({ call, total, proposals = 0, focus, enrich, night, b
                         <div className="flex flex-wrap items-center gap-1.5 mt-1">
                           <button onClick={() => editYear(head)} title="Année de sortie (cliquer pour corriger)"
                             className={`text-[11px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap ${head.year ? "bg-indigo-100 text-indigo-700" : "bg-gray-100 text-gray-400"}`}>
-                            {head.year || (head.enriched ? "année ?" : "…")}
+                            {head.year || (head.yearSuggestSrc === "manual" ? "année inconnue" : head.enriched ? "année ?" : "…")}
                           </button>
                           <YearSuggest song={head} run={run} lookup />
                           <button onClick={() => run({ action: "songMeta", key: head.key, fr: FR_NEXT[String(head.fr)] })}
@@ -699,7 +701,7 @@ function VersionScan({ clips, call, onDone }) {
         <span>
           🎬 <b>{clips.clips || 0} clip{clips.clips > 1 ? "s" : ""}</b>
           {clips.paroles > 0 && <> et <b>{clips.paroles} version{clips.paroles > 1 ? "s" : ""} paroles</b></>} à chercher : chaque nuit après le pré-remplissage, avec le reste du quota
-          (versions paroles d'abord ; clips des chansons à paroles validée, les plus jouées d'abord). Les trouvailles arrivent dans « Versions à valider ».
+          (versions paroles d'abord ; clips des chansons à paroles validée, les plus jouées d'abord). Les trouvailles arrivent dans « Versions à valider », les clips introuvables dans « Clips introuvables ».
         </span>
         {todo > 0 && (
           <span className="flex items-center gap-1.5">
@@ -711,7 +713,7 @@ function VersionScan({ clips, call, onDone }) {
           </span>
         )}
       </div>
-      {last?.at && <p>Dernier passage {new Date(last.at).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} : {last.clips || 0} clip{last.clips > 1 ? "s" : ""}, {last.paroles || 0} version{last.paroles > 1 ? "s" : ""} paroles{last.failed ? `, ${last.failed} sans résultat` : ""} ({SCAN_STOP[last.stop] || last.stop}).</p>}
+      {last?.at && <p>Dernier passage {new Date(last.at).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} : {last.clips || 0} clip{last.clips > 1 ? "s" : ""}, {last.paroles || 0} version{last.paroles > 1 ? "s" : ""} paroles{last.review ? `, ${last.review} introuvable${last.review > 1 ? "s" : ""} (envoyé${last.review > 1 ? "s" : ""} en revue)` : ""}{last.failed ? `, ${last.failed} sans résultat` : ""} ({SCAN_STOP[last.stop] || last.stop}).</p>}
     </div>
   );
 }
