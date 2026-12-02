@@ -451,6 +451,7 @@ const pct = (s) => (s.audience ? Math.round((100 * s.likes) / s.audience) : 0);
 function LikeStats() {
   const [d, setD] = useState(undefined);
   const [sort, setSort] = useState("score");
+  const [minPasses, setMinPasses] = useState(1); // 1 : rien de masqué
   const [all, setAll] = useState(false);
   useEffect(() => {
     fetch("/api/jukebox/super?likes=1", { cache: "no-store", headers: { "x-jukebox-super": getSuperToken() || "" } })
@@ -464,11 +465,11 @@ function LikeStats() {
   const mean = t.audience ? t.likes / t.audience : 0;
   const score = (x) => (x.likes + PRIOR * mean) / (x.audience + PRIOR);
   const key = { score, likes: (x) => x.likes, passes: (x) => x.passes }[sort];
-  const rows = [...d.songs].sort((a, b) => key(b) - key(a) || b.likes - a.likes || b.passes - a.passes);
+  const rows = d.songs.filter((x) => x.passes >= minPasses).sort((a, b) => key(b) - key(a) || b.likes - a.likes || b.passes - a.passes);
   const shown = all ? rows : rows.slice(0, 30);
   const exportCsv = () => download(`jukebox-jaime-${day(Date.now())}.csv`, csv([
     ["Interprète", "Titre", "Passages comptés", "Cœurs", "Votants présents", "Taux %", "Score %", "Écoutes"],
-    ...rows.map((x) => [x.artist, x.title, x.passes, x.likes, x.audience, pct(x), Math.round(100 * score(x)), x.plays]),
+    ...[...d.songs].sort((a, b) => score(b) - score(a)).map((x) => [x.artist, x.title, x.passes, x.likes, x.audience, pct(x), Math.round(100 * score(x)), x.plays]),
   ]));
   return box(
     <>
@@ -485,7 +486,15 @@ function LikeStats() {
               className={`px-3 py-1 rounded-full font-bold ${sort === o.id ? "bg-white shadow text-gray-900" : "text-gray-500"}`}>{o.label}</button>
           ))}
         </div>
+        <label className="flex items-center gap-1.5 text-gray-500">
+          au moins
+          <select value={minPasses} onChange={(e) => setMinPasses(Number(e.target.value))} className="border border-gray-200 rounded-lg px-1.5 py-0.5 font-semibold text-gray-900">
+            {[1, 2, 3, 5, 10].map((n) => <option key={n} value={n}>{n}</option>)}
+          </select>
+          passage{minPasses > 1 ? "s" : ""}
+        </label>
       </div>
+      {rows.length === 0 ? <p className="text-sm text-gray-400">Aucune chanson avec autant de passages.</p> : (
       <table className="w-full text-sm">
         <thead><tr className="text-left text-xs text-gray-400">
           <th className="py-1 font-semibold">Chanson</th><th className="font-semibold text-right">Passages</th>
@@ -505,6 +514,7 @@ function LikeStats() {
           ))}
         </tbody>
       </table>
+      )}
       <div className="flex flex-wrap items-center gap-3 mt-2">
         {rows.length > 30 && <button onClick={() => setAll(!all)} className="text-sm font-semibold text-purple-700 underline">{all ? "Afficher les 30 premières" : `Tout afficher (${rows.length})`}</button>}
         <button onClick={exportCsv} className="text-sm font-bold bg-gray-100 px-3 py-1.5 rounded-full">⬇️ CSV</button>
