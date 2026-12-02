@@ -45,7 +45,7 @@ import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { withTrims, saveTrim, sponsorBlockTrim } from "@/lib/jukeboxTrim";
 import { withReports, reportedKeys, closeReports } from "@/lib/jukeboxReports";
 import { linkedVideos, linkedCount, addLink, ignoreLink } from "@/lib/jukeboxLinks";
-import { withChanges, proposedKeys, acceptChange, rejectChange, revertChange, logChange } from "@/lib/jukeboxChanges";
+import { withChanges, proposedKeys, acceptChange, rejectChange, revertChange, logChange, settleProposals } from "@/lib/jukeboxChanges";
 import { listActivations, createActivation, updateActivation, deleteActivation, ActivationError } from "@/lib/jukeboxActivation";
 import { listRequests, approveRequest, rejectRequest, deleteRequest, reopenRequest, resendActivation, sendAccessMail, RequestError } from "@/lib/jukeboxRequests";
 import { isJukeboxSuper, loadConfig, saveConfig, sessionsWithActivity, ytUsage } from "@/lib/jukeboxAdmin";
@@ -176,6 +176,7 @@ export async function POST(req) {
         if (err) return Response.json({ error: err }, { status: 422 });
         if (before?.video_id && before.video_id !== body.videoId) // « pas de clip » sans vidéo : pas d'ancienne vidéo
           await logChange({ key: body.key, oldVideo: before.video_id, video: { id: body.videoId }, status: "applied", bySuper: true });
+        await settleProposals(body.key, body.videoId); // propositions en attente soldées par ce choix
         return Response.json({ ok: true });
       }
       case "changeAccept":
@@ -233,6 +234,7 @@ export async function POST(req) {
       }
       case "noClip": { // « 🚫 Pas de clip » (revue d'une version clip)
         const err = await noClipSong(body.key);
+        if (!err) await settleProposals(body.key); // clip proposé refusé par ce choix
         return err ? Response.json({ error: err }, { status: 422 }) : Response.json({ ok: true });
       }
       case "recheckNoClip": // contre-vérification des « pas de clip » dans le cache (sans quota)
