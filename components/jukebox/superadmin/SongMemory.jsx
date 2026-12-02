@@ -93,7 +93,7 @@ const SORT_DIR = {
   alpha: ["A → Z", "Z → A"],
 };
 const LANG_FILTERS = [["", "Toutes langues"], ["fr", "Français"], ["intl", "🌍 International"], ["unknown", "❓ Langue inconnue"]];
-export function SongMemory({ call, total, proposals = 0, focus, enrich, night, backup, clips, years, onChanged, onTodo }) {
+export function SongMemory({ call, total, proposals = 0, focus, focusReview, enrich, night, backup, clips, years, onChanged, onTodo }) {
   const [open, setOpen] = useState(true);
   const [q, setQ] = useState("");
   const [view, setView] = useState("todo"); // todo : files à vider ; catalog : exploration
@@ -114,6 +114,7 @@ export function SongMemory({ call, total, proposals = 0, focus, enrich, night, b
     setLang("");
     setDecade("");
     setSource("");
+    if (focusReview?.keys?.length) setReview({ keys: focusReview.keys, i: 0, title: focusReview.title, blind: !!focusReview.blind }); // depuis les Stats : revue de ces titres
   }, [focus]);
   const [mode, setMode] = useState("");
   const [lang, setLang] = useState("");

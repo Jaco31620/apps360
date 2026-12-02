@@ -3,6 +3,7 @@
  * lib/jukeboxPrefill.js). Déclenchée chaque jour à 5 h UTC (vercel.json),
  * avant la remise à zéro du quota YouTube : utilise le reste du quota du jour,
  * puis la recherche des versions manquantes (paroles, clips : lib/jukeboxClip.js).
+ * Avant tout : les stats de la veille (lib/jukeboxStats.js).
  * Puis lance l'enrichissement de la mémoire, sur ses propres fonctions
  * (/api/jukebox/enrich), quoi qu'il soit arrivé ici.
  * Même protection que /api/keep-alive (CRON_SECRET si défini).
@@ -12,6 +13,7 @@ import { runPrefill } from "@/lib/jukeboxPrefill";
 import { launchEnrichRound } from "@/lib/jukeboxEnrich";
 import { scanVersions } from "@/lib/jukeboxClip";
 import { noteJob, alertJobs } from "@/lib/jukeboxJobs";
+import { snapshotStats } from "@/lib/jukeboxStats";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -30,6 +32,8 @@ export async function GET(request) {
   try {
     const start = Date.now();
     await alertJobs(); // tâches sans succès depuis 2 nuits : e-mail (la revérification et la sauvegarde de 4 h 30 sont passées)
+    // stats de la veille (rapide, sans quota) : avant que des soirées soient supprimées
+    await snapshotStats().then((r) => noteJob("stats", true, r), (e) => noteJob("stats", false, { error: String(e?.message || e) }));
     const prefill = await runPrefill(150e3).catch(async (e) => { await noteJob("prefill", false, { error: String(e?.message || e) }); throw e; });
     await noteJob("prefill", prefill.stop !== "error", { found: prefill.found, failed: prefill.failed, remaining: prefill.remaining, stop: prefill.stop, ...(prefill.error ? { error: prefill.error } : {}) });
     // versions manquantes : après le pré-remplissage (prioritaire), avec le reste du quota

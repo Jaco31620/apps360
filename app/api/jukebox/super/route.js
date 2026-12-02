@@ -3,6 +3,7 @@
  * - GET  : toutes les soirées (activité, compteurs, date de suppression),
  *          réglages, recherches YouTube du jour.
  *          ?songs=1&q=…&status=all|todo|ok|missing|blind|lyrics|suspect|dups&mode=…&lang=fr|intl|unknown&decade=1980&sort=added|plays|rank|year|alpha : mémoire des titres.
+ *          ?stats=N : statistiques des N derniers jours (0 : tout), quota, classements, catalogue.
  *          ?prefill=1 : file du pré-remplissage ; ?playlists=… : playlists Deezer.
  * - POST : { action, ... }
  *     settings { retentionDays?, creationMode?, defaultFeatures?, defaultOptions? }
@@ -37,6 +38,7 @@
  *     prefill { lines? | playlist?, modes[], blind? } (playlist : id ou lien Deezer)
  *     prefillEdit { keys[], op: "remove" | "top" } → retirer / traiter en premier → titres à pré-chercher (cron de 6 h)
  *     clearPrefill → vider la file de pré-remplissage
+ *     missQueue / missDismiss { ids[] } → titres demandés sans vidéo (stats) : à pré-remplir / écartés
  *     password { current, next } → changer le mot de passe super-admin
  *                      (commun avec Clic-Clac)
  */
@@ -64,6 +66,8 @@ import { getVersion, parseKey } from "@/lib/jukeboxCatalog";
 import { withSiblings, searchVersion, copyVersion, songFacets, noClipSong, validateWithClip, markSongsChanged, adminReserveHit } from "@/lib/jukeboxServer";
 import { scanVersions, scanState } from "@/lib/jukeboxClip";
 import { runBackup, backupLast } from "@/lib/jukeboxBackup";
+import { statsRange, quotaHistory, topSongs, catalogCoverage, blindExtremes, listMisses, setMisses } from "@/lib/jukeboxStats";
+import { prefillSongs } from "@/lib/jukeboxPrefill";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -88,6 +92,14 @@ export async function GET(req) {
       const params = Object.fromEntries(url.searchParams);
       const keys = params.status === "changes" ? await proposedKeys() : params.status === "reports" ? await reportedKeys() : undefined;
       return Response.json(await songFacets({ ...params, status: keys ? "all" : params.status, keys }), { headers: { "cache-control": "no-store" } });
+    }
+    if (url.searchParams.get("stats")) { // onglet Stats : jours de la période (0 : tout), quota, classements, catalogue
+      const n = parseInt(url.searchParams.get("stats"), 10);
+      const safe = (p) => p.catch((e) => { console.error("jukebox stats:", e?.message || e); return null; });
+      const [range, quota, top, coverage, blind, misses] = await Promise.all([
+        statsRange(n > 0 ? Math.min(n, 3660) : null), safe(quotaHistory()), safe(topSongs()), safe(catalogCoverage()), safe(blindExtremes()), safe(listMisses()),
+      ]);
+      return Response.json({ ...range, quota, top, coverage, blind, misses }, { headers: { "cache-control": "no-store" } });
     }
     if (url.searchParams.get("likes")) // ❤️ J'aime cumulés par chanson (onglet Stats)
       return Response.json({ likes: await likeStats() }, { headers: { "cache-control": "no-store" } });
@@ -155,6 +167,17 @@ export async function POST(req) {
     switch (body?.action) {
       case "backupNow": // sauvegarde du catalogue tout de suite (remplace celle du jour)
         return Response.json(await runBackup({ force: true }));
+      case "missQueue": { // titres demandés sans vidéo → file de pré-remplissage
+        const rows = await setMisses(body.ids, "queued");
+        const byMode = {};
+        for (const r of rows) (byMode[r.mode || "normal"] ||= []).push({ deezerId: Number(r.deezer_id), channel: r.artist, title: r.title, duration: r.duration || 0 });
+        let added = 0;
+        for (const [mode, songs] of Object.entries(byMode)) added += (await prefillSongs(songs, [mode]))?.added || 0;
+        return Response.json({ ok: true, added });
+      }
+      case "missDismiss":
+        await setMisses(body.ids, "dismissed");
+        return Response.json({ ok: true });
       case "settings":
         await saveConfig(body);
         return Response.json({ ok: true });

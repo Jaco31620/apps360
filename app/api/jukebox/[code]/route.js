@@ -35,6 +35,7 @@ import { logEvent, actorOf } from "@/lib/jukeboxEvents";
 import { notify } from "@/lib/jukeboxLive";
 import { catalog } from "@/lib/jukeboxCatalog";
 import { metered } from "@/lib/usageMeter";
+import { recordMiss } from "@/lib/jukeboxStats";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -181,6 +182,7 @@ async function POST_(req, { params }) {
   if (!validPid(pid)) return Response.json({ error: "Participant invalide." }, { status: 400 });
   if (!isValidVideoId(videoId) && deezerId <= 0) return Response.json({ error: "Titre invalide." }, { status: 400 });
 
+  let miss = null; // titre Deezer demandé (stats : resté sans vidéo)
   try {
     const s = await loadSession(code);
     if (!s) return Response.json({ error: "Soirée introuvable." }, { status: 404 });
@@ -218,16 +220,21 @@ async function POST_(req, { params }) {
     // doublons : la file d'attente ; la régie peut remettre le titre en cours (il repassera)
     const waiting = admin ? rows.filter((r) => r.status !== "playing") : rows;
     let v;
+    miss = { session: s.name || s.code, mode: pub.searchMode }; // stats : titre demandé resté sans vidéo
     if (deezerId > 0) {
       // titre Deezer → sa vidéo YouTube (affichage : titre, artiste et pochette Deezer)
       const song = await deezerTrack(deezerId);
       if (!song) return Response.json({ error: "Titre introuvable." }, { status: 422 });
+      miss.song = song;
       // déjà dans la file (même titre, même artiste) : refusé avant toute recherche YouTube
       if (waiting.some((r) => sameSong(r, song))) return Response.json({ error: "Ce titre est déjà dans la file." }, { status: 409 });
       // recherche limitée (super-admin, ou option des invités coupée) : seulement un titre validé du catalogue
       const only = closed ? SEARCH_BLOCKED.closed : !admin && !pub.guestSearch ? SEARCH_BLOCKED.off : null;
       const yt = await youtubeForSong(song, pub.searchMode, { beforeSearch, catalogOnly: only, source: admin ? "regie" : "guest", session: s.name || s.code, author: admin ? null : author });
-      if (!yt) return Response.json({ error: "Impossible de trouver ce titre sur YouTube." }, { status: 422 });
+      if (!yt) {
+        await recordMiss(song, { ...miss, reason: "notfound" });
+        return Response.json({ error: "Impossible de trouver ce titre sur YouTube." }, { status: 422 });
+      }
       v = { id: yt.id, title: yt.text?.title || song.title, channel: yt.text?.artist || song.channel, thumb: song.thumb || yt.thumb, duration: yt.duration, videoTitle: yt.title || null, noClip: !!yt.noClip };
     } else {
       // vidéo d'un titre validé du catalogue (choisi dans 📚, chanson sans fiche Deezer comprise) : son texte
@@ -262,7 +269,10 @@ async function POST_(req, { params }) {
     return Response.json({ ok: true, ahead });
   } catch (e) {
     if (e instanceof AddLimit) return Response.json({ error: e.message }, { status: 429 });
-    if (e instanceof SearchBlocked) return Response.json({ error: e.message, blocked: true }, { status: 409 });
+    if (e instanceof SearchBlocked) {
+      if (miss?.song) await recordMiss(miss.song, { ...miss, reason: "blocked" });
+      return Response.json({ error: e.message, blocked: true }, { status: 409 });
+    }
     if (e instanceof YoutubeError) return Response.json({ error: e.message }, { status: 503 });
     console.error("jukebox POST:", e);
     return Response.json({ error: "Ajout impossible." }, { status: 502 });

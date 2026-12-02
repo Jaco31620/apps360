@@ -846,3 +846,42 @@ alter table public.jukebox_versions
   add constraint jukebox_versions_video_chk
   check (video_id is not null
     or no_clip or kind = 'clip');
+
+-- v47 (02/12/2026) : statistiques durables.
+-- 1. titres passés avant la fin (zappés), par chanson ;
+alter table public.jukebox_works
+  add column if not exists skips int not null default 0;
+
+-- 2. stats par jour (heure de Paris), écrites la
+-- nuit : survivent aux soirées supprimées ;
+create table if not exists public.jukebox_stats_daily (
+  day date primary key,
+  data jsonb not null,
+  updated_at timestamptz not null default now()
+);
+alter table public.jukebox_stats_daily
+  enable row level security;
+grant all on public.jukebox_stats_daily
+  to service_role;
+
+-- 3. titres demandés en soirée sans vidéo :
+-- introuvables sur YouTube, ou hors catalogue
+-- (recherche coupée) — idées de pré-remplissage.
+create table if not exists public.jukebox_misses (
+  deezer_id bigint primary key,
+  artist text,
+  title text,
+  duration int,
+  mode text,
+  reason text,
+  count int not null default 1,
+  last_session text,
+  status text not null default 'open'
+    check (status in ('open', 'queued', 'dismissed')),
+  first_at timestamptz not null default now(),
+  last_at timestamptz not null default now()
+);
+alter table public.jukebox_misses
+  enable row level security;
+grant all on public.jukebox_misses
+  to service_role;

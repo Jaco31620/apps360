@@ -38,7 +38,7 @@ export default function SuperAdmin() {
   const [filter, setFilter] = useState("");
   const [actFilter, setActFilter] = useState(""); // recherche de l'onglet Codes
   const [focus, setFocus] = useState(null); // { on: "memory" | "queue", at } : tuile cliquée
-  const goTo = (on) => { chooseTab(on); setFocus({ on, at: Date.now() }); };
+  const goTo = (on, review = null) => { chooseTab(on); setFocus({ on, at: Date.now(), review }); }; // review : { keys, title } (revue de ces titres)
   const [tab, setTab] = useState("soirees"); // onglet retenu par appareil
   const [demande, setDemande] = useState(null); // demande ouverte depuis l'e-mail
   const [justSent, setJustSent] = useState(null); // code créé par la validation d'une demande
@@ -190,7 +190,7 @@ export default function SuperAdmin() {
         </>
       )}
 
-      {tab === "stats" && data && <Stats sessions={data.sessions} requests={data.requests} activations={data.activations} />}
+      {tab === "stats" && data && <Stats sessions={data.sessions} requests={data.requests} activations={data.activations} call={call} onReview={(keys, title, blind = false) => goTo("memory", { keys, title, blind })} />}
 
       {tab === "demandes" && data && (
         <Requests list={data.requests} creationMode={cfg?.creationMode} activations={data.activations} defaults={cfg?.defaultFeatures} origin={origin} action={action} highlight={demande}
@@ -209,7 +209,7 @@ export default function SuperAdmin() {
           creationMode={cfg?.creationMode} action={action} onUseCodes={() => action({ action: "settings", creationMode: "code" })} />
       )}
 
-      {tab === "memory" && <SongMemory call={call} total={data?.songs} proposals={data?.proposals || 0} focus={focus?.on === "memory" ? focus.at : null} enrich={data?.enrich} night={data?.night} backup={data?.backup} clips={data?.clips} years={data?.years} onChanged={load} onTodo={onTodo} />}
+      {tab === "memory" && <SongMemory call={call} total={data?.songs} proposals={data?.proposals || 0} focus={focus?.on === "memory" ? focus.at : null} focusReview={focus?.on === "memory" ? focus.review : null} enrich={data?.enrich} night={data?.night} backup={data?.backup} clips={data?.clips} years={data?.years} onChanged={load} onTodo={onTodo} />}
       {tab === "queue" && <Prefill call={call} state={data?.prefill} onChanged={load} />}
 
       {tab === "reglages" && cfg && (
