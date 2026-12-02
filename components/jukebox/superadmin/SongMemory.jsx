@@ -302,6 +302,8 @@ export function SongMemory({ call, total, proposals = 0, focus, focusReview, enr
   const qdef = view === "todo" ? QUEUES.find((x) => x.id === status) : null;
   const todoTotal = QUEUES.reduce((n, x) => n + (counts[x.id] || 0), 0);
   // « Tout traiter » : versions à revoir d'après les points ouverts (SQL v49), points affichés dans la revue
+  const ALL_KINDS = ["missing", "reports", "changes", "notfound", "todo", "blindq", "rerank", "yearq", "meta"]; // files couvertes (pas Doublons ni Ajoutés par lien : listes à part)
+  const allTotal = ALL_KINDS.reduce((n, k) => n + (counts[k] || 0), 0);
   const [allBusy, setAllBusy] = useState(false);
   const [allErr, setAllErr] = useState("");
   const startAll = async () => {
@@ -394,11 +396,14 @@ export function SongMemory({ call, total, proposals = 0, focus, focusReview, enr
               <button onClick={() => switchView("catalog")} className={`px-4 py-1.5 rounded-xl ${view === "catalog" ? "bg-fuchsia-600 text-white" : "text-gray-600 hover:text-gray-900"}`}>🔎 Catalogue</button>
             </div>
           </div>
-          {view === "todo" && todoTotal > 0 && (
+          {view === "todo" && todoTotal > 0 && allTotal === 0 && (
+            <p className="text-xs text-gray-500">Rien à revoir chanson par chanson : il reste seulement {[counts.dups ? "👯 Doublons" : null, counts.links ? "🔗 Ajoutés par lien" : null].filter(Boolean).join(" et ") || "des listes"}, à traiter dans leur liste ci-dessous.</p>
+          )}
+          {view === "todo" && allTotal > 0 && (
             <div className="flex flex-wrap items-center gap-3">
               <button onClick={startAll} disabled={allBusy}
                 className="text-sm font-bold text-white bg-gradient-to-r from-fuchsia-600 to-violet-600 hover:opacity-90 px-5 py-2 rounded-full disabled:opacity-50">
-                {allBusy ? "Chargement…" : "✨ Tout traiter"}
+                {allBusy ? "Chargement…" : `✨ Tout traiter (${allTotal} point${allTotal > 1 ? "s" : ""})`}
               </button>
               <span className="text-xs text-gray-500">Chaque chanson une seule fois, avec tout ce qui reste à faire dessus (signalement, vidéo, année, blind test…), les plus urgentes et les plus jouées d'abord. Les files ci-dessous restent là pour une passe ciblée.</span>
               {allErr && <span className="text-xs text-red-600">{allErr}</span>}
