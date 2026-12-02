@@ -48,7 +48,7 @@ import { linkedVideos, linkedCount, addLink, ignoreLink } from "@/lib/jukeboxLin
 import { withChanges, proposedKeys, acceptChange, rejectChange, revertChange, logChange } from "@/lib/jukeboxChanges";
 import { listActivations, createActivation, updateActivation, deleteActivation, ActivationError } from "@/lib/jukeboxActivation";
 import { listRequests, approveRequest, rejectRequest, deleteRequest, reopenRequest, resendActivation, sendAccessMail, RequestError } from "@/lib/jukeboxRequests";
-import { isJukeboxSuper, loadConfig, saveConfig, sessionsWithActivity, searchesToday } from "@/lib/jukeboxAdmin";
+import { isJukeboxSuper, loadConfig, saveConfig, sessionsWithActivity, ytUsage } from "@/lib/jukeboxAdmin";
 import { setSongText, mergeSongs, ignoreDuplicates, exportSongs, importSongs } from "@/lib/jukeboxLibrary";
 import { loadSession, songsCount, songStatusCounts, listSongs, withBlindStats, blindDecide, forgetSong, songCandidates, replaceSongVideo, validateSong, blindSong, lyricsSong, retargetSong, manualSong, deezerSearch, deezerPlaylistSearch, deezerPlaylistId, YoutubeError } from "@/lib/jukeboxServer";
 import { changeMasterPassword } from "@/lib/clicclac/server";
@@ -111,7 +111,7 @@ export async function GET(req) {
       await withBlindStats(songs); // blind test : réponses des invités (trouvé par X sur Y)
       return Response.json({ songs }, { headers: { "cache-control": "no-store" } });
     }
-    const [config, sessions, searches, songs, prefill, enrich] = await Promise.all([loadConfig(), sessionsWithActivity(), searchesToday(), songsCount(), prefillState(), enrichPending().catch(() => null)]);
+    const [config, sessions, usage, songs, prefill, enrich] = await Promise.all([loadConfig(), sessionsWithActivity(), ytUsage().catch(() => ({ units: 0, searches: 0, videos: 0 })), songsCount(), prefillState(), enrichPending().catch(() => null)]);
     const clips = await scanState().catch(() => null); // versions manquantes (paroles, clips), dernier passage
     const years = await yearsToCheck().catch(() => null); // chansons dont l'année n'est pas encore vérifiée
     // null : table jukebox_activations absente (SQL v19 à appliquer)
@@ -122,7 +122,8 @@ export async function GET(req) {
     const proposals = (await proposedKeys()).length; // titres avec un changement de vidéo proposé
     return Response.json({
       config,
-      searches,
+      searches: Math.floor(usage.units / 100), // équivalent en recherches (100 unités)
+      ytUsage: usage,
       songs,
       prefill,
       enrich, // titres pas encore enrichis (année, langue)

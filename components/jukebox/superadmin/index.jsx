@@ -25,7 +25,7 @@ import { SongMemory } from "./SongMemory";
 import AppIcon from "@/components/AppIcon";
 
 const SEARCH_QUOTA = 100; // ~10 000 unités / jour, 100 par recherche
-const QUOTA_NOTE = "Remise à zéro chaque jour à minuit heure du Pacifique (8 h ou 9 h à Paris selon la saison). Les recherches déjà faites et les liens collés ne comptent pas. Avec Deezer, seul l'ajout d'un titre jamais choisi compte.";
+const QUOTA_NOTE = "Compté par l'app à chaque appel réel à YouTube : une recherche = 100 unités, une lecture de détails de vidéos (lien collé, revérification de nuit) = 1 unité, sur environ 10 000 par jour. Remise à zéro chaque jour à minuit heure du Pacifique (8 h ou 9 h à Paris selon la saison). Les recherches servies par le cache ne comptent pas. Chiffre exact : console Google Cloud (YouTube Data API v3 › Quotas).";
 
 export default function SuperAdmin() {
   const [token, setToken] = useState(undefined);
@@ -134,6 +134,7 @@ export default function SuperAdmin() {
       {data && (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3 mb-4">
           <Stat label="Recherches YouTube aujourd'hui" value={`${data.searches} / ~${SEARCH_QUOTA}`} title={QUOTA_NOTE}>
+            {data.ytUsage && <p className="text-[11px] text-gray-400 mt-0.5">{data.ytUsage.searches} recherche{data.ytUsage.searches > 1 ? "s" : ""} · {data.ytUsage.units.toLocaleString("fr-FR")} / 10 000 unités</p>}
             <div className="h-1.5 bg-gray-100 rounded-full mt-2 overflow-hidden">
               <div className={`h-full ${quotaPct >= 80 ? "bg-red-500" : "bg-fuchsia-500"}`} style={{ width: `${quotaPct}%` }} />
             </div>
