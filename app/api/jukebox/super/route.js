@@ -249,7 +249,11 @@ export async function POST(req) {
       {
         const err = await validateSong(body.key, body.validated);
         if (err) return Response.json({ error: err }, { status: 422 });
-        if (body.validated) await closeReports(body.key, "done").catch(() => {}); // vérifiée : ses signalements sont traités
+        if (body.validated) {
+          await closeReports(body.key, "done").catch(() => {}); // vérifiée : ses signalements sont traités
+          const row = await getVersion(String(body.key || "")).catch(() => null);
+          if (row?.video_id) await settleProposals(body.key, row.video_id); // vidéo actuelle validée : autres propositions refusées
+        }
         return Response.json({ ok: true });
       }
       case "prefill": {
