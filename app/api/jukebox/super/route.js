@@ -44,8 +44,9 @@ import { setAlbums, listAlbums } from "@/lib/jukeboxPhotosServer";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { withTrims, saveTrim, sponsorBlockTrim } from "@/lib/jukeboxTrim";
 import { withReports, reportedKeys, closeReports } from "@/lib/jukeboxReports";
+import { jobsState } from "@/lib/jukeboxJobs";
 import { linkedVideos, linkedCount, addLink, ignoreLink } from "@/lib/jukeboxLinks";
-import { withChanges, proposedKeys, acceptChange, rejectChange, revertChange, logChange, settleProposals } from "@/lib/jukeboxChanges";
+import { withChanges, proposedKeys, acceptChange, rejectChange, revertChange, logChange, settleTitle } from "@/lib/jukeboxChanges";
 import { listActivations, createActivation, updateActivation, deleteActivation, ActivationError } from "@/lib/jukeboxActivation";
 import { listRequests, approveRequest, rejectRequest, deleteRequest, reopenRequest, resendActivation, sendAccessMail, RequestError } from "@/lib/jukeboxRequests";
 import { isJukeboxSuper, loadConfig, saveConfig, sessionsWithActivity, ytUsage } from "@/lib/jukeboxAdmin";
@@ -53,20 +54,21 @@ import { setSongText, mergeSongs, ignoreDuplicates, exportSongs, importSongs } f
 import { loadSession, songsCount, songStatusCounts, listSongs, withBlindStats, blindDecide, forgetSong, songCandidates, replaceSongVideo, validateSong, blindSong, lyricsSong, retargetSong, manualSong, deezerSearch, deezerPlaylistSearch, deezerPlaylistId, YoutubeError } from "@/lib/jukeboxServer";
 import { changeMasterPassword } from "@/lib/clicclac/server";
 import { ensureRegieCode, resetRegieCode } from "@/lib/jukeboxAccess";
-import { normalizeFeatures, MAX_NAME_LEN, cleanValid, sessionEndsAt, morningAfter } from "@/lib/jukebox";
+import { normalizeFeatures, MAX_NAME_LEN, cleanValid, sessionEndsAt, morningAfter, ADMIN_RESERVE_MSG } from "@/lib/jukebox";
 import { enrichSongs, enrichPending, enrichNight, editSongMeta, checkYears, yearsToCheck, answerYear } from "@/lib/jukeboxEnrich";
 import { prefillState, prefillFromLines, prefillFromPlaylist, prefillItems, editPrefill, clearPrefill } from "@/lib/jukeboxPrefill";
 import { logEvent, listEvents } from "@/lib/jukeboxEvents";
 import { notify } from "@/lib/jukeboxLive";
 import { likeStats } from "@/lib/jukeboxVotes";
 import { getVersion, parseKey } from "@/lib/jukeboxCatalog";
-import { withSiblings, searchVersion, copyVersion, songFacets, noClipSong, validateWithClip, markSongsChanged } from "@/lib/jukeboxServer";
+import { withSiblings, searchVersion, copyVersion, songFacets, noClipSong, validateWithClip, markSongsChanged, adminReserveHit } from "@/lib/jukeboxServer";
 import { scanVersions, scanState } from "@/lib/jukeboxClip";
 import { runBackup, backupLast } from "@/lib/jukeboxBackup";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60; // pré-remplissage : jusqu'à 100 recherches Deezer
+const BUILD = process.env.VERCEL_GIT_COMMIT_SHA || process.env.VERCEL_DEPLOYMENT_ID || "dev"; // version en ligne
 
 
 export async function GET(req) {
@@ -120,7 +122,10 @@ export async function GET(req) {
     const night = await enrichNight().catch(() => null); // dernier enrichissement de nuit
     const backup = await backupLast().catch(() => null); // dernière sauvegarde du catalogue (R2)
     const proposals = (await proposedKeys()).length; // titres avec un changement de vidéo proposé
+    const jobs = await jobsState().catch(() => null); // tâches de nuit : dernier passage de chacune
     return Response.json({
+      build: BUILD, // version en ligne : la page signale qu'elle doit être rechargée
+      jobs,
       config,
       searches: Math.floor(usage.units / 100), // équivalent en recherches (100 unités)
       ytUsage: usage,
@@ -154,7 +159,7 @@ export async function POST(req) {
         await saveConfig(body);
         return Response.json({ ok: true });
       case "songVideos": {
-        const d = await songCandidates(body.key);
+        const d = await songCandidates(body.key, { reserve: await adminReserveHit() });
         if (!d) return Response.json({ error: "Titre introuvable." }, { status: 404 });
         return Response.json({ ok: true, ...d });
       }
@@ -176,7 +181,7 @@ export async function POST(req) {
         if (err) return Response.json({ error: err }, { status: 422 });
         if (before?.video_id && before.video_id !== body.videoId) // « pas de clip » sans vidéo : pas d'ancienne vidéo
           await logChange({ key: body.key, oldVideo: before.video_id, video: { id: body.videoId }, status: "applied", bySuper: true });
-        await settleProposals(body.key, body.videoId); // propositions en attente soldées par ce choix
+        await settleTitle(body.key, body.videoId); // points ouverts du titre fermés par ce choix
         return Response.json({ ok: true });
       }
       case "changeAccept":
@@ -219,6 +224,7 @@ export async function POST(req) {
         await editSongMeta(body.key, body);
         return Response.json({ ok: true });
       case "searchVersion": { // version manquante d'une chanson, cherchée tout de suite (1 recherche YouTube)
+        if (await adminReserveHit()) return Response.json({ error: ADMIN_RESERVE_MSG }, { status: 429 });
         const err = await searchVersion(body.key, body.kind);
         return err ? Response.json({ error: err }, { status: 422 }) : Response.json({ ok: true });
       }
@@ -229,15 +235,17 @@ export async function POST(req) {
       case "validateWithClip": { // revue : valider la version paroles + même vidéo en clip
         const err = await validateWithClip(body.key);
         if (err) return Response.json({ error: err }, { status: 422 });
-        await closeReports(body.key, "done").catch(() => {});
+        const row = await getVersion(String(body.key || "")).catch(() => null);
+        await settleTitle(body.key, row?.video_id || null);
         return Response.json({ ok: true });
       }
       case "noClip": { // « 🚫 Pas de clip » (revue d'une version clip)
         const err = await noClipSong(body.key);
-        if (!err) await settleProposals(body.key); // clip proposé refusé par ce choix
+        if (!err) await settleTitle(body.key); // clip proposé refusé, signalements traités
         return err ? Response.json({ error: err }, { status: 422 }) : Response.json({ ok: true });
       }
       case "scanVersions": { // à la main : quelques versions manquantes sur le quota du jour (1 à 20)
+        if (await adminReserveHit()) return Response.json({ error: ADMIN_RESERVE_MSG }, { status: 429 });
         const n = Math.max(1, Math.min(20, parseInt(body.max, 10) || 5));
         return Response.json({ ok: true, report: await scanVersions(50e3, n), clips: await scanState() });
       }
@@ -247,10 +255,9 @@ export async function POST(req) {
       {
         const err = await validateSong(body.key, body.validated);
         if (err) return Response.json({ error: err }, { status: 422 });
-        if (body.validated) {
-          await closeReports(body.key, "done").catch(() => {}); // vérifiée : ses signalements sont traités
+        if (body.validated) { // vidéo actuelle validée : signalements traités, autres propositions refusées
           const row = await getVersion(String(body.key || "")).catch(() => null);
-          if (row?.video_id) await settleProposals(body.key, row.video_id); // vidéo actuelle validée : autres propositions refusées
+          await settleTitle(body.key, row?.video_id || null);
         }
         return Response.json({ ok: true });
       }
@@ -291,6 +298,7 @@ export async function POST(req) {
           const { count } = await getSupabaseAdmin().from("jukebox_versions").select("work_id", { count: "exact", head: true }).eq("work_id", p.workId).neq("kind", "clip");
           if (count) return Response.json({ error: "Cette chanson a d'autres versions : pour le clip, utilisez « 🚫 Pas de clip »." }, { status: 409 });
         }
+        await settleTitle(body.key); // rien ne reste ouvert sur un titre oublié
         await forgetSong(body.key);
         return Response.json({ ok: true });
       }

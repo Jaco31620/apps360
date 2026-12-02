@@ -41,6 +41,7 @@ function applySong(list, body) {
   }
 }
 
+const UNDO_MS = 6000; // délai pour annuler une action lourde
 const ACTIVE = "border-fuchsia-500 bg-fuchsia-50 text-fuchsia-800"; // menu de filtre actif : bien visible
 
 /* Vue par chanson : lignes consécutives d'une même chanson (versions) regroupées. */
@@ -92,7 +93,7 @@ const SORT_DIR = {
   alpha: ["A → Z", "Z → A"],
 };
 const LANG_FILTERS = [["", "Toutes langues"], ["fr", "Français"], ["intl", "🌍 International"], ["unknown", "❓ Langue inconnue"]];
-export function SongMemory({ call, total, proposals = 0, focus, enrich, night, backup, clips, years, onChanged }) {
+export function SongMemory({ call, total, proposals = 0, focus, enrich, night, backup, clips, years, onChanged, onTodo }) {
   const [open, setOpen] = useState(true);
   const [q, setQ] = useState("");
   const [view, setView] = useState("todo"); // todo : files à vider ; catalog : exploration
@@ -217,9 +218,41 @@ export function SongMemory({ call, total, proposals = 0, focus, enrich, night, b
     draft.current = null;
     if (d && editing) { setEditing(null); run({ action: "songText", key: editing, artist: d.artist, title: d.title }); }
   };
-  const run = async (body, confirmText) => {
+  // Action à effet lourd (oublier, adopter, revenir) : plus de fenêtre « Êtes-vous sûr ? » —
+  // elle part au bout de quelques secondes, avec « Annuler » d'ici là (une seule en attente :
+  // l'action suivante envoie la précédente tout de suite).
+  const pendingRef = useRef(null);
+  const [pending, setPending] = useState(null);
+  const flush = useCallback(() => {
+    const p = pendingRef.current;
+    if (!p) return;
+    clearTimeout(p.timer);
+    pendingRef.current = null;
+    setPending(null);
+    p.fire();
+  }, []);
+  const defer = (label, fire) => {
+    flush();
+    const p = { label, fire, id: Date.now() };
+    p.timer = setTimeout(flush, UNDO_MS);
+    pendingRef.current = p;
+    setPending({ label, id: p.id });
+  };
+  const cancelPending = () => {
+    const p = pendingRef.current;
+    if (!p) return;
+    clearTimeout(p.timer);
+    pendingRef.current = null;
+    setPending(null);
+  };
+  useEffect(() => {
+    window.addEventListener("pagehide", flush); // page quittée : envoyée tout de suite
+    return () => { window.removeEventListener("pagehide", flush); flush(); };
+  }, [flush]);
+  // undo : libellé de l'action (« Titre oublié »…) → envoyée après le délai d'annulation
+  const run = async (body, undo) => {
     if (body.action !== "songText") commitDraft();
-    if (confirmText && !confirm(confirmText)) return;
+    if (undo) return defer(undo, () => run(body));
     lastAct.current = Date.now();
     const row = body.key ? [...(songs || []), ...extra].find((x) => x.key === body.key) : null;
     setSongs((list) => applySong(list, body));
@@ -239,8 +272,8 @@ export function SongMemory({ call, total, proposals = 0, focus, enrich, night, b
     try { await call("POST", body); await load(); onChanged?.(); } catch (e) { alert(e.message); }
   };
   // changements de vidéo (adopter, refuser, revenir) : liste et compteur relus
-  const changeRun = async (body, confirmText) => {
-    if (confirmText && !confirm(confirmText)) return;
+  const changeRun = async (body, undo) => {
+    if (undo) return defer(undo, () => changeRun(body));
     await run(body);
     await load();
     onChanged?.();
@@ -265,6 +298,7 @@ export function SongMemory({ call, total, proposals = 0, focus, enrich, night, b
   };
   const qdef = view === "todo" ? QUEUES.find((x) => x.id === status) : null;
   const todoTotal = QUEUES.reduce((n, x) => n + (counts[x.id] || 0), 0);
+  useEffect(() => { if (Object.keys(counts).length) onTodo?.(todoTotal); }, [todoTotal]); // eslint-disable-line react-hooks/exhaustive-deps
   const switchView = (v) => {
     if (v === view) return;
     commitDraft();
@@ -296,6 +330,12 @@ export function SongMemory({ call, total, proposals = 0, focus, enrich, night, b
 
   return (
     <div className="bg-white rounded-2xl border border-purple-100">
+      {pending && (
+        <div key={pending.id} className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[60] flex items-center gap-3 bg-gray-900 text-white text-sm rounded-full pl-5 pr-2 py-2 shadow-2xl max-w-[calc(100vw-32px)]">
+          <span className="truncate">✓ {pending.label}</span>
+          <button onClick={cancelPending} className="font-bold bg-white text-gray-900 px-3 py-1 rounded-full shrink-0">Annuler</button>
+        </div>
+      )}
       <button onClick={() => setOpen((v) => !v)} className="w-full flex justify-between items-center px-5 py-4 font-bold text-gray-900">
         <span>🧠 Mémoire des titres {typeof total === "number" && <span className="text-gray-400 font-normal">({total})</span>}</span>
         <span className="text-gray-400">{open ? "▲" : "▼"}</span>
@@ -551,7 +591,7 @@ export function SongMemory({ call, total, proposals = 0, focus, enrich, night, b
                         <button onClick={() => {
                           const others = songs.filter((x) => x.group === head.group && x.workId !== head.workId);
                           run({ action: "mergeSongs", keep: head.key, keys: others.map((x) => x.key) },
-                            `Garder « ${head.artist} – ${head.title} » et y fusionner :\n${others.map((x) => `• ${x.artist} – ${x.title}`).join("\n")}\n\nLes autres fiches Deezer joueront ses vidéos ; leurs versions manquantes sont reprises.`);
+                            `« ${head.artist} – ${head.title} » gardé, ${others.length} fiche${others.length > 1 ? "s" : ""} fusionnée${others.length > 1 ? "s" : ""}`);
                         }} className="text-xs font-bold text-white bg-fuchsia-600 px-3 py-1.5 rounded-full shrink-0">⭐ Garder celui-ci</button>
                       )}
                     </div>
@@ -628,8 +668,8 @@ export function SongMemory({ call, total, proposals = 0, focus, enrich, night, b
                               dernière version de la chanson : l'oublier supprime alors la chanson (mauvais titre…) */}
                           {(s.mode !== "clip" || g.rows.length === 1) && (
                             <button onClick={() => run({ action: "forgetSong", key: s.key }, g.rows.length === 1
-                              ? `Oublier « ${s.label || s.key} » ?\nC'est sa dernière version : la chanson sera retirée du catalogue (recherchée à nouveau si quelqu'un la propose).`
-                              : `Oublier la version ${modeLabel(s.mode)} de « ${s.label || s.key} » ?\nElle sera recherchée à nouveau au prochain ajout.`)}
+                              ? `« ${s.label || s.key} » oubliée (retirée du catalogue)`
+                              : `Version ${modeLabel(s.mode)} de « ${s.label || s.key} » oubliée`)}
                               className="text-xs font-bold text-red-600 bg-red-50 px-3 py-1.5 rounded-full">Oublier</button>
                           )}
                         </div>

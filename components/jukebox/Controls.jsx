@@ -703,7 +703,7 @@ export function VideoChooser({ title, subtitle, initial, load, choose: save, onC
             ))}
             {list.length === 0 && !error && <li className="text-sm text-white/50 text-center py-3">Aucune autre version trouvée.</li>}
             {searches && <li className="text-[11px] text-white/40 space-y-0.5 pt-1">{searches.map((x, k) => (
-              <p key={k}>🔎 « {x.query || "?"} » : {x.error ? `erreur (${x.error})` : x.cached ? `${x.kept} (cache)` : `${x.found ?? 0} renvoyée${x.found > 1 ? "s" : ""} par YouTube, ${x.kept ?? 0} gardée${x.kept > 1 ? "s" : ""}${Object.keys(x.rejected || {}).length ? ` (écartées : ${Object.entries(x.rejected).map(([r, n]) => `${n} ${REJECT_LABELS[r] || r}`).join(", ")})` : ""}${x.total != null ? ` [YouTube annonce ${x.total}]` : ""}`}</p>
+              <p key={k}>{x.note ? <span className="text-amber-300">⚠️ {x.note}</span> : <>🔎 « {x.query || "?"} » : {x.error ? `erreur (${x.error})` : x.cached ? `${x.kept} (cache)` : `${x.found ?? 0} renvoyée${x.found > 1 ? "s" : ""} par YouTube, ${x.kept ?? 0} gardée${x.kept > 1 ? "s" : ""}${Object.keys(x.rejected || {}).length ? ` (écartées : ${Object.entries(x.rejected).map(([r, n]) => `${n} ${REJECT_LABELS[r] || r}`).join(", ")})` : ""}${x.total != null ? ` [YouTube annonce ${x.total}]` : ""}`}</>}</p>
             ))}</li>}
           </ul>
         )}

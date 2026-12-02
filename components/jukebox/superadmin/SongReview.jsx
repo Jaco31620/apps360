@@ -64,7 +64,7 @@ export function SongReview({ review, setReview, songs, run, changeRun, call, bus
     noClip: () => { if (song && clipInfo.canNoClip && !song.noClip) runR({ action: "noClip", key: song.key }); go(1); },
     // « pas de clip » avec un clip proposé (contre-vérification, soirée) : garder la décision ou adopter
     keepNoClip: () => { commitDraft(); (song?.proposals || []).forEach((c) => changeRun({ action: "changeReject", id: c.id })); go(1); },
-    adoptNext: () => { commitDraft(); const c = song?.proposals?.[0]; if (c) changeRun({ action: "changeAccept", id: c.id }); go(1); },
+    adoptNext: () => { commitDraft(); const c = song?.proposals?.[0]; if (c) changeRun({ action: "changeAccept", id: c.id }, "Clip proposé adopté (validé)"); go(1); },
     lyrics: () => song && runR({ action: "lyricsSong", key: song.key, lyrics: !song.lyrics }),
     fix: () => song && onFix(song),
     text: () => song && setEditing("title"),
@@ -72,10 +72,9 @@ export function SongReview({ review, setReview, songs, run, changeRun, call, bus
     retitle: () => song && onRetitle(song),
     forget: () => {
       if (!song || !canForget) return;
-      if (!confirm(lastVersion
-        ? `Oublier « ${song.label || song.key} » ?\nC'est sa dernière version : la chanson sera retirée du catalogue (recherchée à nouveau si quelqu'un la propose).`
-        : `Oublier « ${song.label || song.key} » (${modeLabel(song.mode)}) ?\nLe titre sera recherché à nouveau au prochain ajout.`)) return;
-      runR({ action: "forgetSong", key: song.key });
+      runR({ action: "forgetSong", key: song.key }, lastVersion
+        ? `« ${song.label || song.key} » oubliée (retirée du catalogue)`
+        : `Version ${modeLabel(song.mode)} de « ${song.label || song.key} » oubliée`); // annulable quelques secondes
       go(1);
     },
     next: () => go(1),
@@ -186,7 +185,7 @@ export function SongReview({ review, setReview, songs, run, changeRun, call, bus
                     {song.plays > 0 && <b className="text-gray-500">▶ joué {song.plays}× · </b>}{formatDuration(song.duration)}
                   </span>
                 </div>
-                <ChangeInfo song={song} run={(body, confirmText) => { if (confirmText && !confirm(confirmText)) return; commitDraft(); const r = changeRun(body); if (body.action === "changeAccept" || body.action === "changeReject") go(1); return r; }} compare={compare} onPreview={(v) => setCompare(compare === v ? null : v)} />
+                <ChangeInfo song={song} run={(body, undo) => { commitDraft(); const r = changeRun(body, undo); if (body.action === "changeAccept" || body.action === "changeReject") go(1); return r; }} compare={compare} onPreview={(v) => setCompare(compare === v ? null : v)} />
                 <OtherVersions song={song} songs={songs} peek={peek} setPeek={setPeek} />
                 {artistOpen && song.artist && <div className="max-h-48 overflow-y-auto mt-2"><ArtistSongs artist={song.artist} current={song.key} workId={song.workId} /></div>}
               </div>
@@ -278,7 +277,7 @@ export function ChangeInfo({ song, run, onCompare, onPreview, compare }) {
             {c.newTitle && <span className="block text-gray-500 truncate">▶ {c.newTitle}{c.newDuration ? ` · ${formatDuration(c.newDuration)}` : ""}</span>}
           </span>
           {onCompare && <button onClick={onCompare} className="font-bold text-orange-800 underline">comparer</button>}
-          <button onClick={() => run({ action: "changeAccept", id: c.id }, "Adopter la vidéo proposée pour toutes les soirées ? (elle sera marquée validée)")}
+          <button onClick={() => run({ action: "changeAccept", id: c.id }, "Vidéo proposée adoptée (validée, pour toutes les soirées)")}
             className="font-bold bg-green-600 text-white px-2.5 py-1 rounded-lg">✓ Adopter</button>
           <button onClick={() => run({ action: "changeReject", id: c.id })} className="font-bold bg-white border border-gray-200 px-2.5 py-1 rounded-lg">{song.noClip ? "🚫 Garder « pas de clip »" : "✕ Garder l'actuelle"}</button>
         </div>
@@ -287,7 +286,7 @@ export function ChangeInfo({ song, run, onCompare, onPreview, compare }) {
         <p className="text-[11px] text-gray-500">
           🔁 Vidéo changée le {changeWhen(last)} par {changeWho(last)}
           {last.oldVideo && (
-            <button onClick={() => run({ action: "changeRevert", id: last.id }, "Revenir à la vidéo d'avant ce changement ? (elle repassera « à vérifier »)")}
+            <button onClick={() => run({ action: "changeRevert", id: last.id }, "Retour à la vidéo d'avant (à vérifier)")}
               className="ml-2 font-bold text-fuchsia-600 underline">↩ revenir à l'ancienne</button>
           )}
         </p>

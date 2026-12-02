@@ -11,6 +11,7 @@ import { tooMany } from "@/lib/jukeboxRate";
 import { runPrefill } from "@/lib/jukeboxPrefill";
 import { launchEnrichRound } from "@/lib/jukeboxEnrich";
 import { scanVersions } from "@/lib/jukeboxClip";
+import { noteJob, alertJobs } from "@/lib/jukeboxJobs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -28,10 +29,14 @@ export async function GET(request) {
     return Response.json({ status: "error", reason: "too many" }, { status: 429 });
   try {
     const start = Date.now();
-    const prefill = await runPrefill(150e3);
+    await alertJobs(); // tâches sans succès depuis 2 nuits : e-mail (la revérification et la sauvegarde de 4 h 30 sont passées)
+    const prefill = await runPrefill(150e3).catch(async (e) => { await noteJob("prefill", false, { error: String(e?.message || e) }); throw e; });
+    await noteJob("prefill", prefill.stop !== "error", { found: prefill.found, failed: prefill.failed, remaining: prefill.remaining, stop: prefill.stop, ...(prefill.error ? { error: prefill.error } : {}) });
     // versions manquantes : après le pré-remplissage (prioritaire), avec le reste du quota
     const scan = prefill.stop === "quota" ? { stop: "quota", skipped: true }
       : await scanVersions(Math.max(0, 270e3 - (Date.now() - start))).catch((e) => ({ error: String(e?.message || e) }));
+    if (!scan.skipped) await noteJob("clips", !scan.error && scan.stop !== "error", { paroles: scan.paroles, clips: scan.clips, review: scan.review, failed: scan.failed, remaining: scan.remaining, stop: scan.stop, ...(scan.error ? { error: scan.error } : {}) });
+    else await noteJob("clips", true, { stop: "quota" }); // quota épuisé par le pré-remplissage : rien à chercher ce soir
     return Response.json({ status: "ok", ...prefill, scan });
   } catch (e) {
     console.error("jukebox prefill:", e);

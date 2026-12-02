@@ -22,6 +22,7 @@ import { Requests } from "./Requests";
 import { Stats } from "./Stats";
 import { Prefill } from "./Prefill";
 import { SongMemory } from "./SongMemory";
+import { Night } from "./Night";
 import AppIcon from "@/components/AppIcon";
 
 const SEARCH_QUOTA = 100; // ~10 000 unités / jour, 100 par recherche
@@ -63,10 +64,21 @@ export default function SuperAdmin() {
     return d;
   }, [token]);
 
+  // version en ligne vue au 1er chargement : si elle change, la page est périmée (mise à jour poussée)
+  const firstBuild = useRef(null);
+  const [outdated, setOutdated] = useState(false);
   const load = useCallback(async () => {
     if (!token) return;
-    try { setData(await call("GET")); } catch (e) { /* géré par call */ }
+    try {
+      const d = await call("GET");
+      if (d.build) { if (!firstBuild.current) firstBuild.current = d.build; else if (d.build !== firstBuild.current) setOutdated(true); }
+      setData(d);
+    } catch (e) { /* géré par call */ }
   }, [token, call]);
+  // nombre de choses « à traiter » du catalogue (connu une fois le catalogue ouvert ; retenu sur l'appareil)
+  const [catTodo, setCatTodo] = useState(null);
+  useEffect(() => { try { const n = parseInt(localStorage.getItem("jukebox:catTodo"), 10); if (n >= 0) setCatTodo(n); } catch (e) { /* ignoré */ } }, []);
+  const onTodo = useCallback((n) => { setCatTodo(n); try { localStorage.setItem("jukebox:catTodo", String(n)); } catch (e) { /* ignoré */ } }, []);
   useEffect(() => { load(); }, [load]);
 
   const login = async (e) => {
@@ -114,6 +126,7 @@ export default function SuperAdmin() {
   const nPending = data?.requests?.filter((r) => r.status === "pending").length ?? 0;
   const tabs = [
     { id: "soirees", label: `🎉 Soirées${nSessions ? ` (${nSessions})` : ""}` },
+    { id: "memory", label: `🧠 Catalogue${catTodo ? ` (${catTodo})` : ""}`, alert: catTodo > 0 },
     { id: "demandes", label: `📥 Demandes${nPending ? ` (${nPending})` : ""}`, alert: nPending > 0 },
     { id: "codes", label: `🎟️ Codes${data?.activations?.length ? ` (${data.activations.length})` : ""}` },
     { id: "stats", label: "📊 Stats" },
@@ -131,6 +144,12 @@ export default function SuperAdmin() {
         <button onClick={() => { setSuperToken(null); setToken(null); }} className="text-sm text-gray-400 underline">Se déconnecter</button>
       </div>
 
+      {outdated && (
+        <div className="flex flex-wrap items-center justify-between gap-3 bg-amber-100 border border-amber-300 text-amber-900 rounded-2xl px-4 py-2.5 mb-4 text-sm">
+          <span>🔄 Une nouvelle version du super-admin est en ligne : rechargez la page pour l'utiliser.</span>
+          <button onClick={() => window.location.reload()} className="font-bold bg-amber-500 text-white px-4 py-1.5 rounded-full">Recharger</button>
+        </div>
+      )}
       {data && (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3 mb-4">
           <Stat label="Recherches YouTube aujourd'hui" value={`${data.searches} / ~${SEARCH_QUOTA}`} title={QUOTA_NOTE}>
@@ -139,10 +158,12 @@ export default function SuperAdmin() {
               <div className={`h-full ${quotaPct >= 80 ? "bg-red-500" : "bg-fuchsia-500"}`} style={{ width: `${quotaPct}%` }} />
             </div>
           </Stat>
-          <Stat label="🎵 Titres en mémoire" value={data.songs} active={tab === "memory"} onClick={() => goTo("memory")} />
+          <Stat label="🎵 Titres en mémoire" value={data.songs} active={false} onClick={() => goTo("memory")} />
           <Stat label="🌅 En attente de pré-remplissage" value={data.prefill?.pending ?? 0} active={tab === "queue"} onClick={() => goTo("queue")} />
         </div>
       )}
+
+      {data?.jobs && <Night jobs={data.jobs} />}
 
       {/* sur téléphone : onglets en grille (aucun caché hors de l'écran) */}
       <div className="grid grid-cols-3 sm:flex gap-1 bg-white border border-purple-100 rounded-3xl sm:rounded-full p-1 mb-4 w-full sm:w-fit">
@@ -188,7 +209,7 @@ export default function SuperAdmin() {
           creationMode={cfg?.creationMode} action={action} onUseCodes={() => action({ action: "settings", creationMode: "code" })} />
       )}
 
-      {tab === "memory" && <SongMemory call={call} total={data?.songs} proposals={data?.proposals || 0} focus={focus?.on === "memory" ? focus.at : null} enrich={data?.enrich} night={data?.night} backup={data?.backup} clips={data?.clips} years={data?.years} onChanged={load} />}
+      {tab === "memory" && <SongMemory call={call} total={data?.songs} proposals={data?.proposals || 0} focus={focus?.on === "memory" ? focus.at : null} enrich={data?.enrich} night={data?.night} backup={data?.backup} clips={data?.clips} years={data?.years} onChanged={load} onTodo={onTodo} />}
       {tab === "queue" && <Prefill call={call} state={data?.prefill} onChanged={load} />}
 
       {tab === "reglages" && cfg && (
