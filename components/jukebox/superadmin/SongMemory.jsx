@@ -192,9 +192,11 @@ export function SongMemory({ call, total, proposals = 0, focus, focusReview, enr
 
   // revue ouverte : titres de la revue absents de la liste (sortis du filtre) relus par leur clé
   const reviewKeys = review?.keys;
+  const reviewWin = review ? Math.floor(review.i / 40) : 0; // longue revue : titres relus 80 par 80 autour de la position
   useEffect(() => {
     if (!reviewKeys || !songs) return;
-    const missing = reviewKeys.filter((k) => !songs.some((s) => s.key === k) && !extra.some((s) => s.key === k));
+    const from = reviewKeys.length > 200 ? Math.max(0, reviewWin * 40 - 5) : 0;
+    const missing = reviewKeys.slice(from, from + 200).filter((k) => !songs.some((s) => s.key === k) && !extra.some((s) => s.key === k));
     if (!missing.length) return;
     let gone = false;
     (async () => {
@@ -206,7 +208,7 @@ export function SongMemory({ call, total, proposals = 0, focus, focusReview, enr
       } catch (e) { /* titre affiché comme introuvable */ }
     })();
     return () => { gone = true; };
-  }, [reviewKeys, songs]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [reviewKeys, songs, reviewWin]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Effet affiché dès le clic, actions envoyées dans l'ordre ; la liste n'est
   // pas relue après chaque action (un titre validé reste visible jusqu'au
@@ -299,6 +301,20 @@ export function SongMemory({ call, total, proposals = 0, focus, focusReview, enr
   };
   const qdef = view === "todo" ? QUEUES.find((x) => x.id === status) : null;
   const todoTotal = QUEUES.reduce((n, x) => n + (counts[x.id] || 0), 0);
+  // « Tout traiter » : versions à revoir d'après les points ouverts (SQL v49), points affichés dans la revue
+  const [allBusy, setAllBusy] = useState(false);
+  const [allErr, setAllErr] = useState("");
+  const startAll = async () => {
+    setAllBusy(true); setAllErr("");
+    try {
+      const res = await fetch("/api/jukebox/super?open=1", { cache: "no-store", headers: { "x-jukebox-super": getSuperToken() || "" } });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(d.error || "Chargement impossible.");
+      if (!d.items.length) { setAllErr("Rien à traiter."); return; }
+      setPreview(null);
+      setReview({ keys: d.items.map((x) => x.key), i: 0, title: "✨ Tout traiter", points: Object.fromEntries(d.items.map((x) => [x.key, x.kinds])) });
+    } catch (e) { setAllErr(e.message); } finally { setAllBusy(false); }
+  };
   useEffect(() => { if (Object.keys(counts).length) onTodo?.(todoTotal); }, [todoTotal]); // eslint-disable-line react-hooks/exhaustive-deps
   const switchView = (v) => {
     if (v === view) return;
@@ -378,6 +394,16 @@ export function SongMemory({ call, total, proposals = 0, focus, focusReview, enr
               <button onClick={() => switchView("catalog")} className={`px-4 py-1.5 rounded-xl ${view === "catalog" ? "bg-fuchsia-600 text-white" : "text-gray-600 hover:text-gray-900"}`}>🔎 Catalogue</button>
             </div>
           </div>
+          {view === "todo" && todoTotal > 0 && (
+            <div className="flex flex-wrap items-center gap-3">
+              <button onClick={startAll} disabled={allBusy}
+                className="text-sm font-bold text-white bg-gradient-to-r from-fuchsia-600 to-violet-600 hover:opacity-90 px-5 py-2 rounded-full disabled:opacity-50">
+                {allBusy ? "Chargement…" : "✨ Tout traiter"}
+              </button>
+              <span className="text-xs text-gray-500">Chaque chanson une seule fois, avec tout ce qui reste à faire dessus (signalement, vidéo, année, blind test…), les plus urgentes et les plus jouées d'abord. Les files ci-dessous restent là pour une passe ciblée.</span>
+              {allErr && <span className="text-xs text-red-600">{allErr}</span>}
+            </div>
+          )}
           {view === "todo" && (
             <div className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-4">
               {QUEUES.map((qd) => {

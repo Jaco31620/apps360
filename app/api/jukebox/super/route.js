@@ -4,6 +4,7 @@
  *          réglages, recherches YouTube du jour.
  *          ?songs=1&q=…&status=all|todo|ok|missing|blind|lyrics|suspect|dups&mode=…&lang=fr|intl|unknown&decade=1980&sort=added|plays|rank|year|alpha : mémoire des titres.
  *          ?stats=N : statistiques des N derniers jours (0 : tout), quota, classements, catalogue.
+ *          ?open=1 : « Tout traiter » (versions à revoir, points ouverts de chacune).
  *          ?prefill=1 : file du pré-remplissage ; ?playlists=… : playlists Deezer.
  * - POST : { action, ... }
  *     settings { retentionDays?, creationMode?, defaultFeatures?, defaultOptions? }
@@ -66,7 +67,8 @@ import { getVersion, parseKey } from "@/lib/jukeboxCatalog";
 import { withSiblings, searchVersion, copyVersion, songFacets, noClipSong, validateWithClip, markSongsChanged, adminReserveHit } from "@/lib/jukeboxServer";
 import { scanVersions, scanState } from "@/lib/jukeboxClip";
 import { runBackup, backupLast } from "@/lib/jukeboxBackup";
-import { statsRange, quotaHistory, topSongs, catalogCoverage, blindExtremes, listMisses, setMisses } from "@/lib/jukeboxStats";
+import { statsRange, quotaHistory, topSongs, catalogCoverage, blindExtremes, listMisses, setMisses, openSongs, checkStatusCounts } from "@/lib/jukeboxStats";
+import { noteJob } from "@/lib/jukeboxJobs";
 import { prefillSongs } from "@/lib/jukeboxPrefill";
 
 export const runtime = "nodejs";
@@ -100,6 +102,16 @@ export async function GET(req) {
         statsRange(n > 0 ? Math.min(n, 3660) : null), safe(quotaHistory()), safe(topSongs()), safe(catalogCoverage()), safe(blindExtremes()), safe(listMisses()),
       ]);
       return Response.json({ ...range, quota, top, coverage, blind, misses }, { headers: { "cache-control": "no-store" } });
+    }
+    if (url.searchParams.get("countsCheck")) { // 🌙 Nuit : contrôle des compteurs des files tout de suite
+      const r = await checkStatusCounts().catch((e) => ({ ok: false, error: String(e?.message || e) }));
+      await noteJob("counts", r.ok, r);
+      return Response.json({ jobs: await jobsState() }, { headers: { "cache-control": "no-store" } });
+    }
+    if (url.searchParams.get("open")) { // « Tout traiter » : versions à revoir et leurs points ouverts (SQL v49)
+      const items = await openSongs();
+      if (!items) return Response.json({ error: "SQL v49 à appliquer." }, { status: 409 });
+      return Response.json({ items }, { headers: { "cache-control": "no-store" } });
     }
     if (url.searchParams.get("likes")) // ❤️ J'aime cumulés par chanson (onglet Stats)
       return Response.json({ likes: await likeStats() }, { headers: { "cache-control": "no-store" } });

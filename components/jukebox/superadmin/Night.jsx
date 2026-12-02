@@ -5,6 +5,7 @@
  * plus de 2 nuits (un e-mail part aussi dans ce cas).
  */
 import { useState } from "react";
+import { getSuperToken } from "../storage";
 
 const n = (v, one, many = `${one}s`) => `${v || 0} ${(v || 0) > 1 ? many : one}`;
 const STOPS = { quota: "arrêt : quota YouTube", time: "arrêt : temps écoulé", error: "arrêt sur erreur", done: "terminé", empty: "rien à faire", stalled: "arrêté sans progrès", rounds: "limite de tours" };
@@ -17,6 +18,7 @@ function summary(j) {
     case "refresh": return `${n(s.checked, "vidéo revérifiée", "vidéos revérifiées")}${s.missing ? `, ${n(s.missing, "disparue")}` : ""}${s.forgotten ? `, ${n(s.forgotten, "oubliée")}` : ""}`;
     case "backup": return s.bytes ? `${(s.bytes / 1048576).toFixed(1).replace(".", ",")} Mo${s.pruned ? `, ${n(s.pruned, "ancienne supprimée", "anciennes supprimées")}` : ""}` : "";
     case "stats": return s.days ? `${n(s.days, "jour enregistré", "jours enregistrés")}` : "déjà à jour";
+    case "counts": return s.skipped ? "SQL v49 pas encore appliqué" : s.ok ? `${s.checked} compteurs identiques à l'ancien calcul` : `écart : ${s.diff}`;
     case "prefill": return `${n(s.found, "titre trouvé", "titres trouvés")}${s.failed ? `, ${n(s.failed, "introuvable")}` : ""}${s.remaining ? `, ${s.remaining} en attente` : ""}${stop}`;
     case "clips": return s.stop === "quota" && s.paroles == null ? "quota épuisé par le pré-remplissage" : `${n(s.paroles, "paroles")} et ${n(s.clips, "clip")} trouvés${s.review ? `, ${s.review} en revue` : ""}${s.remaining ? `, ${s.remaining} restants` : ""}${stop}`;
     case "enrich": return `${n(s.enriched, "titre complété", "titres complétés")}, ${n(s.years, "année vérifiée", "années vérifiées")}${s.left ? `, ${s.left} restants` : ""}${stop}`;
@@ -25,9 +27,20 @@ function summary(j) {
 }
 const fmt = (iso) => new Date(iso).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
-export function Night({ jobs }) {
+export function Night({ jobs: initial }) {
+  const [fresh, setFresh] = useState(null); // jobs relus après « Contrôler maintenant »
+  const [checking, setChecking] = useState(false);
+  const jobs = fresh || initial;
   const bad = (jobs || []).filter((j) => j.stale || (j.at && !j.ok));
   const [open, setOpen] = useState(null); // null : selon l'état (déplié si problème)
+  const checkNow = async () => {
+    setChecking(true);
+    try {
+      const r = await fetch("/api/jukebox/super?countsCheck=1", { cache: "no-store", headers: { "x-jukebox-super": getSuperToken() || "" } });
+      const d = await r.json().catch(() => null);
+      if (d?.jobs) setFresh(d.jobs);
+    } finally { setChecking(false); }
+  };
   if (!jobs) return null;
   const shown = open ?? bad.length > 0;
   const noted = jobs.filter((j) => j.at).length;
@@ -52,6 +65,7 @@ export function Night({ jobs }) {
                   {!j.at ? "pas encore passée" : <>{fmt(j.at)}{j.ok ? "" : " · échec"} · {summary(j)}</>}
                   {j.summary?.error && <span className="text-red-700"> · {j.summary.error}</span>}
                   {j.stale && <span className="text-red-700 font-bold"> · aucun succès depuis {j.lastOk ? fmt(j.lastOk) : "son premier passage"}</span>}
+                  {j.id === "counts" && <button onClick={checkNow} disabled={checking} className="ml-2 underline text-purple-700 disabled:opacity-50">{checking ? "contrôle…" : "contrôler maintenant"}</button>}
                 </span>
               </li>
             );

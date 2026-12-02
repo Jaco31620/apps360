@@ -25,6 +25,23 @@ export function SongVideoChooser({ song, call, onClose, onDone }) {
  * passent par run() (effet immédiat sur la liste de la mémoire). */
 const REVIEW_START = 40;
 
+/* « Tout traiter » : ce qui reste à faire sur la chanson (vue jukebox_open_points, au chargement de la revue). */
+const POINTS = {
+  missing: "⚠️ Vidéo disparue", report: "🚩 Signalée", change: "🔄 Vidéo proposée en soirée", notfound: "🔍 Clip introuvable",
+  todo: "🎬 Vidéo à valider", blindq: "🕵️ Blind test à décider", rerank: "📊 Blind à reclasser", yearq: "📅 Année à confirmer", meta: "📅 Année ou langue manquante",
+};
+const POINT_ORDER = Object.keys(POINTS);
+function OpenPoints({ kinds }) {
+  if (!kinds?.length) return null;
+  const list = [...new Set(kinds)].filter((k) => POINTS[k]).sort((a, b) => POINT_ORDER.indexOf(a) - POINT_ORDER.indexOf(b));
+  return (
+    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+      <span className="text-[11px] font-bold text-gray-500">À faire :</span>
+      {list.map((k) => <span key={k} className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-fuchsia-50 text-fuchsia-800 border border-fuchsia-200">{POINTS[k]}</span>)}
+    </div>
+  );
+}
+
 export function SongReview({ review, setReview, songs, run, changeRun, call, busy, onFix, onRetitle, onClose }) {
   const [compare, setCompare] = useState(null); // vidéo proposée en aperçu (à la place de l'actuelle)
   const { keys, i } = review;
@@ -161,6 +178,7 @@ export function SongReview({ review, setReview, songs, run, changeRun, call, bus
                     onArtist={() => setArtistOpen((v) => !v)} onTitle={() => setEditing("title")} onEdit={() => setEditing("artist")} />
                 )}
                 <p className="mt-1 text-xs text-gray-500"><Provenance song={song} /></p>
+                <OpenPoints kinds={review.points?.[song.key]} />
                 <ReportInfo song={song} run={runR} />
                 {song.suspect?.length > 0 && (
                   <p className="mt-1.5 text-xs font-bold text-orange-700 bg-orange-50 rounded-lg px-2 py-1">🧐 À vérifier de près : {song.suspect.join(" · ")}</p>

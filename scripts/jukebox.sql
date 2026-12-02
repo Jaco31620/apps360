@@ -1121,3 +1121,209 @@ grant execute on function public.jukebox_yt_bump(text, int, int, int) to service
 grant execute on function public.jukebox_miss_bump(bigint, text, text, int, text, text, text) to service_role;
 grant execute on function public.jukebox_session_stats() to service_role;
 grant execute on function public.jukebox_coverage() to service_role;
+
+-- v49 (03/12/2026) : points ouverts des titres.
+-- 1. la base ferme elle-même les propositions et
+-- signalements d'une version tranchée (nouvelle
+-- vidéo, validée, « pas de clip », oubliée).
+create or replace function public.jukebox_version_settle()
+returns trigger language plpgsql
+set search_path = public as $$
+declare
+  k text;
+  vid text;
+begin
+  if tg_op = 'DELETE' then
+    k := 'w:' || old.work_id || ':' || old.kind;
+    vid := null;
+  else
+    if not (new.video_id is distinct from old.video_id
+      or (new.validated and not old.validated)
+      or (new.no_clip and not old.no_clip)) then
+      return null;
+    end if;
+    k := 'w:' || new.work_id || ':' || new.kind;
+    vid := new.video_id;
+  end if;
+  update public.jukebox_video_changes set
+    status = case when vid is not null
+      and new_video = vid
+      then 'applied' else 'rejected' end,
+    decided_at = now()
+  where song_key = k and status = 'proposed';
+  update public.jukebox_reports set
+    status = 'done', decided_at = now()
+  where song_key = k and status = 'open';
+  return null;
+end $$;
+
+drop trigger if exists jukebox_versions_settle
+  on public.jukebox_versions;
+create trigger jukebox_versions_settle
+  after update or delete
+  on public.jukebox_versions
+  for each row
+  execute function public.jukebox_version_settle();
+
+-- 2. vue des points ouverts (calculée, jamais
+-- stockée) : une ligne par point ; key = version
+-- concernée (null : point de la chanson).
+create or replace view public.jukebox_open_points
+with (security_invoker = true) as
+select v.work_id,
+  'w:' || v.work_id || ':' || v.kind as key,
+  'missing' as kind, 1 as prio,
+  v.checked_at as since
+from public.jukebox_versions v
+where v.missing
+union all
+select v.work_id,
+  'w:' || v.work_id || ':' || v.kind,
+  'report', 2, min(r.created_at)
+from public.jukebox_reports r
+join public.jukebox_versions v
+  on r.song_key = 'w:' || v.work_id || ':' || v.kind
+where r.status = 'open' and v.validated
+group by v.work_id, v.kind
+union all
+select v.work_id,
+  'w:' || v.work_id || ':' || v.kind,
+  'change', 3, min(c.created_at)
+from public.jukebox_video_changes c
+join public.jukebox_versions v
+  on c.song_key = 'w:' || v.work_id || ':' || v.kind
+where c.status = 'proposed'
+group by v.work_id, v.kind
+union all
+select v.work_id,
+  'w:' || v.work_id || ':' || v.kind,
+  'notfound', 4, v.checked_at
+from public.jukebox_versions v
+where v.kind = 'clip' and v.video_id is null
+  and not v.no_clip
+union all
+select v.work_id,
+  'w:' || v.work_id || ':' || v.kind,
+  'todo', 5, v.created_at
+from public.jukebox_versions v
+where not v.validated and not v.missing
+  and v.video_id is not null
+union all
+select w.id, null, 'blindq', 6, w.created_at
+from public.jukebox_works w
+where w.blind_decided_at is null
+  and exists (select 1
+    from public.jukebox_versions v
+    where v.work_id = w.id and not v.missing
+      and v.kind in ('normal', 'clip'))
+union all
+select w.id, null, 'rerank', 7, w.blind_decided_at
+from public.jukebox_works w
+where w.blind
+  and w.blind_n - coalesce(w.blind_seen, 0) >= 8
+  and case when w.difficulty >= 2
+    then (w.blind_found - coalesce(w.blind_seen_found, 0))::numeric
+      / (w.blind_n - coalesce(w.blind_seen, 0)) >= 0.7
+    else (w.blind_found - coalesce(w.blind_seen_found, 0))::numeric
+      / (w.blind_n - coalesce(w.blind_seen, 0)) < 0.25
+  end
+  and exists (select 1
+    from public.jukebox_versions v
+    where v.work_id = w.id
+      and v.kind in ('normal', 'clip'))
+union all
+select w.id, null, 'yearq', 8, w.year_checked_at
+from public.jukebox_works w
+where w.year_suggest is not null
+union all
+select w.id, null, 'meta', 9, w.enriched_at
+from public.jukebox_works w
+where w.enriched_at is not null
+  and (w.fr is null or (w.year is null
+    and (w.year_suggest_src is null
+      or w.year_suggest_src <> 'manual')))
+  and exists (select 1
+    from public.jukebox_versions v
+    where v.work_id = w.id);
+
+-- 3. compteurs de toutes les files en une requête.
+create or replace function public.jukebox_point_counts()
+returns jsonb language sql stable
+set search_path = public as $$
+  select coalesce((select jsonb_object_agg(kind, n)
+    from (select kind, count(distinct
+        coalesce(key, work_id::text)) n
+      from public.jukebox_open_points
+      group by kind) x), '{}')
+  || jsonb_build_object('noclip',
+    (select count(*) from public.jukebox_versions
+     where kind = 'clip' and no_clip));
+$$;
+
+-- 4. « Tout traiter » : une ligne par version à
+-- revoir, chansons dans l'ordre d'urgence puis
+-- les plus jouées ; points de la chanson joints.
+create or replace function public.jukebox_open_songs(
+  p_limit int default 1000)
+returns table (work_id uuid, key text,
+  kinds text[], prio int)
+language sql stable
+set search_path = public as $$
+  with p as (
+    select * from public.jukebox_open_points
+  ), song as (
+    select p.work_id, min(p.prio) sprio
+    from p group by p.work_id
+  ), vk as (
+    select p.work_id, p.key, min(p.prio) vprio,
+      array_agg(distinct p.kind) kinds
+    from p where p.key is not null
+    group by p.work_id, p.key
+  ), sk as (
+    select p.work_id,
+      array_agg(distinct p.kind) kinds
+    from p where p.key is null
+    group by p.work_id
+  ), r as (
+    select vk.work_id, vk.key, vk.vprio, vk.kinds
+    from vk
+    union all
+    select sk.work_id,
+      (select 'w:' || v.work_id || ':' || v.kind
+       from public.jukebox_versions v
+       where v.work_id = sk.work_id
+       order by (v.kind = 'normal') desc, v.kind
+       limit 1),
+      99, '{}'::text[]
+    from sk
+    where not exists (select 1 from vk
+      where vk.work_id = sk.work_id)
+  )
+  select r.work_id, r.key,
+    r.kinds || coalesce(sk.kinds, '{}'),
+    song.sprio
+  from r
+  join song on song.work_id = r.work_id
+  left join sk on sk.work_id = r.work_id
+  left join public.jukebox_works w
+    on w.id = r.work_id
+  where r.key is not null
+  order by song.sprio,
+    coalesce(w.plays, 0) desc,
+    r.work_id, r.vprio
+  limit p_limit;
+$$;
+
+-- droits : serveur seulement
+revoke all on public.jukebox_open_points
+  from public, anon, authenticated;
+grant select on public.jukebox_open_points
+  to service_role;
+revoke all on function public.jukebox_version_settle()
+  from public, anon, authenticated;
+revoke all on function public.jukebox_point_counts()
+  from public, anon, authenticated;
+revoke all on function public.jukebox_open_songs(int)
+  from public, anon, authenticated;
+grant execute on function public.jukebox_point_counts() to service_role;
+grant execute on function public.jukebox_open_songs(int) to service_role;
