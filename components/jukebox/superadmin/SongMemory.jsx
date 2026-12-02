@@ -93,7 +93,7 @@ const SORT_DIR = {
   alpha: ["A → Z", "Z → A"],
 };
 const LANG_FILTERS = [["", "Toutes langues"], ["fr", "Français"], ["intl", "🌍 International"], ["unknown", "❓ Langue inconnue"]];
-export function SongMemory({ call, total, proposals = 0, focus, focusReview, enrich, night, backup, clips, years, onChanged, onTodo }) {
+export function SongMemory({ call, total, proposals = 0, focus, focusReview, onReturn, enrich, night, backup, clips, years, onChanged, onTodo }) {
   const [open, setOpen] = useState(true);
   const [q, setQ] = useState("");
   const [view, setView] = useState("todo"); // todo : files à vider ; catalog : exploration
@@ -114,7 +114,7 @@ export function SongMemory({ call, total, proposals = 0, focus, focusReview, enr
     setLang("");
     setDecade("");
     setSource("");
-    if (focusReview?.keys?.length) setReview({ keys: focusReview.keys, i: 0, title: focusReview.title, blind: !!focusReview.blind }); // depuis les Stats : revue de ces titres
+    if (focusReview?.keys?.length) setReview({ keys: focusReview.keys, i: 0, title: focusReview.title, blind: !!focusReview.blind, back: focusReview.back || null }); // depuis les Stats : revue de ces titres
   }, [focus]);
   const [mode, setMode] = useState("");
   const [lang, setLang] = useState("");
@@ -130,6 +130,8 @@ export function SongMemory({ call, total, proposals = 0, focus, focusReview, enr
   // titres de la revue sortis du filtre en cours de route (vidéo changée : plus « suspect »,
   // validé…) : relus un par un pour que la revue continue sur eux
   const [extra, setExtra] = useState([]);
+  // clés déjà demandées (trouvées ou non) : tant qu'une clé ne l'est pas, la revue affiche « Chargement… »
+  const [fetchedKeys, setFetchedKeys] = useState(() => new Set());
 
   const [counts, setCounts] = useState({}); // nombre de titres par filtre (Proposés, À vérifier…)
   const [facets, setFacets] = useState(null); // total des titres correspondant aux filtres
@@ -173,6 +175,7 @@ export function SongMemory({ call, total, proposals = 0, focus, focusReview, enr
       if (started < lastAct.current) return;
       setSongs(d.songs);
       setExtra([]); // relus ci-dessous s'ils manquent (état à jour)
+      setFetchedKeys(new Set());
       if (status !== "dups") fetch(`/api/jukebox/super?${new URLSearchParams({ facets: "1", q, status, mode, lang, decade, ...(source ? { source } : {}), ...(blind ? { blind } : {}) })}`, {
         cache: "no-store", headers: { "x-jukebox-super": getSuperToken() || "" },
       }).then((r) => (r.ok ? r.json() : null)).then((f) => f && setFacets(f)).catch(() => {});
@@ -194,21 +197,27 @@ export function SongMemory({ call, total, proposals = 0, focus, focusReview, enr
   const reviewKeys = review?.keys;
   const reviewWin = review ? Math.floor(review.i / 40) : 0; // longue revue : titres relus 80 par 80 autour de la position
   useEffect(() => {
-    if (!reviewKeys || !songs) return;
+    if (!reviewKeys) return;
+    const list = songs || []; // sans attendre la liste du filtre (revue ouverte depuis les Stats)
     const from = reviewKeys.length > 200 ? Math.max(0, reviewWin * 40 - 5) : 0;
-    const missing = reviewKeys.slice(from, from + 200).filter((k) => !songs.some((s) => s.key === k) && !extra.some((s) => s.key === k));
+    const missing = reviewKeys.slice(from, from + 200).filter((k) => !list.some((s) => s.key === k) && !extra.some((s) => s.key === k) && !fetchedKeys.has(k));
     if (!missing.length) return;
     let gone = false;
     (async () => {
       try {
-        const qs = new URLSearchParams({ songs: "1", status: "all", keys: missing.slice(0, 200).join(",") });
+        const qs = new URLSearchParams({ songs: "1", status: "all", keys: missing.join(",") });
         const res = await fetch(`/api/jukebox/super?${qs}`, { cache: "no-store", headers: { "x-jukebox-super": getSuperToken() || "" } });
         const d = await res.json();
-        if (!gone && res.ok) setExtra((list) => [...list.filter((x) => !d.songs.some((n) => n.key === x.key)), ...d.songs]);
+        if (!gone && res.ok) setExtra((x) => [...x.filter((e) => !d.songs.some((n) => n.key === e.key)), ...d.songs]);
       } catch (e) { /* titre affiché comme introuvable */ }
+      if (!gone) setFetchedKeys((f) => new Set([...f, ...missing]));
     })();
     return () => { gone = true; };
   }, [reviewKeys, songs, reviewWin]); // eslint-disable-line react-hooks/exhaustive-deps
+  const reviewKey = review && review.i < review.keys.length ? review.keys[review.i] : null;
+  const reviewLoading = !!reviewKey && !fetchedKeys.has(reviewKey) && !(songs || []).some((s) => s.key === reviewKey) && !extra.some((s) => s.key === reviewKey);
+  // fin de revue : retour à l'onglet d'origine (revue ouverte depuis les Stats)
+  const closeReview = () => { const back = review?.back; setReview(null); load(); if (back) onReturn?.(back); };
 
   // Effet affiché dès le clic, actions envoyées dans l'ordre ; la liste n'est
   // pas relue après chaque action (un titre validé reste visible jusqu'au
@@ -518,11 +527,11 @@ export function SongMemory({ call, total, proposals = 0, focus, focusReview, enr
           {err && <p className="text-sm text-red-600">{err}</p>}
           {review?.blind && (
             <BlindReview review={review} setReview={setReview} title={review.title} songs={[...(songs || []), ...extra.filter((e) => !songs?.some((s) => s.key === e.key))]}
-              run={run} onClose={() => { setReview(null); load(); }} />
+              run={run} loading={reviewLoading} onClose={closeReview} />
           )}
           {review && !review.blind && (
             <SongReview review={review} setReview={setReview} songs={[...(songs || []), ...extra.filter((e) => !songs?.some((s) => s.key === e.key))]} run={run} changeRun={changeRun} call={call}
-              busy={!!(fixing || retitling)} onFix={setFixing} onRetitle={setRetitling} onClose={() => { setReview(null); load(); }} />
+              busy={!!(fixing || retitling)} onFix={setFixing} onRetitle={setRetitling} loading={reviewLoading} onClose={closeReview} />
           )}
           {retitling && <SongTitleChooser song={retitling} call={call} onClose={() => setRetitling(null)}
             onDone={(key) => {

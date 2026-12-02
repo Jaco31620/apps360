@@ -42,7 +42,7 @@ function OpenPoints({ kinds }) {
   );
 }
 
-export function SongReview({ review, setReview, songs, run, changeRun, call, busy, onFix, onRetitle, onClose }) {
+export function SongReview({ review, setReview, songs, run, changeRun, call, busy, onFix, onRetitle, onClose, loading = false }) {
   const [compare, setCompare] = useState(null); // vidéo proposée en aperçu (à la place de l'actuelle)
   const { keys, i } = review;
   const [editing, setEditing] = useState(null); // correction du texte : champ à éditer (artist | title)
@@ -130,8 +130,9 @@ export function SongReview({ review, setReview, songs, run, changeRun, call, bus
           </div>
         ) : !song ? (
           <div className="text-center py-10 space-y-3">
+            {loading ? <p className="text-sm text-gray-400">Chargement…</p> : <>
             <p className="text-sm text-gray-500">Ce titre n'est plus dans la liste (oublié, ou filtre changé).</p>
-            <button onClick={() => go(1)} className="text-sm font-bold bg-gray-100 px-4 py-2 rounded-full">Suivant →</button>
+            <button onClick={() => go(1)} className="text-sm font-bold bg-gray-100 px-4 py-2 rounded-full">Suivant →</button></>}
           </div>
         ) : (
           <div className="flex-1 min-h-0 overflow-y-auto grid gap-4 lg:grid-cols-[minmax(0,1.45fr)_minmax(300px,1fr)] items-start">

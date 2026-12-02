@@ -19,7 +19,7 @@ const CHOICES = [
   { level: 2, label: "🎓 Oui, difficile", hint: "seulement si la soirée l'inclut (au plus 1 sur N)", on: "bg-amber-300 text-amber-950", off: "bg-amber-50 text-amber-900 hover:bg-amber-100" },
 ];
 
-export function BlindReview({ review, setReview, songs, run, onClose, title }) {
+export function BlindReview({ review, setReview, songs, run, onClose, title, loading = false }) {
   const { keys, i } = review;
   const song = i < keys.length ? (songs || []).find((s) => s.key === keys[i]) : null;
   const [editing, setEditing] = useState(null);
@@ -63,8 +63,9 @@ export function BlindReview({ review, setReview, songs, run, onClose, title }) {
           </div>
         ) : !song ? (
           <div className="text-center py-10 space-y-3">
+            {loading ? <p className="text-sm text-gray-400">Chargement…</p> : <>
             <p className="text-sm text-gray-500">Cette chanson n'est plus dans la liste.</p>
-            <button onClick={() => go(1)} className="text-sm font-bold bg-gray-100 px-4 py-2 rounded-full">Suivante →</button>
+            <button onClick={() => go(1)} className="text-sm font-bold bg-gray-100 px-4 py-2 rounded-full">Suivante →</button></>}
           </div>
         ) : (
           <div className="flex-1 min-h-0 overflow-y-auto grid gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(300px,1fr)] items-start">
