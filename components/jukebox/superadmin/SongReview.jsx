@@ -62,6 +62,9 @@ export function SongReview({ review, setReview, songs, run, changeRun, call, bus
     validateClip: () => { if (song && canClipCopy) runR({ action: "validateWithClip", key: song.key }); go(1); },
     validate: () => { if (song && !song.missing && song.videoId) runR({ action: "validateSong", key: song.key, validated: true }); go(1); },
     noClip: () => { if (song && clipInfo.canNoClip) runR({ action: "noClip", key: song.key }); go(1); },
+    // « pas de clip » avec un clip proposé (contre-vérification, soirée) : garder la décision ou adopter
+    keepNoClip: () => { (song?.proposals || []).forEach((c) => runR({ action: "changeReject", id: c.id })); go(1); },
+    adoptNext: () => { const c = song?.proposals?.[0]; if (c) runR({ action: "changeAccept", id: c.id }); go(1); },
     lyrics: () => song && runR({ action: "lyricsSong", key: song.key, lyrics: !song.lyrics }),
     fix: () => song && onFix(song),
     text: () => song && setEditing("title"),
@@ -203,6 +206,18 @@ export function SongReview({ review, setReview, songs, run, changeRun, call, bus
               <div className="flex gap-2">
                 <button onClick={act.prev} disabled={i === 0} title="Précédent" className="text-sm font-bold bg-gray-100 px-3 py-3 rounded-2xl disabled:opacity-40">←</button>
                 <button onClick={act.next} className="text-sm font-bold bg-gray-100 px-3 py-3 rounded-2xl whitespace-nowrap">Passer</button>
+                {song.mode === "clip" && song.noClip && song.proposals?.length ? (
+                  <>
+                    <button onClick={act.keepNoClip} title="Le clip proposé n'est pas le bon : on garde « pas de clip » (la version paroles passe en soirée clip)"
+                      className="text-sm font-bold text-gray-700 bg-gray-200 hover:bg-gray-300 px-3 py-3 rounded-2xl whitespace-nowrap">
+                      🚫 Garder « pas de clip »
+                    </button>
+                    <button onClick={act.adoptNext} title="Adopter le clip proposé, validé, pour toutes les soirées"
+                      className="flex-1 text-sm font-bold text-white bg-green-600 hover:bg-green-700 px-3 py-3 rounded-2xl whitespace-nowrap">
+                      ✓ Adopter le clip et suivant
+                    </button>
+                  </>
+                ) : (<>
                 {song.mode === "clip" && (
                   <button onClick={act.noClip} disabled={!clipInfo.canNoClip || song.noClip}
                     title={clipInfo.canNoClip ? "Aucune vidéo convenable : la version paroles passera en soirée clip" : "Validez d'abord la version paroles : c'est elle qui passera à la place du clip"}
@@ -214,6 +229,7 @@ export function SongReview({ review, setReview, songs, run, changeRun, call, bus
                   className="flex-1 text-sm font-bold text-white bg-green-600 hover:bg-green-700 px-3 py-3 rounded-2xl disabled:opacity-40 whitespace-nowrap">
                   ✓ Valider et suivant
                 </button>
+                </>)}
               </div>
               {canClipCopy && (
                 <button onClick={act.validateClip} title="Pas de clip à chercher : cette vidéo (sans paroles affichées) sert aussi de version Clip, validée. Rognage réglable séparément pour chaque version."
@@ -264,7 +280,7 @@ export function ChangeInfo({ song, run, onCompare, onPreview, compare }) {
           {onCompare && <button onClick={onCompare} className="font-bold text-orange-800 underline">comparer</button>}
           <button onClick={() => run({ action: "changeAccept", id: c.id }, "Adopter la vidéo proposée pour toutes les soirées ? (elle sera marquée validée)")}
             className="font-bold bg-green-600 text-white px-2.5 py-1 rounded-lg">✓ Adopter</button>
-          <button onClick={() => run({ action: "changeReject", id: c.id })} className="font-bold bg-white border border-gray-200 px-2.5 py-1 rounded-lg">✕ Garder l'actuelle</button>
+          <button onClick={() => run({ action: "changeReject", id: c.id })} className="font-bold bg-white border border-gray-200 px-2.5 py-1 rounded-lg">{song.noClip ? "🚫 Garder « pas de clip »" : "✕ Garder l'actuelle"}</button>
         </div>
       ))}
       {last && (
