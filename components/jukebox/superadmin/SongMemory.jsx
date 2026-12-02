@@ -144,8 +144,8 @@ export function SongMemory({ call, total, proposals = 0, focus, focusReview, enr
     }, 1500);
   }, []);
   useEffect(() => () => clearTimeout(countsTimer.current), []);
-  // après une action : compteurs « à valider » ajustés tout de suite, relus une fois
-  // l'activité calmée (1 min sans action) — chaque relecture parcourt le catalogue (egress Supabase)
+  // après une action : compteurs « à valider » ajustés tout de suite, relus 3 s après
+  // la dernière action (comptés par la base, SQL v49 : relecture légère)
   const laterTimer = useRef(null);
   useEffect(() => () => clearTimeout(laterTimer.current), []);
   const countsAfter = (body, row) => {
@@ -156,7 +156,7 @@ export function SongMemory({ call, total, proposals = 0, focus, focusReview, enr
     else if (body.action === "validateSong" && !body.validated && row?.validated && !row.missing) d = 1;
     if (d) setCounts((c) => ({ ...c, todo: Math.max(0, (c.todo || 0) + d), ...(row.suspect?.length ? { suspect: Math.max(0, (c.suspect || 0) + d) } : {}) }));
     clearTimeout(laterTimer.current);
-    laterTimer.current = setTimeout(loadCounts, 60e3);
+    laterTimer.current = setTimeout(loadCounts, 3e3);
   };
 
   const lastAct = useRef(0); // liste relue avant la dernière action : périmée
