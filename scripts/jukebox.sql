@@ -885,3 +885,239 @@ alter table public.jukebox_misses
   enable row level security;
 grant all on public.jukebox_misses
   to service_role;
+
+-- v48 (03/12/2026) : compteurs fiables et
+-- lectures légères (côté base).
+-- 1. écoutes / zappés / J'aime d'une vidéo : en
+-- une seule opération (plus d'appel perdu).
+create or replace function public.jukebox_work_bump(
+  p_video text, p_plays int, p_skips int,
+  p_likes int, p_audience int, p_passes int)
+returns void language sql
+set search_path = public as $$
+  update public.jukebox_works set
+    plays = coalesce(plays, 0) + p_plays,
+    skips = skips + p_skips,
+    likes = likes + p_likes,
+    like_audience = like_audience + p_audience,
+    like_passes = like_passes + p_passes
+  where id in (select work_id
+    from public.jukebox_versions
+    where video_id = p_video);
+$$;
+
+-- 2. quota YouTube du jour : ajout verrouillé ;
+-- renvoie le compteur de la veille au changement
+-- de jour (archivé par l'app).
+create or replace function public.jukebox_yt_bump(
+  p_day text, p_units int,
+  p_searches int, p_videos int)
+returns text language plpgsql
+set search_path = public as $$
+declare
+  old text;
+  o jsonb;
+  same boolean;
+begin
+  insert into public.jukebox_config (key, value)
+    values ('yt_usage', '{}')
+    on conflict (key) do nothing;
+  select value into old
+    from public.jukebox_config
+    where key = 'yt_usage' for update;
+  begin
+    o := coalesce(nullif(old, '')::jsonb, '{}');
+  exception when others then
+    o := '{}';
+  end;
+  same := (o->>'day') = p_day;
+  update public.jukebox_config set value =
+    jsonb_build_object(
+      'day', p_day,
+      'units', p_units + case when same
+        then coalesce((o->>'units')::int, 0) else 0 end,
+      'searches', p_searches + case when same
+        then coalesce((o->>'searches')::int, 0) else 0 end,
+      'videos', p_videos + case when same
+        then coalesce((o->>'videos')::int, 0) else 0 end
+    )::text
+    where key = 'yt_usage';
+  return case when same or o->>'day' is null
+    then null else old end;
+end $$;
+
+-- 3. titre demandé sans vidéo : +1 en une opération.
+create or replace function public.jukebox_miss_bump(
+  p_id bigint, p_artist text, p_title text,
+  p_duration int, p_mode text, p_reason text,
+  p_session text)
+returns void language sql
+set search_path = public as $$
+  insert into public.jukebox_misses as m
+    (deezer_id, artist, title, duration,
+     mode, reason, last_session)
+  values (p_id, p_artist, p_title, p_duration,
+     p_mode, p_reason, p_session)
+  on conflict (deezer_id) do update set
+    count = m.count + 1,
+    artist = excluded.artist,
+    title = excluded.title,
+    duration = excluded.duration,
+    mode = excluded.mode,
+    reason = excluded.reason,
+    last_session = excluded.last_session,
+    last_at = now(),
+    status = case when m.status = 'queued'
+      then 'queued' else 'open' end;
+$$;
+
+-- 4. compteurs des soirées (joués, en attente,
+-- dernier titre) calculés par la base : une ligne
+-- par soirée au lieu de tous les titres.
+create or replace function public.jukebox_session_stats()
+returns table (session_id uuid, played int,
+  queued int, last_at timestamptz)
+language sql stable
+set search_path = public as $$
+  select t.session_id,
+    (count(*) filter (where t.status
+      not in ('queued', 'removed')))::int,
+    (count(*) filter (where t.status
+      = 'queued'))::int,
+    greatest(max(t.created_at), max(t.played_at))
+  from public.jukebox_tracks t
+  group by t.session_id;
+$$;
+
+-- 5. couverture du catalogue en une requête.
+create or replace function public.jukebox_coverage()
+returns jsonb language sql stable
+set search_path = public as $$
+  select jsonb_build_object(
+    'songs', (select count(*)
+      from public.jukebox_works),
+    'year', (select count(*)
+      from public.jukebox_works
+      where year is not null),
+    'lang', (select count(*)
+      from public.jukebox_works
+      where fr is not null),
+    'validated', (select count(distinct work_id)
+      from public.jukebox_versions
+      where kind = 'normal' and validated
+        and video_id is not null
+        and not missing),
+    'clip', (select count(distinct work_id)
+      from public.jukebox_versions
+      where kind = 'clip' and validated
+        and video_id is not null
+        and not missing),
+    'noClip', (select count(distinct work_id)
+      from public.jukebox_versions
+      where kind = 'clip' and no_clip),
+    'decades', (select coalesce(
+        jsonb_object_agg(d, p), '{}')
+      from (select coalesce(
+          ((year / 10) * 10)::text, '?') d,
+          sum(plays)::int p
+        from public.jukebox_works
+        where plays > 0 group by 1) x),
+    'langs', (select jsonb_build_object(
+        'fr', coalesce(sum(plays)
+          filter (where fr), 0),
+        'intl', coalesce(sum(plays)
+          filter (where fr = false), 0),
+        'unknown', coalesce(sum(plays)
+          filter (where fr is null), 0))
+      from public.jukebox_works
+      where plays > 0)
+  );
+$$;
+
+-- 6. blind test : réponses cumulées par chanson
+-- (gardées même si les scores sont remis à zéro
+-- ou la soirée supprimée), tenues par la base.
+alter table public.jukebox_works
+  add column if not exists blind_n int
+    not null default 0;
+alter table public.jukebox_works
+  add column if not exists blind_found int
+    not null default 0;
+
+create or replace function public.jukebox_answer_count()
+returns trigger language plpgsql
+set search_path = public as $$
+declare
+  dn int := 0;
+  df int := 0;
+  vid text;
+begin
+  if tg_op = 'INSERT' then
+    dn := 1;
+    df := case when new.artist_ok or new.title_ok
+      then 1 else 0 end;
+  else
+    df := (case when new.artist_ok or new.title_ok
+      then 1 else 0 end)
+      - (case when old.artist_ok or old.title_ok
+      then 1 else 0 end);
+  end if;
+  if dn = 0 and df = 0 then return null; end if;
+  select video_id into vid
+    from public.jukebox_tracks
+    where id = new.track_id;
+  if vid is null then return null; end if;
+  update public.jukebox_works set
+    blind_n = blind_n + dn,
+    blind_found = blind_found + df
+  where id in (select work_id
+    from public.jukebox_versions
+    where video_id = vid
+      and kind in ('normal', 'clip'));
+  return null;
+end $$;
+
+drop trigger if exists jukebox_answers_count
+  on public.jukebox_answers;
+create trigger jukebox_answers_count
+  after insert or update on public.jukebox_answers
+  for each row
+  execute function public.jukebox_answer_count();
+
+-- reprise des réponses encore présentes (une fois)
+update public.jukebox_works w set
+  blind_n = s.n, blind_found = s.f
+from (
+  select v.work_id, count(*)::int n,
+    (count(*) filter (where a.artist_ok
+      or a.title_ok))::int f
+  from public.jukebox_answers a
+  join public.jukebox_tracks t
+    on t.id = a.track_id
+  join (select distinct work_id, video_id
+    from public.jukebox_versions
+    where kind in ('normal', 'clip')
+      and video_id is not null) v
+    on v.video_id = t.video_id
+  group by v.work_id
+) s
+where w.id = s.work_id;
+
+-- fonctions : serveur seulement
+revoke all on function public.jukebox_work_bump(text, int, int, int, int, int)
+  from public, anon, authenticated;
+revoke all on function public.jukebox_yt_bump(text, int, int, int)
+  from public, anon, authenticated;
+revoke all on function public.jukebox_miss_bump(bigint, text, text, int, text, text, text)
+  from public, anon, authenticated;
+revoke all on function public.jukebox_session_stats()
+  from public, anon, authenticated;
+revoke all on function public.jukebox_coverage()
+  from public, anon, authenticated;
+revoke all on function public.jukebox_answer_count()
+  from public, anon, authenticated;
+grant execute on function public.jukebox_work_bump(text, int, int, int, int, int) to service_role;
+grant execute on function public.jukebox_yt_bump(text, int, int, int) to service_role;
+grant execute on function public.jukebox_miss_bump(bigint, text, text, int, text, text, text) to service_role;
+grant execute on function public.jukebox_session_stats() to service_role;
+grant execute on function public.jukebox_coverage() to service_role;
