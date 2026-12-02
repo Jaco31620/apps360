@@ -35,6 +35,7 @@
         "Ami invisible",
         "Respiration",
         "Timer",
+        "Rappels",
         "Divers"
       ],
       "problemMatcher": []
@@ -133,6 +134,21 @@
       "label": "Timer",
       "type": "shell",
       "command": "bash scripts/claude-session.sh \"Timer\"",
+      "icon": {
+        "id": "sparkle"
+      },
+      "presentation": {
+        "reveal": "silent",
+        "panel": "dedicated",
+        "focus": false,
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Rappels",
+      "type": "shell",
+      "command": "bash scripts/claude-session.sh \"Rappels\"",
       "icon": {
         "id": "sparkle"
       },
