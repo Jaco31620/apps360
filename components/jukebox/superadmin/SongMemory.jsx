@@ -5,7 +5,7 @@ import { VideoPreview, PreviewThumb } from "../Controls";
 import { SEARCH_MODES, formatDuration } from "@/lib/jukebox";
 import { DECADES, decadeLabel } from "@/lib/jukeboxBlind";
 import { FR_NEXT, MODE_TAG, MODE_ICON, modeLabel, SearchInput, VersionLabel, SOURCE, Provenance } from "./shared";
-import { VideoTitle, SongName, SongTextForm, BlindTag, BlindStat, YearSuggest } from "./SongParts";
+import { VideoTitle, SongName, SongTextForm, BlindTag, BlindStat, YearSuggest, YearBadge } from "./SongParts";
 import { Backup } from "./Backup";
 import { SongVideoChooser, SongReview, ChangeInfo, SongTitleChooser, ReportInfo } from "./SongReview";
 import { BlindReview } from "./BlindReview";
@@ -34,7 +34,7 @@ function applySong(list, body) {
     case "trimVideo": return list.map((s) => (s.videoId === body.videoId && (!body.kind || s.mode === body.kind) ? { ...s, start: body.start || 0, end: body.end ?? null, trimKind: body.kind || null } : s)); // rognage propre à la version
     case "songMeta": return list.map((s) => (s.key.split(":")[1] !== id ? s : {
       ...s, enriched: true,
-      ...("year" in body ? { year: parseInt(body.year, 10) || null, yearSuggest: null, yearSuggestSrc: "manual" } : {}),
+      ...("year" in body ? { year: parseInt(body.year, 10) || null, yearSuggest: null, yearSuggestSrc: body.year === "" ? null : "manual" } : {}),
       ...("fr" in body ? { fr: body.fr } : {}),
     }));
     default: return list;
@@ -78,7 +78,7 @@ const QUEUES = [
   { id: "blindq", label: "🕵️ Blind test à décider", blind: true, help: "Chansons dont la place au blind test n'est pas encore décidée : pas au blind, oui, ou oui difficile. Les « oui » d'avant (déjà joués en soirée) d'abord, à confirmer. Une décision, et la chanson suivante." },
   { id: "rerank", label: "📊 Blind à reclasser", blind: true, help: "D'après les réponses des invités reçues depuis votre décision (au moins 8) : difficulté normale mais trouvé par moins d'1 joueur sur 4, ou difficile mais trouvé par 7 sur 10 ou plus. Reclassez, ou gardez : seules les réponses suivantes compteront." },
   { id: "yearq", label: "📅 Années à vérifier", list: true, help: "L'année trouvée vient parfois d'une réédition (remaster, compilation) : la vérification a trouvé une sortie plus ancienne. Acceptez-la (✓), gardez l'année actuelle (✕, plus reproposée), ou cliquez l'année pour en taper une autre." },
-  { id: "meta", label: "📅 Année ou langue manquante", help: "Chansons enrichies sans année ou sans langue trouvée (filtres du blind test et du catalogue invités) : cliquez l'année ou la langue pour la renseigner. Année introuvable : cliquez-la et laissez vide (« année inconnue ») : la chanson sort de la file." },
+  { id: "meta", label: "📅 Année ou langue manquante", help: "Chansons enrichies sans année ou sans langue trouvée (filtres du blind test et du catalogue invités) : cliquez l'année ou la langue pour la renseigner. Année introuvable : cliquez-la puis ❓ Inconnue : la chanson sort de la file." },
 ];
 const VERSION_FILTERS = [["all", "Toutes les vidéos"], ["todo", "Vidéos à vérifier"], ["ok", "Vidéos validées"], ["noclip", "🚫 Pas de clip"], ["lyrics", "📝 Avec paroles"], ["missing", "⚠️ Vidéos disparues"]];
 const BLIND_FILTERS = [["", "Blind test : tous"], ["undecided", "🕵️ À décider"], ["yes", "🕵️ Oui"], ["hard", "🎓 Difficile"], ["no", "Pas au blind"]];
@@ -292,10 +292,6 @@ export function SongMemory({ call, total, proposals = 0, focus, enrich, night, b
       onChanged?.();
     } catch (e) { alert(e.message); } finally { setChecking(false); }
   };
-  const editYear = (s) => {
-    const v = prompt(`Année de sortie de « ${s.label} » (laisser vide : année inconnue, décidé)`, s.year || "");
-    if (v !== null) run({ action: "songMeta", key: s.key, year: v.trim() });
-  };
 
   return (
     <div className="bg-white rounded-2xl border border-purple-100">
@@ -449,10 +445,10 @@ export function SongMemory({ call, total, proposals = 0, focus, enrich, night, b
           {err && <p className="text-sm text-red-600">{err}</p>}
           {review?.blind && (
             <BlindReview review={review} setReview={setReview} title={review.title} songs={[...(songs || []), ...extra.filter((e) => !songs?.some((s) => s.key === e.key))]}
-              run={run} editYear={editYear} onClose={() => { setReview(null); load(); }} />
+              run={run} onClose={() => { setReview(null); load(); }} />
           )}
           {review && !review.blind && (
-            <SongReview review={review} setReview={setReview} songs={[...(songs || []), ...extra.filter((e) => !songs?.some((s) => s.key === e.key))]} run={run} changeRun={changeRun} call={call} editYear={editYear}
+            <SongReview review={review} setReview={setReview} songs={[...(songs || []), ...extra.filter((e) => !songs?.some((s) => s.key === e.key))]} run={run} changeRun={changeRun} call={call}
               busy={!!(fixing || retitling)} onFix={setFixing} onRetitle={setRetitling} onClose={() => { setReview(null); load(); }} />
           )}
           {retitling && <SongTitleChooser song={retitling} call={call} onClose={() => setRetitling(null)}
@@ -538,10 +534,7 @@ export function SongMemory({ call, total, proposals = 0, focus, enrich, night, b
                           <SongName song={head} onArtist={(a) => { setQ(a); setStatus("all"); }} onTitle={() => setRetitling(head)} onEdit={() => setEditing(head.key)} />
                         )}
                         <div className="flex flex-wrap items-center gap-1.5 mt-1">
-                          <button onClick={() => editYear(head)} title="Année de sortie (cliquer pour corriger)"
-                            className={`text-[11px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap ${head.year ? "bg-indigo-100 text-indigo-700" : "bg-gray-100 text-gray-400"}`}>
-                            {head.year || (head.yearSuggestSrc === "manual" ? "année inconnue" : head.enriched ? "année ?" : "…")}
-                          </button>
+                          <YearBadge song={head} run={run} className="text-[11px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap" />
                           <YearSuggest song={head} run={run} lookup />
                           <button onClick={() => run({ action: "songMeta", key: head.key, fr: FR_NEXT[String(head.fr)] })}
                             title="Langue (cliquer : français → international → inconnue)"

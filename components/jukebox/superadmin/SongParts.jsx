@@ -165,3 +165,39 @@ export function YearSuggest({ song, run, className = "", lookup = false }) {
     </span>
   );
 }
+
+/* Année de sortie : badge, et au clic un petit éditeur juste en dessous
+ * (année tapée, « Inconnue » décidée, ou vidée : pas encore décidée). À
+ * placer dans une rangée flex-wrap. */
+export function YearBadge({ song, run, className = "" }) {
+  const [open, setOpen] = useState(false);
+  const [v, setV] = useState("");
+  const max = new Date().getFullYear() + 1;
+  const n = parseInt(v, 10);
+  const bad = v.trim() !== "" && !(/^\d{4}$/.test(v.trim()) && n >= 1900 && n <= max);
+  const unknown = !song.year && song.yearSuggestSrc === "manual";
+  const save = (year) => { setOpen(false); run({ action: "songMeta", key: song.key, year }); };
+  const toggle = () => { setV(song.year ? String(song.year) : ""); setOpen((o) => !o); };
+  return (
+    <>
+      <button type="button" onClick={toggle} title="Année de sortie (cliquer pour corriger)"
+        className={`${className} ${song.year ? "bg-indigo-100 text-indigo-700" : unknown ? "bg-gray-200 text-gray-600" : "bg-gray-100 text-gray-400"}`}>
+        {song.year || (unknown ? "année inconnue" : song.enriched ? "année ?" : "…")}
+      </button>
+      {open && (
+        <form onSubmit={(e) => { e.preventDefault(); if (!bad) save(v.trim()); }} onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); }}
+          className="basis-full flex flex-wrap items-center gap-2 bg-indigo-50 rounded-xl px-3 py-2 text-xs">
+          <label className="flex items-center gap-1.5 font-semibold text-gray-700">Année de sortie
+            <input autoFocus inputMode="numeric" maxLength={4} value={v} onChange={(e) => setV(e.target.value.replace(/\D/g, ""))} placeholder="aaaa"
+              className={`w-16 border-2 rounded-lg px-2 py-0.5 font-bold outline-none ${bad ? "border-red-400" : "border-gray-200 focus:border-indigo-500"}`} />
+          </label>
+          <button disabled={bad} className="font-bold bg-indigo-600 text-white px-3 py-1 rounded-full disabled:opacity-40">✓</button>
+          <button type="button" onClick={() => save("unknown")} title="Année introuvable : décidé, la chanson sort de « Année ou langue manquante »"
+            className="font-bold bg-gray-200 text-gray-700 px-3 py-1 rounded-full">❓ Inconnue</button>
+          <button type="button" onClick={() => setOpen(false)} className="underline text-gray-500">Annuler</button>
+          {bad && <span className="text-red-600">Une année entre 1900 et {max}.</span>}
+        </form>
+      )}
+    </>
+  );
+}

@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { VideoPreview } from "../Controls";
 import { formatDuration } from "@/lib/jukebox";
 import { FR_NEXT, modeLabel, MODE_ICON } from "./shared";
-import { SongName, SongTextForm, blindLevel, YearSuggest } from "./SongParts";
+import { SongName, SongTextForm, blindLevel, YearSuggest, YearBadge } from "./SongParts";
 import { backdropClose } from "@/lib/backdrop";
 import { FrFlag } from "../FrFlag";
 
@@ -19,7 +19,7 @@ const CHOICES = [
   { level: 2, label: "🎓 Oui, difficile", hint: "seulement si la soirée l'inclut (au plus 1 sur N)", on: "bg-amber-300 text-amber-950", off: "bg-amber-50 text-amber-900 hover:bg-amber-100" },
 ];
 
-export function BlindReview({ review, setReview, songs, run, editYear, onClose, title }) {
+export function BlindReview({ review, setReview, songs, run, onClose, title }) {
   const { keys, i } = review;
   const song = i < keys.length ? (songs || []).find((s) => s.key === keys[i]) : null;
   const [editing, setEditing] = useState(null);
@@ -86,8 +86,7 @@ export function BlindReview({ review, setReview, songs, run, editYear, onClose, 
                     onArtist={() => setEditing("artist")} onTitle={() => setEditing("title")} onEdit={() => setEditing("artist")} />
                 )}
                 <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
-                  <button onClick={() => editYear(song)} title="Année de sortie (cliquer pour corriger)"
-                    className={`${tag} ${song.year ? "bg-indigo-100 text-indigo-700" : "bg-gray-100 text-gray-400"}`}>{song.year || "année ?"}</button>
+                  <YearBadge song={song} run={run} className={tag} />
                   <YearSuggest song={song} run={run} lookup />
                   <button onClick={() => run({ action: "songMeta", key: song.key, fr: FR_NEXT[String(song.fr)] })} title="Langue (cliquer : français → international → inconnue)"
                     className={`${tag} ${song.fr === null ? "bg-gray-100 text-gray-400" : "bg-indigo-100 text-indigo-700"}`}>

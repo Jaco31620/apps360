@@ -5,7 +5,7 @@ import { VideoChooser, VideoPreview, PreviewThumb } from "../Controls";
 import TrimPlayer from "../TrimPlayer";
 import { formatDuration, REPORT_REASONS } from "@/lib/jukebox";
 import { fmtDate, FR_NEXT, MODE_TAG, modeLabel, MODE_ICON, Provenance } from "./shared";
-import { VideoTitle, SongName, SongTextForm, BlindTag, BlindStat, YearSuggest } from "./SongParts";
+import { VideoTitle, SongName, SongTextForm, BlindTag, BlindStat, YearSuggest, YearBadge } from "./SongParts";
 import { backdropClose } from "@/lib/backdrop";
 import { FrFlag } from "../FrFlag";
 import { sameArtist } from "@/lib/jukeboxBlind";
@@ -25,7 +25,7 @@ export function SongVideoChooser({ song, call, onClose, onDone }) {
  * passent par run() (effet immédiat sur la liste de la mémoire). */
 const REVIEW_START = 40;
 
-export function SongReview({ review, setReview, songs, run, changeRun, call, editYear, busy, onFix, onRetitle, onClose }) {
+export function SongReview({ review, setReview, songs, run, changeRun, call, busy, onFix, onRetitle, onClose }) {
   const [compare, setCompare] = useState(null); // vidéo proposée en aperçu (à la place de l'actuelle)
   const { keys, i } = review;
   const [editing, setEditing] = useState(null); // correction du texte : champ à éditer (artist | title)
@@ -172,10 +172,7 @@ export function SongReview({ review, setReview, songs, run, changeRun, call, edi
                     : song.validated
                     ? <span className={`${tag} bg-green-100 text-green-700`}>✓ Validé</span>
                     : <span className={`${tag} bg-gray-100 text-gray-500`}>À vérifier</span>}
-                  <button onClick={() => editYear(song)} title="Année de sortie (cliquer pour corriger)"
-                    className={`${tag} ${song.year ? "bg-indigo-100 text-indigo-700" : "bg-gray-100 text-gray-400"}`}>
-                    {song.year || (song.yearSuggestSrc === "manual" ? "année inconnue" : song.enriched ? "année ?" : "…")}
-                  </button>
+                  <YearBadge song={song} run={runR} className={tag} />
                   {clipInfo.same && <span className={`${tag} bg-amber-100 text-amber-800`} title="Cette vidéo est aussi celle de la version paroles">🔁 Même vidéo que la version paroles{clipInfo.paroles?.lyrics ? " (avec paroles)" : ""}</span>}
                   <YearSuggest song={song} run={runR} lookup />
                   <button onClick={() => run({ action: "songMeta", key: song.key, fr: FR_NEXT[String(song.fr)] })} title="Langue (cliquer : français → international → inconnue)"
