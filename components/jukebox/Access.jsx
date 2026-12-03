@@ -76,7 +76,7 @@ const ago = (t) => {
   return m < 2 ? "actif à l'instant" : m < 60 ? `actif il y a ${m} min` : m < 1440 ? `actif il y a ${Math.round(m / 60)} h` : `actif il y a ${Math.round(m / 1440)} j`;
 };
 
-/* Panneau « Accès régie » (onglet 📣 Inviter de la régie et de la télécommande). */
+/* Panneau « 🔑 Co-organisateurs » (onglet 📣 Inviter de la page Organiser) : code organisateur, appareils autorisés. */
 export function AccessPanel({ code, name }) {
   const [info, setInfo] = useState(null); // { regieCode, devices }
   const [error, setError] = useState("");
@@ -118,9 +118,10 @@ export function AccessPanel({ code, name }) {
 
   return (
     <div className="bg-white/5 rounded-2xl p-4 space-y-3 text-sm">
+      <p className="font-bold">🔑 Co-organisateurs <span className="block text-xs font-normal text-white/50">Pour piloter le jukebox à plusieurs, ou depuis un autre appareil.</span></p>
       <div className="flex items-end justify-between gap-3">
         <div>
-          <p className="text-xs font-bold uppercase tracking-wider text-white/40">🔑 Code organisateur</p>
+          <p className="text-xs font-bold uppercase tracking-wider text-white/40">Code organisateur</p>
           <p className="font-mono text-3xl font-black tracking-widest">{fmtRegieCode(info?.regieCode)}</p>
         </div>
         <button onClick={copyInvite} className="font-bold bg-fuchsia-600 hover:bg-fuchsia-700 rounded-full px-3 py-2 text-xs">

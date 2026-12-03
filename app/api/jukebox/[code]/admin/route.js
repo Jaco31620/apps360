@@ -64,7 +64,7 @@ import { isJukeboxSuper } from "@/lib/jukeboxAdmin";
 import { adminAccess, speakerAccess, screenIdOf, SPEAKER_ACTIONS, ensureRegieCode, listDevices, createJoinPass, revokeDevice, resetRegieCode } from "@/lib/jukeboxAccess";
 import { catalogOnly, markSongsChanged } from "@/lib/jukeboxServer";
 import { loadSession, publicSession, regieOptions, songAlternatives, findSongKey, rememberSong, ytVideo, REJECT_MESSAGES, YoutubeError } from "@/lib/jukeboxServer";
-import { MAX_NAME_LEN, MAX_LOGO_BYTES, normalizeMax, normalizeMode, normalizeTheme, HANDOFF_MS, PLAYER_ALIVE_MS } from "@/lib/jukebox";
+import { MAX_NAME_LEN, MAX_LOGO_BYTES, normalizeMax, normalizeMode, normalizeTheme, allowedModes, HANDOFF_MS, PLAYER_ALIVE_MS } from "@/lib/jukebox";
 import { normalizeBlind } from "@/lib/jukeboxBlind";
 import { proposeClip } from "@/lib/jukeboxClip";
 import { advanceTrack } from "@/lib/jukeboxAdvance";
@@ -155,6 +155,8 @@ async function POST_(req, { params }) {
         ev = { kind: "setting", data: { max: normalizeMax(body.max) } }; live = "session";
         break;
       case "searchMode":
+        if (!allowedModes(s.options?.features).includes(normalizeMode(body.mode)))
+          return Response.json({ error: "Cette version n'est pas proposée pour ce jukebox." }, { status: 403 });
         res = await update({ options: { ...(s.options || {}), searchMode: normalizeMode(body.mode) } });
         ev = { kind: "setting", data: { searchMode: normalizeMode(body.mode) } }; live = "session";
         break;

@@ -15,22 +15,32 @@ import { NoClipTag, ProposeClip } from "./ProposeClip";
 import { useBackClose } from "./useBackClose";
 import { PhotosSettings } from "./EcranPhotos";
 
-/* Réglages de la soirée, rangés par thème (soirée, invités, lecture, affichage). */
+/* Réglages du jukebox, rangés par thème (musique, invités, lecture, affichage). */
+// « 🎞️ Vidéos jouées » : ce que le jukebox va chercher et diffuser pour chaque titre proposé
+const MODE_HELP = {
+  normal: "Le jukebox cherche et diffuse les versions avec les paroles à l'écran, pour que tout le monde chante.",
+  clip: "Le jukebox diffuse les clips officiels (validés) ; sans clip validé, la version avec les paroles.",
+  karaoke: "Le jukebox cherche et diffuse les versions karaoké : la musique sans la voix, avec les paroles.",
+};
 export function Settings({ session, act }) {
   return (
     <>
-      <Group title="🎬 Soirée" first />
+      <Group title="🎬 Musique" first />
+      {/* versions autorisées par le super-admin : aucun choix s'il n'en reste qu'une */}
+      {(session.modes?.length ?? 2) > 1 && (
       <div className="space-y-1.5">
-        <span className="text-white/70">🎞️ Type de soirée</span>
+        <span className="text-white/70">🎞️ Vidéos jouées</span>
         <div className="flex bg-white/10 rounded-full p-0.5">
-          {pickModes(session.searchMode).map((m) => (
+          {pickModes(session.searchMode).filter((m) => !session.modes || session.modes.includes(m.id)).map((m) => (
             <button key={m.id} onClick={() => m.id !== session.searchMode && act("searchMode", { mode: m.id })}
               className={`flex-1 px-2 py-1 rounded-full font-bold ${m.id === session.searchMode ? "bg-fuchsia-600" : "text-white/60 hover:text-white"}`}>
               {m.label}
             </button>
           ))}
         </div>
+        <p className="text-xs text-white/40">{MODE_HELP[session.searchMode]}</p>
       </div>
+      )}
       {session.features?.search === false ? (
         <p className="text-xs text-white/60 px-1">🔒 Recherche libre fermée par l'administrateur : seulement les titres validés du catalogue, organisateur compris.</p>
       ) : <>

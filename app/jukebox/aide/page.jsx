@@ -179,7 +179,7 @@ export default function JukeboxHelp() {
               <p>Le Jukebox est proposé sur demande : sur <B>apps360.fr/jukebox</B>, <B>Créer un jukebox</B> puis <B>Pas encore de code d'activation ?</B> Vous recevez votre code par e-mail.</p>
             </Faq>
             <Faq q="Paroles, clip ou karaoké : quelle version diffuser ?">
-              <p>Dans la page Organiser (⚙️ Réglages, <B>Vidéos jouées</B>) : <B>Paroles</B> (par défaut) passe la vidéo qui affiche les paroles quand elle existe, pour que tout le monde chante ; <B>Clip</B> passe le clip officiel, plus visuel sur une grande télé ; <B>Karaoké</B> passe la version instrumentale avec les paroles.</p>
+              <p>Dans la page Organiser (⚙️ Réglages, <B>Vidéos jouées</B>) : <B>Paroles</B> (par défaut) passe la vidéo qui affiche les paroles quand elle existe, pour que tout le monde chante ; <B>Clip</B> passe le clip officiel, plus visuel sur une grande télé ; <B>Karaoké</B> passe la version instrumentale avec les paroles. Selon votre jukebox, certaines versions ne sont pas proposées (le choix n'apparaît pas s'il n'y en a qu'une).</p>
               <p>Le blind test utilise toujours la version paroles (sinon le clip) : une fois le titre trouvé, on chante.</p>
             </Faq>
             <Faq q="Jusqu'à quand mon jukebox est-il ouvert ?">

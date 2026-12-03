@@ -2,7 +2,7 @@
 /*
  * Jukebox — page « Organiser » (/jukebox/<code>/organiser), une seule pour le
  * téléphone et l'ordinateur (remplace la régie et la télécommande, dont les
- * adresses y renvoient). Mêmes onglets partout : 🎵 File · ⚙️ Réglages ·
+ * adresses y renvoient). Mêmes onglets partout : 🎵 Musique · ⚙️ Réglages ·
  * (🕵️ Blind) · 📣 Inviter — en bas de l'écran sur téléphone, à droite de la
  * vidéo sur ordinateur.
  * Lecteur : l'appareil peut jouer la musique lui-même (moteur partagé avec
@@ -73,7 +73,7 @@ export default function Organiser({ code }) {
   const [tab, setTab] = useState("queue"); // onglet (retenu par appareil)
   useEffect(() => { try { const t = localStorage.getItem("jukebox:orgTab"); if (t) setTab(t); } catch (e) { /* ignoré */ } }, []);
   const chooseTab = (t) => { setTab(t); if (!device.wide) window.scrollTo(0, 0); try { localStorage.setItem("jukebox:orgTab", t); } catch (e) { /* ignoré */ } };
-  // retour du téléphone : ferme la fenêtre ouverte, ou revient à l'onglet File
+  // retour du téléphone : ferme la fenêtre ouverte, ou revient à l'onglet Musique
   useBackClose(bigQr, () => setBigQr(false));
   useBackClose(historyOpen, () => setHistoryOpen(false));
   useBackClose(tvOpen, () => setTvOpen(false));
@@ -200,7 +200,7 @@ export default function Organiser({ code }) {
     act("playnow", { id: t.id });
   };
   const takeSound = () => (!playerSeen || confirm(`Faire jouer la musique sur cet appareil ?\n${ownerName === "la télé" ? "La télé" : ownerKind === "screen" ? "L'écran" : "L'autre appareil"} s'arrêtera de la jouer.`)) && start();
-  // 📡 écrans ouverts : sous le lecteur (onglet File) et en tête de l'onglet Diffuser
+  // 📡 écrans ouverts : sous le lecteur (onglet Musique) et en tête de l'onglet Diffuser
   const screensPanel = (
     <ScreensPanel screens={screens} nameOf={screenName} busy={local || playerSeen}
       onSound={(x) => act("handoff", { to: "screen", screen: x.id }, true)}
@@ -214,7 +214,7 @@ export default function Organiser({ code }) {
     : <><PlayPauseButton playing={remotePlaying} onClick={remoteToggle} disabled={!now} /><SkipButton onClick={skip} disabled={!now} /></>;
 
   const tabs = [
-    { id: "queue", icon: "🎵", label: `File${queue.length ? ` · ${queue.length}` : ""}` },
+    { id: "queue", icon: "🎵", label: "Musique", badge: queue.length },
     { id: "settings", icon: "⚙️", label: "Réglages" },
     ...(session.blindSettings ? [{ id: "blind", icon: "🕵️", label: "Blind", dot: session.blindSettings.on }] : []),
     { id: "invite", icon: "📣", label: "Inviter" },
@@ -289,11 +289,12 @@ export default function Organiser({ code }) {
       {/* aucun lecteur (sur téléphone qui ne joue pas) : comment faire jouer la musique */}
       {!local && !playerSeen && !(canPlay && device.wide) && (
         <div className="bg-fuchsia-500/10 border border-fuchsia-400/30 rounded-2xl p-4 space-y-3">
-          <p className="font-bold">🔊 Aucun lecteur pour l'instant</p>
-          <p className="text-sm text-white/60">La musique est jouée par une télé ou un ordinateur ; cette page les pilote.</p>
-          <button onClick={() => setTvOpen(true)} className="w-full font-bold bg-fuchsia-600 hover:bg-fuchsia-700 rounded-full py-3">📺 Connecter une télé</button>
-          {canPlay && <button onClick={start} disabled={!ready} className="w-full font-bold bg-white/10 disabled:opacity-40 rounded-full py-2.5 text-sm">🔊 Jouer la musique sur {device.phone ? "ce téléphone" : "cet appareil"}</button>}
-          <button onClick={() => setPcHelp((v) => !v)} className="w-full font-bold bg-white/10 rounded-full py-2 text-sm">💻 Utiliser un ordinateur</button>
+          <p className="font-bold">🔊 Où jouer la musique ?</p>
+          <p className="text-sm text-white/60">Choisissez l'appareil branché au son ; cette page devient sa télécommande.</p>
+          {canPlay && <button onClick={start} disabled={!ready} className="w-full font-bold bg-fuchsia-600 hover:bg-fuchsia-700 disabled:opacity-40 rounded-full py-3">{device.phone ? "📱 Sur ce téléphone" : "💻 Sur cet appareil"}</button>}
+          <button onClick={() => chooseTab("diffuse")} className="w-full font-bold bg-white/10 hover:bg-white/20 rounded-full py-2.5 text-sm">📡 Sur un écran (ordinateur, télé…)</button>
+          <button onClick={() => setTvOpen(true)} className="w-full font-bold bg-white/10 hover:bg-white/20 rounded-full py-2.5 text-sm">📺 Sur une télé connectée (apps360.fr/tv)</button>
+          <button onClick={() => setPcHelp((v) => !v)} className="w-full font-bold bg-white/10 hover:bg-white/20 rounded-full py-2.5 text-sm">💻 Sur un ordinateur branché à la sono</button>
           {pcHelp && <p className="text-sm text-white/70">Sur l'ordinateur branché à la sono, ouvrez <b className="text-white break-all">{`${joinUrl}/organiser`.replace(/^https?:\/\//, "")}</b> puis tapez le code organisateur (onglet 📣 Inviter).</p>}
         </div>
       )}
@@ -329,19 +330,25 @@ export default function Organiser({ code }) {
       )}
     </div>
   );
-  const settingsTab = <section className="bg-white/5 rounded-2xl p-4 space-y-3 text-sm"><Settings session={session} act={act} /></section>;
+  const settingsTab = (
+    <div className="space-y-4 text-sm">
+      <section className="bg-white/5 rounded-2xl p-4 space-y-3"><Settings session={session} act={act} /></section>
+      {/* zone « danger » : rien à voir avec les invités, d'où sa place ici (et plus dans 📣 Inviter) */}
+      <section className="border border-red-500/30 rounded-2xl p-4 space-y-2">
+        <p className="text-xs font-bold uppercase tracking-wider text-red-300/80">⚠️ Attention</p>
+        <button onClick={() => confirm("Vider la file et arrêter le titre en cours ?") && act("reset")} className="w-full font-bold bg-white/10 hover:bg-white/20 rounded-full py-2">🧹 Vider la file</button>
+        <button onClick={async () => {
+          if (!confirm("Supprimer définitivement ce jukebox ?\n\nLa file, l'historique et les réglages seront perdus.")) return;
+          if (await act("delete")) { forgetParty(code); router.push("/jukebox"); }
+        }} className="w-full font-bold text-red-300 border border-red-500/40 hover:bg-red-500/15 rounded-full py-2">🗑️ Supprimer le jukebox</button>
+      </section>
+    </div>
+  );
   const blindTab = session.blindSettings && <BlindPanel settings={session.blindSettings} blind={data.blind} now={now} act={act} controls={controls} />;
   const inviteTab = (
     <div className="space-y-4 text-sm">
       <GuestShare code={code} name={session.name} endsAt={session.endsAt} onQr={() => setBigQr(true)} />
       <AccessPanel code={code} name={session.name} />
-      <button onClick={() => confirm("Vider la file et arrêter le titre en cours ?") && act("reset")} className="w-full font-bold bg-white/10 hover:bg-white/20 rounded-full py-2">🧹 Vider la file</button>
-      <div className="pt-3 border-t border-red-500/30">
-        <button onClick={async () => {
-          if (!confirm("Supprimer définitivement ce jukebox ?\n\nLa file, l'historique et les réglages seront perdus.")) return;
-          if (await act("delete")) { forgetParty(code); router.push("/jukebox"); }
-        }} className="w-full font-bold text-red-300 border border-red-500/40 hover:bg-red-500/15 rounded-full py-2">🗑️ Supprimer le jukebox</button>
-      </div>
     </div>
   );
   const diffuseTab = (
@@ -400,6 +407,7 @@ export default function Organiser({ code }) {
                 <button key={t.id} onClick={() => chooseTab(t.id)}
                   className={`relative flex-1 px-2 py-1.5 rounded-full font-bold whitespace-nowrap ${tabs.length > 4 ? "text-xs" : ""} ${shown === t.id ? "bg-white/15 text-white" : "text-white/50 hover:text-white"}`}>
                   {t.icon} {t.label}
+                  {t.badge > 0 && <span className="ml-1 text-[10px] font-black bg-fuchsia-600 text-white rounded-full px-1.5 py-0.5 tabular-nums">{t.badge}</span>}
                   {t.dot && <span className="absolute top-1 right-2 w-2 h-2 rounded-full bg-green-400" />}
                 </button>
               ))}
@@ -409,7 +417,7 @@ export default function Organiser({ code }) {
         </div>
       ) : (
         <main className="max-w-md mx-auto px-4 pt-4 pb-28 space-y-5">
-          {/* le lecteur reste monté sur tous les onglets (la musique continue) ; visible dans l'onglet File */}
+          {/* le lecteur reste monté sur tous les onglets (la musique continue) ; visible dans l'onglet Musique */}
           <div className={shown === "queue" && !guestView ? "" : local ? "h-0 overflow-hidden" : "hidden"}>{player}</div>
           {guestView ? null : tabContent}
         </main>
@@ -422,7 +430,10 @@ export default function Organiser({ code }) {
             {tabs.map((t) => (
               <button key={t.id} onClick={() => chooseTab(t.id)}
                 className={`relative flex-1 flex flex-col items-center gap-0.5 py-2.5 text-[11px] font-bold ${shown === t.id ? "text-fuchsia-300" : "text-white/50"}`}>
-                <span className="text-xl leading-none">{t.icon}</span>
+                <span className="relative text-xl leading-none">
+                  {t.icon}
+                  {t.badge > 0 && <span className="absolute -top-1.5 -right-3 min-w-[1.1rem] text-[10px] font-black leading-none bg-fuchsia-600 text-white rounded-full px-1 py-0.5 tabular-nums">{t.badge}</span>}
+                </span>
                 {t.label}
                 {t.dot && <span className="absolute top-2 right-[30%] w-2 h-2 rounded-full bg-green-400" />}
                 {shown === t.id && <span className="absolute top-0 inset-x-6 h-0.5 rounded-full bg-fuchsia-400" />}
