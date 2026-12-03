@@ -323,12 +323,13 @@ export default function Organiser({ code }) {
           }} />
       )}
       {/* son sur cet appareil ou sur l'ordinateur : le passer à la télé (jumelée en « Affichage + son ») */}
-      {now && (local || (playerSeen && pb?.player?.kind === "pc")) && (
+      {/* (écrans ouverts listés au-dessus : « 🔊 Le son ici » remplace ce bouton) */}
+      {now && !screens.length && (local || (playerSeen && pb?.player?.kind === "pc")) && (
         (local ? handoffAt > 0 : pb?.handoff && data.serverTime - pb.handoff.at < HANDOFF_MS)
           ? <p className="text-xs text-white/50">📺 Envoi du son à la télé…</p>
           : <button onClick={local ? sendToTv : () => act("handoff", { to: "tv" }, true)} className="text-sm font-semibold bg-white/10 hover:bg-white/20 rounded-full px-4 py-2">📺 Mettre le son sur la télé</button>
       )}
-      {local && handoffAt === -1 && (
+      {local && handoffAt === -1 && !screens.length && (
         <p className="text-xs text-amber-300" onClick={() => setHandoffAt(null)}>Aucune télé n'a repris le son. Elle doit ouvrir l'écran d'affichage et avoir été jumelée en « 🔊 Affichage + son » (📺 Connecter une télé). ✕</p>
       )}
     </section>

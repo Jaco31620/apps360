@@ -3,7 +3,7 @@
  * Jukebox — « Connecter une télé » (télécommande, régie) : scan du QR code
  * affiché par apps360.fr/tv avec l'appareil photo (BarcodeDetector du
  * navigateur, sinon jsQR), ou saisie du code télé affiché sous le QR. La télé
- * ouvre l'écran de la soirée, en affichage seul ou en mode son (elle joue la
+ * ouvre l'écran de la soirée, en affichage seul ou en mode son (sans accès organisateur, elle joue la
  * musique ; le jeton régie lui est transmis).
  * app="nuage" : même scan, écran d'affichage du nuage de mots (pas de son).
  * app="clicclac" : même scan, la télé ouvre l'écran live de l'album (pas de son).
@@ -20,8 +20,9 @@ const pairFrom = (text) => {
 };
 
 // beat : marque du lecteur « télé » qui joue le son (tvBeat) — en mode son,
-// la fenêtre se ferme d'elle-même dès qu'une télé a (re)pris le son.
-export const tvBeat = (pb) => (pb?.player?.kind === "tv" ? `${pb.player.id}:${pb.player.since}` : null);
+// la fenêtre se ferme d'elle-même dès qu'une télé a (re)pris le son (« screen » : télé jumelée
+// depuis le 03/12/2026, qui joue comme un écran « 📡 Diffuser », sans accès organisateur).
+export const tvBeat = (pb) => (["tv", "screen"].includes(pb?.player?.kind) ? `${pb.player.id}:${pb.player.since}` : null);
 
 export default function TvLink({ code, onClose, defaultSound = true, beat = null, app = "jukebox" }) {
   const mute = app !== "jukebox"; // Clic-Clac, Nuage : affichage seul

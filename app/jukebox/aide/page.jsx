@@ -108,10 +108,10 @@ export default function JukeboxHelp() {
           <ul className="space-y-2 list-disc pl-5">
             <li><B>Son sur la télé</B> : connectez la télé en <B>🔊 Affichage + son</B> (voir plus haut). La page Organiser affiche « Le son est joué par la télé » et ses boutons pilotent la télé.</li>
             <li><B>Son sur l'ordinateur</B> : sur la page Organiser de l'ordinateur, <B>🔊 Jouer la musique ici</B>. La télé continue d'afficher les clips, en muet.</li>
-            <li><B>Revenir sur la télé</B> : <B>📺 Mettre le son sur la télé</B>.</li>
+            <li><B>Revenir sur la télé</B> : dans la page Organiser, <B>📡 Écrans ouverts</B> → <B>🔊 Le son ici</B> sur la télé.</li>
             <li><B>Son sur n'importe quel écran</B> : ouvrez le lien <B>📡 Diffuser</B> (📣 Inviter) sur cet écran — ordinateur, télé, même chez quelqu'un d'autre. Il apparaît dans la page Organiser sous <B>📡 Écrans ouverts</B> : touchez <B>🔊 Le son ici</B>, votre téléphone devient la télécommande. Touchez le nom pour le renommer.</li>
           </ul>
-          <Tip>Pour que la télé puisse reprendre le son, elle doit avoir été connectée au moins une fois en « Affichage + son ».</Tip>
+          <Tip>La télé ne reçoit aucun accès organisateur : elle joue la musique, c'est tout. Rallumée (ou rouverte par « Reprendre » sur apps360.fr/tv), elle reprend le son si personne d'autre ne l'a pris entre-temps.</Tip>
         </Section>
 
         <Section id="telephone" icon="📱" title="Téléphone + enceinte">

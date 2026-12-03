@@ -3,7 +3,7 @@
  * Page ouverte par le téléphone qui a scanné le QR code de apps360.fr/tv :
  * choix de la soirée à afficher sur la télé (soirées de cet appareil, ou
  * code à 6 chiffres), puis du mode : affichage seul, ou affichage + son (la
- * télé joue la musique ; seulement depuis un appareil qui a l'accès régie,
+ * télé joue la musique, sans recevoir d'accès : son écran est désigné lecteur ; seulement depuis un appareil qui a l'accès régie,
  * le téléphone sert ensuite de télécommande).
  * Ou un album Clic-Clac : la télé affiche son écran live (diaporama), piloté
  * ensuite depuis la télécommande Clic-Clac de l'organisateur.

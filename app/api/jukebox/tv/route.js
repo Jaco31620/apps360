@@ -3,8 +3,11 @@
  * son identifiant de jumelage ; le téléphone qui le scanne choisit la soirée
  * (POST { id, code, token? }) ; la télé interroge (GET ?id=…&s=<secret>, l'id
  * étant l'empreinte du secret : seule la télé peut relire) et ouvre l'écran
- * d'affichage de la soirée. Avec le jeton régie (téléphone de la régie), la
- * télé passe en mode son : elle joue la musique. Rangé dans jukebox_config
+ * d'affichage de la soirée. Avec le jeton régie (téléphone de la régie, qui le prouve
+ * seulement : la télé ne reçoit AUCUN accès), la télé passe en mode son : en lisant le
+ * jumelage, elle donne l'identifiant de son écran « 📡 Diffuser » (&scr=, components/jukebox/
+ * screens.js) et le serveur la désigne comme lecteur (playback.handoff { to: "screen" },
+ * comme « 🔊 Le son ici » ; droits de lecteur seulement, voir speakerAccess). Rangé dans jukebox_config
  * (« tv:<id> »), effacé dès que la télé l'a lu ; ignoré après 10 minutes.
  * Clic-Clac : { app: "clicclac", code: <code album> } → la télé ouvre l'écran
  * live de l'album (affichage public, piloté depuis la télécommande Clic-Clac).
@@ -14,7 +17,8 @@
 import { createHash } from "crypto";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { loadSession } from "@/lib/jukeboxServer";
-import { adminAccess, createDevice } from "@/lib/jukeboxAccess";
+import { adminAccess } from "@/lib/jukeboxAccess";
+import { notify } from "@/lib/jukeboxLive";
 import { isValidCode } from "@/lib/jukebox";
 import { logEvent } from "@/lib/jukeboxEvents";
 import { loadAlbum } from "@/lib/clicclac/server";
@@ -42,7 +46,18 @@ async function GET_(req) {
   let v = null;
   try { v = JSON.parse(data.value); } catch (e) { /* valeur illisible */ }
   if (!v || Date.now() - v.at >= TTL) return Response.json({ code: null });
-  return Response.json({ code: v.code, token: v.token || null, app: v.app || "jukebox", name: v.name || "" });
+  // mode son : l'écran de cette télé devient le lecteur de la soirée (il prend le son en s'ouvrant)
+  const scr = url.searchParams.get("scr");
+  let sound = false;
+  if (v.sound && v.sid && /^[a-f0-9]{12}$/.test(String(scr || ""))) {
+    const sb = getSupabaseAdmin();
+    const { data: row } = await sb.from("jukebox_sessions").select("playback").eq("id", v.sid).maybeSingle();
+    const prev = row?.playback || null;
+    const { error } = await sb.from("jukebox_sessions")
+      .update({ playback: { ...(prev || {}), handoff: { to: "screen", id: scr, at: Date.now() }, v: (Number(prev?.v) || 0) + 1 } }).eq("id", v.sid);
+    if (!error) { sound = true; await notify(v.code, "playback"); }
+  }
+  return Response.json({ code: v.code, sound, app: v.app || "jukebox", name: v.name || "" });
 }
 
 async function POST_(req) {
@@ -82,20 +97,17 @@ async function POST_(req) {
   try {
     const s = await loadSession(code);
     if (!s) return Response.json({ error: "Soirée introuvable." }, { status: 404 });
-    // mode son : la télé devient un appareil autorisé, avec son propre jeton
-    let tvToken = null;
-    if (token) {
-      if (!(await adminAccess({ headers: new Headers({ "x-jukebox-admin": String(token) }) }, s)).ok)
-        return Response.json({ error: "Accès organisateur refusé." }, { status: 403 });
-      // anciennes télés jumelées qui ne se sont plus manifestées depuis 12 h : retirées (la liste ne s'allonge plus)
-      await getSupabaseAdmin().from("jukebox_devices").delete().eq("session_id", s.id).eq("label", "Télé (mode son)")
-        .lt("last_seen", new Date(Date.now() - 12 * 3600e3).toISOString());
-      tvToken = await createDevice(s.id, "Télé (mode son)");
-    }
+    // mode son : seul l'organisateur peut le demander (son jeton le prouve) ; la télé ne reçoit aucun accès
+    const sound = !!token;
+    if (sound && !(await adminAccess({ headers: new Headers({ "x-jukebox-admin": String(token) }) }, s)).ok)
+      return Response.json({ error: "Accès organisateur refusé." }, { status: 403 });
+    // anciennes télés jumelées avec un accès (avant le 03/12/2026) inactives depuis 12 h : retirées
+    if (sound) await getSupabaseAdmin().from("jukebox_devices").delete().eq("session_id", s.id).eq("label", "Télé (mode son)")
+      .lt("last_seen", new Date(Date.now() - 12 * 3600e3).toISOString());
     const { error } = await getSupabaseAdmin().from("jukebox_config")
-      .upsert({ key: `tv:${id}`, value: JSON.stringify({ code, name: s.name, at: Date.now(), ...(tvToken ? { token: tvToken } : {}) }) });
+      .upsert({ key: `tv:${id}`, value: JSON.stringify({ code, name: s.name, at: Date.now(), ...(sound ? { sound: true, sid: s.id } : {}) }) });
     if (error) throw error;
-    await logEvent(s.id, "tv_pair", null, { sound: tvToken ? "avec le son" : "affichage seul" });
+    await logEvent(s.id, "tv_pair", null, { sound: sound ? "avec le son" : "affichage seul" });
     return Response.json({ ok: true });
   } catch (e) {
     console.error("jukebox tv:", e);

@@ -13,6 +13,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { QRCodeSVG } from "qrcode.react";
 import { formatCode, setAdminToken, getAdminToken } from "@/components/jukebox/storage";
+import { screenIdentity, setSpeaker } from "@/components/jukebox/screens";
 import { APPS, loadRecents, remember, forget, rename, lookup, when } from "@/components/tv/recents";
 import { TV_PAIRED_KEY } from "@/lib/jukebox";
 import AppIcon from "@/components/AppIcon";
@@ -60,6 +61,9 @@ export default function TvPage() {
   const [px, setPx] = useState(16); // taille de base
   const secret = useRef("");
   const opening = useRef(false);
+  // 📡 identifiant de l'écran de cette télé : donné au serveur à la lecture du jumelage « avec le son »
+  const screenId = useRef(null);
+  useEffect(() => { screenIdentity().then((x) => { screenId.current = x?.id || null; }); }, []);
 
   useEffect(() => {
     let sec = "";
@@ -111,10 +115,13 @@ export default function TvPage() {
     const check = async () => {
       if (document.hidden) return;
       try {
-        const d = await (await fetch(`/api/jukebox/tv?id=${pair}&s=${secret.current}`, { cache: "no-store" })).json();
+        const scr = screenId.current ? `&scr=${screenId.current}` : "";
+        const d = await (await fetch(`/api/jukebox/tv?id=${pair}&s=${secret.current}${scr}`, { cache: "no-store" })).json();
         if (!d.code || !APPS[d.app]) return;
-        if (d.token) setAdminToken(d.code, d.token); // mode son : la télé devient le lecteur de la soirée
-        go({ app: d.app, code: d.code, name: d.name || "", sound: !!d.token }, true); // choix fait sur le téléphone : la télé prend le son
+        if (d.token) setAdminToken(d.code, d.token); // ancien serveur (avant le 03/12/2026) : jeton du mode son
+        // mode son : l'écran de la télé a été désigné lecteur de la soirée (sans aucun accès organisateur)
+        if (d.sound) setSpeaker(d.code, true);
+        go({ app: d.app, code: d.code, name: d.name || "", sound: !!(d.token || d.sound) }, true); // choix fait sur le téléphone : la télé prend le son
       } catch (e) { /* réseau : on retentera */ }
     };
     timer = setTimeout(loop, 2000);
@@ -144,7 +151,11 @@ export default function TvPage() {
         if (!d.closed) setRecents(forget(r));
         throw new Error(d.closed ? `La soirée « ${r.name || formatCode(r.code)} » est fermée.` : APPS[r.app].missing);
       }
-      go({ ...r, name: d.name || r.name, sound: r.app === "jukebox" && r.sound && !!getAdminToken(r.code) });
+      // « avec le son » : la télé le reprend si elle est toujours le lecteur de la soirée (sinon l'écran
+      // s'ouvre muet : personne n'a repris le son entre-temps → elle joue ; quelqu'un l'a pris → muette)
+      const sound = r.app === "jukebox" && r.sound && (!!getAdminToken(r.code) || !!screenId.current);
+      if (sound && !getAdminToken(r.code)) setSpeaker(r.code, true);
+      go({ ...r, name: d.name || r.name, sound });
     } catch (e) { opening.current = false; setBusy(false); setError(e.message || "Connexion impossible, réessayez."); }
   };
 
