@@ -22,7 +22,8 @@ import { missingFrom } from "./ClosingNotice";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { Palmares } from "./Palmares";
-import { formatCode, authHeaders, getAdminToken, setScreen } from "./storage";
+import { formatCode, authHeaders, getAdminToken, setScreen, setScreenSecret } from "./storage";
+import { screenIdentity, guessScreen, isSpeaker, setSpeaker, useScreenPresence } from "./screens";
 import { useLive } from "./useLive";
 import { useVeille, partyStamp, VeilleOverlay } from "./useVeille";
 import { useAdminActions } from "./optimistic";
@@ -44,14 +45,29 @@ const MAX_SHOWN = 6;
 export default function Ecran({ code, sound: wantSound, claim = false }) {
   const [data, setData] = useState(null);
   const [sound, setSound] = useState(null); // mode son (jeton régie présent) ; null : pas encore lu
-  useEffect(() => { setSound(!!wantSound && !!getAdminToken(code)); }, [wantSound, code]);
+  // 📡 identité de cet écran (liste des écrans de l'organisateur, « 🔊 Le son ici ») ; undefined : en cours
+  const [scr, setScr] = useState(undefined);
+  useEffect(() => {
+    let off = false;
+    screenIdentity().then((x) => { if (off) return; setScreenSecret(x?.secret || null); setScr(x ? { ...x, ...guessScreen() } : null); });
+    return () => { off = true; };
+  }, []);
+  // écran choisi par l'organisateur (« 🔊 Le son ici ») : joue la musique sans accès régie
+  const [speaker, setSpeakerMode] = useState(false);
+  useEffect(() => {
+    if (scr === undefined) return;
+    const token = !!getAdminToken(code);
+    const viaScreen = !!wantSound && !!scr && isSpeaker(code);
+    setSpeakerMode(viaScreen);
+    setSound(!!wantSound && (token || viaScreen));
+  }, [wantSound, code, scr]);
   const [canSound, setCanSound] = useState(false); // accès régie : « Prendre le son ici » possible
   const [pairedTv, setPairedTv] = useState(false); // télé jumelée (apps360.fr/tv), pas un onglet de la régie
   useEffect(() => {
     setCanSound(!!getAdminToken(code));
     try { setPairedTv(localStorage.getItem(TV_PAIRED_KEY(code)) === "1"); } catch (e) { /* stockage indisponible */ }
   }, [code]);
-  const displayOnly = () => window.location.replace(`/jukebox/${code}/ecran`); // un autre appareil joue le son
+  const displayOnly = () => { setSpeaker(code, false); window.location.replace(`/jukebox/${code}/ecran`); }; // un autre appareil joue le son
   const takeSound = () => { window.location.href = `/jukebox/${code}/ecran?son=1&claim=1`; };
   const [missing, setMissing] = useState(false);
   const [origin, setOrigin] = useState("");
@@ -166,7 +182,8 @@ export default function Ecran({ code, sound: wantSound, claim = false }) {
   // mode son : le moteur voit le titre en cours et la file complets
   const engineData = useMemo(() => (sound && data?.engine
     ? { ...data, now: data.engine.now, queue: data.engine.queue, command: data.engine.command, admin: true } : null), [sound, data]);
-  const engine = usePlayerEngine({ code, data: engineData, act, enabled: !!sound && !!data, autoResume: true, single: true, kind: "tv", quiet: veille === "stopped" }); // télé : un seul décodeur vidéo
+  const engine = usePlayerEngine({ code, data: engineData, act, enabled: !!sound && !!data, autoResume: true, single: true, quiet: veille === "stopped",
+    ...(speaker && scr ? { kind: "screen", playerId: `s-${scr.id}` } : { kind: "tv" }) }); // télé : un seul décodeur vidéo
   // activité : l'état de la soirée change (titre, file, lecture / pause…), ou la musique joue
   const stamp = partyStamp(data);
   useEffect(() => { if (stamp) activity(); }, [stamp, activity]);
@@ -192,6 +209,13 @@ export default function Ecran({ code, sound: wantSound, claim = false }) {
     if (sound || !canSound || !pairedTv || !handoff || handoff.to !== "tv" || !data?.serverTime) return;
     if (data.serverTime - handoff.at < HANDOFF_MS) takeSound();
   }, [handoff?.at, canSound, pairedTv, sound]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 📡 l'organisateur a choisi cet écran pour jouer la musique (« 🔊 Le son ici ») : il la prend
+  useEffect(() => {
+    if (sound !== false || !scr || handoff?.to !== "screen" || handoff.id !== scr.id || !data?.serverTime) return;
+    if (data.serverTime - handoff.at < HANDOFF_MS) { setSpeaker(code, true); takeSound(); }
+  }, [handoff?.at, scr, sound]); // eslint-disable-line react-hooks/exhaustive-deps
+  // écran choisi dont le serveur ne reconnaît plus le rôle (choix trop ancien, autre lecteur) : muet
+  useEffect(() => { if (speaker && sound && data && !data.engine) displayOnly(); }, [speaker, sound, data]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!sound || !engine.started) return;
     let since = null;
@@ -275,6 +299,9 @@ export default function Ecran({ code, sound: wantSound, claim = false }) {
     refresh();
   }, [refresh]);
   setScreen(listening ? "distance" : "ecran"); // journal de la soirée : actions faites depuis la télé
+  // 📡 annonce de cet écran à l'organisateur (liste « 🔊 Le son ici ») : nom deviné, état du son
+  const scrState = sound ? (blocked ? "blocked" : engine.started ? "sound" : "starting") : listening ? "listening" : "muted";
+  useScreenPresence(code, scr && !missing ? { id: scr.id, name: scr.name, kind: scr.kind, state: scrState } : null);
   // temps réel : relecture à chaque changement ; filet de sécurité 6 s, sinon (canal indisponible,
   // blind test) l'ancienne cadence : 1,5 s en mode son (enchaînements suivis de près), 3 s sinon
   // soirée fermée ou introuvable : plus aucune relecture
@@ -585,12 +612,12 @@ export default function Ecran({ code, sound: wantSound, claim = false }) {
 
       {sound && (!engine.started || blocked) && (
         <div className="absolute inset-0 z-50 bg-black/85 flex flex-col items-center justify-center gap-[3vh] text-center px-6">
-          <p className="text-[2vw] text-white/80">🔊 Cette télé joue la musique de la soirée.</p>
+          <p className="text-[2vw] text-white/80">🔊 {speaker ? "Cet écran" : "Cette télé"} joue la musique de la soirée.</p>
           <button autoFocus onClick={unlock} disabled={!engine.ready}
             className="bg-fuchsia-600 hover:bg-fuchsia-700 focus:ring-8 focus:ring-white outline-none disabled:opacity-40 text-white text-[2.5vw] font-bold px-[4vw] py-[2vh] rounded-full">
             {engine.ready ? "▶ Lancer la musique" : "Chargement du lecteur…"}
           </button>
-          <p className="text-[1.3vw] text-white/60">Appuyez sur OK avec la télécommande de la télé. Ensuite, tout se pilote depuis la page Organiser du téléphone.</p>
+          <p className="text-[1.3vw] text-white/60">{speaker ? "Le navigateur demande un clic pour jouer le son (sur une télé : touche OK de la télécommande)." : "Appuyez sur OK avec la télécommande de la télé."} Ensuite, tout se pilote depuis la page Organiser du téléphone.</p>
         </div>
       )}
 

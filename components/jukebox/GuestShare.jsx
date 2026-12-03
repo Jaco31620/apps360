@@ -38,7 +38,7 @@ export default function GuestShare({ code, name, endsAt, onQr, onTv, distance, a
       </div>
       {open === "screen" && origin && (
         <div className="bg-white/5 rounded-2xl p-3 space-y-3">
-          <p className="text-xs text-white/60">Un seul lien pour montrer la soirée : télé, vidéoprojecteur, 2e ordinateur… ou quelqu'un qui n'a pas pu venir. L'écran est muet : le son reste sur l'appareil qui joue la musique.</p>
+          <p className="text-xs text-white/60">Un seul lien pour montrer la soirée : télé, vidéoprojecteur, 2e ordinateur… ou quelqu'un qui n'a pas pu venir. L'écran est muet : le son reste sur l'appareil qui joue la musique. Pour qu'il la joue lui-même : en haut de cette page, 📡 Écrans ouverts › 🔊 Le son ici.</p>
           <p className="font-mono text-sm text-white break-all">{screenUrl}</p>
           <div className="flex flex-wrap gap-2 items-center">
             <Link href={`/jukebox/${code}/ecran`} target="_blank" className="text-sm font-bold px-3.5 py-2 rounded-full bg-white/10 hover:bg-white/20">Ouvrir ici</Link>

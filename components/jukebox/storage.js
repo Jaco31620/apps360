@@ -39,10 +39,16 @@ export function setSuperToken(token) {
 let screen = null;
 export const setScreen = (name) => { screen = name; };
 
+/* Écran « 📡 Diffuser » : son secret (components/jukebox/screens.js), envoyé avec les actions du
+ * lecteur quand l'organisateur lui a donné le son (aucun droit régie). */
+let screenSecret = null;
+export const setScreenSecret = (secret) => { screenSecret = secret; };
+
 /* En-têtes d'accès régie : jeton de la soirée et/ou super-admin. */
 export function authHeaders(code) {
   const h = {};
   if (screen) h["x-jukebox-from"] = screen;
+  if (screenSecret) h["x-jukebox-screen"] = screenSecret;
   const t = getAdminToken(code);
   const s = getSuperToken();
   if (t) h["x-jukebox-admin"] = t;

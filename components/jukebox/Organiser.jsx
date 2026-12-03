@@ -35,6 +35,7 @@ import RoleNav from "./RoleNav";
 import SoireeSwitch from "@/components/SoireeSwitch";
 import { jukeboxFromClicclac } from "@/components/soireeAccess";
 import { useBackClose } from "./useBackClose";
+import { useScreenList, SCREEN_ICONS } from "./screens";
 import { BlindPanel } from "./Blind";
 import Participant from "./Participant";
 
@@ -140,6 +141,8 @@ export default function Organiser({ code }) {
   useEffect(() => { if (stamp) activity(); }, [stamp, activity]);
   useEffect(() => { if (engine.playing || data?.playback?.playing) activity(); }, [data, engine.playing, activity]);
   const { playerEls, activeIdx, ready, started, start, otherOwner, yielded } = engine;
+  // 📡 écrans « Diffuser » ouverts en ce moment (présence temps réel) : « 🔊 Le son ici »
+  const screens = useScreenList(code, !!data?.admin);
   // « Mettre le son sur la télé » depuis le lecteur de cet appareil
   const [handoffAt, setHandoffAt] = useState(null);
   useEffect(() => { if (!started) setHandoffAt(null); }, [started]);
@@ -183,7 +186,10 @@ export default function Organiser({ code }) {
   const remoteVol = remoteVolume ?? pb?.volume ?? 100;
   const span = now ? playSpan(now) : null;
   const pos = live ? Math.max(0, Math.min(span.length || Infinity, pb.pos + (pb.playing ? age / 1000 : 0) - span.start)) : 0;
-  const ownerName = (otherOwner?.kind || pb?.player?.kind) === "tv" ? "la télé" : "un autre appareil";
+  const screenName = (x) => data.screenNames?.[x.id] || x.name || "Écran";
+  const ownerScreen = pb?.player?.kind === "screen" ? screens.find((x) => `s-${x.id}` === pb.player.id) : null;
+  const ownerKind = otherOwner?.kind || pb?.player?.kind;
+  const ownerName = ownerKind === "tv" ? "la télé" : ownerKind === "screen" ? (ownerScreen ? `« ${screenName(ownerScreen)} »` : "un écran") : "un autre appareil";
 
   const remoteToggle = () => {
     const next = remotePlaying ? "pause" : "play";
@@ -201,7 +207,7 @@ export default function Organiser({ code }) {
     if (now && !confirm(`Lancer « ${t.title} » maintenant ?\nLe titre en cours sera interrompu.`)) return;
     act("playnow", { id: t.id });
   };
-  const takeSound = () => (!playerSeen || confirm(`Faire jouer la musique sur cet appareil ?\n${ownerName === "la télé" ? "La télé" : "L'autre appareil"} s'arrêtera de la jouer.`)) && start();
+  const takeSound = () => (!playerSeen || confirm(`Faire jouer la musique sur cet appareil ?\n${ownerName === "la télé" ? "La télé" : ownerKind === "screen" ? "L'écran" : "L'autre appareil"} s'arrêtera de la jouer.`)) && start();
   const sendToTv = () => { setHandoffAt(Date.now()); act("handoff", { to: "tv" }, true); };
   const controls = local
     ? <><PlayPauseButton playing={engine.playing} onClick={engine.togglePlay} disabled={!now} /><SkipButton onClick={skip} disabled={!now} /></>
@@ -307,6 +313,14 @@ export default function Organiser({ code }) {
       )}
       {local && device.phone && (
         <p className="text-xs text-white/50">💡 Restez sur le Jukebox (Organiser ou Participer) : si vous passez à une autre application, le téléphone met la musique en pause ; elle repart à votre retour.</p>
+      )}
+      {screens.length > 0 && (
+        <ScreensPanel screens={screens} nameOf={screenName} busy={local || playerSeen}
+          onSound={(x) => act("handoff", { to: "screen", screen: x.id }, true)}
+          onRename={(x) => {
+            const name = prompt("Nom de cet écran (vide : nom deviné)", data.screenNames?.[x.id] || x.name || "");
+            if (name !== null) act("screenName", { screen: x.id, name }, true).then(refresh);
+          }} />
       )}
       {/* son sur cet appareil ou sur l'ordinateur : le passer à la télé (jumelée en « Affichage + son ») */}
       {now && (local || (playerSeen && pb?.player?.kind === "pc")) && (
@@ -439,4 +453,52 @@ export default function Organiser({ code }) {
 
 function Center({ children }) {
   return <div className="min-h-screen bg-gray-950 text-white flex flex-col items-center justify-center text-center px-6">{children}</div>;
+}
+
+/* 📡 Écrans « Diffuser » ouverts (lien /jukebox/<code>/ecran, présence temps réel) : leur état, et
+ * « 🔊 Le son ici » pour faire jouer la musique par l'un d'eux (le téléphone devient la télécommande). */
+const SCREEN_STATES = {
+  sound: "🔊 joue la musique",
+  starting: "⏳ lance la musique…",
+  blocked: "⚠️ attend un clic sur l'écran pour jouer le son",
+  listening: "🎧 écoute à distance",
+  muted: "🔇 muet",
+};
+function ScreensPanel({ screens, nameOf, busy, onSound, onRename }) {
+  const [asked, setAsked] = useState(null); // { id, at } : « Le son ici » demandé, en attente de l'écran
+  useEffect(() => {
+    if (!asked) return;
+    const t = setTimeout(() => setAsked((a) => (a === asked ? { ...a, late: true } : a)), 25000);
+    return () => clearTimeout(t);
+  }, [asked]);
+  const sorted = [...screens].sort((a, b) => nameOf(a).localeCompare(nameOf(b), "fr"));
+  return (
+    <div className="bg-white/5 rounded-2xl p-3 space-y-2">
+      <p className="text-xs font-bold uppercase tracking-wider text-white/50">📡 Écrans ouverts</p>
+      {sorted.map((x) => {
+        const playing = ["sound", "starting", "blocked"].includes(x.state);
+        const waiting = asked?.id === x.id && !playing;
+        return (
+          <div key={x.id} className="flex items-center gap-2">
+            <span className="text-xl shrink-0">{SCREEN_ICONS[x.kind] || "🖥️"}</span>
+            <div className="flex-1 min-w-0">
+              <button onClick={() => onRename(x)} className="block max-w-full truncate text-left font-semibold hover:underline" title="Renommer cet écran">{nameOf(x)} <span className="text-white/40 text-xs">✏️</span></button>
+              <p className={`text-xs ${x.state === "blocked" || asked?.late && waiting ? "text-amber-300" : "text-white/50"}`}>
+                {waiting ? (asked.late ? "⚠️ L'écran n'a pas répondu : rechargez sa page, puis réessayez." : "⏳ Envoi du son…") : SCREEN_STATES[x.state] || SCREEN_STATES.muted}
+              </p>
+            </div>
+            {!playing && (
+              <button disabled={waiting && !asked.late}
+                onClick={() => {
+                  if (busy && !confirm(`Faire jouer la musique par « ${nameOf(x)} » ?\nL'appareil qui la joue maintenant s'arrêtera.`)) return;
+                  setAsked({ id: x.id, at: Date.now() });
+                  onSound(x);
+                }}
+                className="shrink-0 text-sm font-bold bg-fuchsia-600 hover:bg-fuchsia-700 disabled:opacity-40 rounded-full px-3 py-1.5">🔊 Le son ici</button>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
 }

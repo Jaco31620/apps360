@@ -46,6 +46,11 @@
  *   revokeDevice { id }    → retirer un appareil
  *   regieCode { logoutAll } → nouveau code régie (appareils déconnectés si logoutAll)
  *   log { kind, detail }   → incident du lecteur (journal de la soirée)
+ *   handoff { to: "screen", screen } → 📡 faire jouer la musique par cet écran « Diffuser » (identifiant
+ *                            public de l'écran) : il la reprend dans les HANDOFF_MS (voir speakerAccess)
+ *   screenName { screen, name } → nom d'un écran dans la liste de l'organisateur ("" : nom deviné)
+ * Écran « Diffuser » qui joue la musique (en-tête x-jukebox-screen, sans accès régie) : seulement
+ * playback, next et log (SPEAKER_ACTIONS) ; s'il n'est plus le lecteur, playback répond { ok: false, owner }.
  * Chaque action réussie est notée au journal (lib/jukeboxEvents) et signalée
  * aux écrans en temps réel (lib/jukeboxLive).
  */
@@ -56,7 +61,7 @@ import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { soireeVideoChange } from "@/lib/jukeboxChanges";
 import { createReport, versionOfTrack } from "@/lib/jukeboxReports";
 import { isJukeboxSuper } from "@/lib/jukeboxAdmin";
-import { adminAccess, ensureRegieCode, listDevices, createJoinPass, revokeDevice, resetRegieCode } from "@/lib/jukeboxAccess";
+import { adminAccess, speakerAccess, screenIdOf, SPEAKER_ACTIONS, ensureRegieCode, listDevices, createJoinPass, revokeDevice, resetRegieCode } from "@/lib/jukeboxAccess";
 import { catalogOnly, markSongsChanged } from "@/lib/jukeboxServer";
 import { loadSession, publicSession, regieOptions, songAlternatives, findSongKey, rememberSong, ytVideo, REJECT_MESSAGES, YoutubeError } from "@/lib/jukeboxServer";
 import { MAX_NAME_LEN, MAX_LOGO_BYTES, normalizeMax, normalizeMode, normalizeTheme, HANDOFF_MS, PLAYER_ALIVE_MS } from "@/lib/jukebox";
@@ -84,8 +89,16 @@ async function POST_(req, { params }) {
     const s = await loadSession(code, { any: isJukeboxSuper(req) }); // super-admin : aussi une soirée fermée
     if (!s) return Response.json({ error: "Soirée introuvable." }, { status: 404 });
     const access = await adminAccess(req, s);
-    if (!access.ok)
-      return Response.json({ error: "Accès refusé." }, { status: 401 });
+    let speaker = null; // écran « 📡 Diffuser » qui joue la musique : droits de lecteur seulement
+    if (!access.ok) {
+      speaker = SPEAKER_ACTIONS.includes(body?.action) ? speakerAccess(req, s, HANDOFF_MS) : null;
+      if (!speaker) {
+        // écran qui n'est plus le lecteur (l'organisateur a choisi un autre appareil) : il se coupe
+        if (body?.action === "playback" && screenIdOf(req.headers.get("x-jukebox-screen")))
+          return Response.json({ ok: false, owner: s.playback?.player || { id: "", kind: "pc" } });
+        return Response.json({ error: "Accès refusé." }, { status: 401 });
+      }
+    }
 
     // identifiant de titre (uuid) : refusé proprement plutôt qu'une erreur base
     if (body?.action !== "playback" && body?.id !== undefined && !/^[0-9a-f-]{36}$/i.test(String(body.id)))
@@ -183,8 +196,9 @@ async function POST_(req, { params }) {
         // joue le son. Un autre lecteur ne peut le remplacer qu'en le demandant
         // (claim : « Prendre le son ici ») ; sinon son état est ignoré et il
         // apprend qui joue (il se coupe). Lecteur muet depuis PLAYER_ALIVE_MS : place libre.
-        const me = body.player && typeof body.player.id === "string"
-          ? { id: body.player.id.slice(0, 40), kind: body.player.kind === "tv" ? "tv" : "pc" } : null;
+        const me = speaker ? { id: `s-${speaker.id}`, kind: "screen" } // écran « Diffuser » : son identifiant, jamais un autre
+          : body.player && typeof body.player.id === "string"
+            ? { id: body.player.id.slice(0, 40), kind: ["tv", "screen"].includes(body.player.kind) ? body.player.kind : "pc" } : null;
         const r = await casPlayback((prev) => {
           const holder = prev?.player || null;
           const alive = !!prev && receivedAt - (Number(prev.at) || 0) < PLAYER_ALIVE_MS;
@@ -206,7 +220,7 @@ async function POST_(req, { params }) {
         if (!was || was.id !== nx.id || !!was.playing !== nx.playing || was.volume !== nx.volume || owner(was) !== owner(nx) || drift > 2.5
           || receivedAt - (Number(was.at) || 0) >= PLAYER_ALIVE_MS) live = "playback"; // lecteur revenu après une absence
         if (r.next.player && r.next.player.since === receivedAt) { // le son vient d'être pris
-          const device = r.next.player.kind === "tv" ? "télé" : "ordinateur";
+          const device = r.next.player.kind === "tv" ? "télé" : r.next.player.kind === "screen" ? "écran" : "ordinateur";
           // même appareil qu'avant (page rechargée, relancée) : noté à part, le journal ne montre
           // en « Son pris sur » que les vrais changements d'appareil
           ev = was?.player?.id && was.player.id === r.next.player.id
@@ -217,10 +231,28 @@ async function POST_(req, { params }) {
         return Response.json({ ok: true, since: r.next.player?.since ?? null });
       }
       case "handoff": { // l'ordinateur rend le son : une télé jumelée (affichage seul, avec accès son) le reprend
+        if (body.to === "screen") { // 📡 écran « Diffuser » choisi par l'organisateur (même sans lecteur en cours)
+          if (!/^[a-f0-9]{12}$/.test(String(body.screen || ""))) return Response.json({ error: "Écran inconnu." }, { status: 400 });
+          const r = await casPlayback((prev) => ({ ...(prev || {}), handoff: { to: "screen", id: body.screen, at: receivedAt } }));
+          if (r.error) res = r;
+          ev = { kind: "handoff", data: { to: "écran" } }; live = "playback";
+          break;
+        }
         if (!s.playback) return Response.json({ error: "Rien n'est en cours de lecture." }, { status: 400 });
         const r = await casPlayback((prev) => ({ ...(prev || {}), handoff: { to: "tv", at: receivedAt } }));
         if (r.error) res = r;
         ev = { kind: "handoff" }; live = "playback";
+        break;
+      }
+      case "screenName": { // nom d'un écran « Diffuser » dans la liste de l'organisateur
+        if (!/^[a-f0-9]{12}$/.test(String(body.screen || ""))) return Response.json({ error: "Écran inconnu." }, { status: 400 });
+        const name = String(body.name || "").replace(/\s+/g, " ").trim().slice(0, 40);
+        const names = { ...(s.options?.screenNames || {}) };
+        delete names[body.screen];
+        if (name) names[body.screen] = name;
+        const kept = Object.fromEntries(Object.entries(names).slice(-30)); // les 30 derniers
+        res = await update({ options: { ...(s.options || {}), screenNames: kept } });
+        live = null;
         break;
       }
       case "command": {

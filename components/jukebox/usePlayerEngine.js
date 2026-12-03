@@ -27,6 +27,8 @@
  * vraiment partie (navigateur qui bloque le son : l'autre lecteur continue) ;
  * le lecteur qui jouait avant le voit et se coupe (yielded). `otherOwner` :
  * appareil récent qui joue le son, autre que celui-ci.
+ * `playerId` : identifiant imposé (écran « 📡 Diffuser » : `s-<id>`, le seul que le serveur
+ * lui accorde), kind "screen".
  * `data` : état de la soirée vu par la régie (titre en cours et file complets) ;
  * `act` : actions régie (useAdminActions) ; `enabled` : conteneurs des
  * lecteurs (playerEls) affichés.
@@ -78,12 +80,13 @@ function watchDuplicate(code, idRef, onDuplicate) {
   return () => ch.close();
 }
 
-export function usePlayerEngine({ code, data, act, enabled, autoResume = false, single = false, kind = "pc", resumeOnShow = false, quiet = false }) {
+export function usePlayerEngine({ code, data, act, enabled, autoResume = false, single = false, kind = "pc", resumeOnShow = false, quiet = false, playerId = null }) {
   // quiet : page arrêtée (veille longue, useVeille) → plus de signe de vie périodique
   const quietRef = useRef(quiet);
   quietRef.current = quiet;
   const myId = useRef(null);
-  if (myId.current === null && typeof window !== "undefined") myId.current = deviceId(code);
+  if (playerId) myId.current = playerId;
+  else if (myId.current === null && typeof window !== "undefined") myId.current = deviceId(code);
   // incident noté au journal de la soirée (super-admin) : au plus un par type toutes les 30 s
   const lastIncident = useRef({});
   const incident = useCallback((what, detail = {}) => {
@@ -93,7 +96,7 @@ export function usePlayerEngine({ code, data, act, enabled, autoResume = false, 
     fetch(`/api/jukebox/${code}/admin`, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...authHeaders(code) },
-      body: JSON.stringify({ action: "log", kind: what, detail: { ...detail, lecteur: kind === "tv" ? "télé" : "ordinateur" } }),
+      body: JSON.stringify({ action: "log", kind: what, detail: { ...detail, lecteur: kind === "tv" ? "télé" : kind === "screen" ? "écran" : "ordinateur" } }),
     }).catch(() => {});
   }, [code, kind]);
   useEffect(() => watchDuplicate(code, myId, () => incident("duplicate_tab")), [code, incident]);

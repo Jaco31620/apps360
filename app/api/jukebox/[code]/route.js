@@ -13,7 +13,7 @@
  *            dévoilée, le public ne voit ni le titre en cours (now.hidden)
  *            ni la file ; classement et réponses de l'invité.
  *            ?view=guest (page invité) : vue publique même avec les accès régie.
- *            ?view=ecran&engine=1 avec le jeton régie (écran en mode son,
+ *            ?view=ecran&engine=1 avec le jeton régie, ou un écran « 📡 Diffuser » choisi par l'organisateur (écran en mode son,
  *            qui joue la musique) : vue publique de l'écran + `engine`
  *            (titre en cours, file complète, ordre de la télécommande).
  * - POST   : ajout d'un titre { participantId, author, videoId | deezerId, dedication? }. Les infos
@@ -27,7 +27,8 @@ import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { withTrims } from "@/lib/jukeboxTrim";
 import { proposeClip } from "@/lib/jukeboxClip";
 import { loadSession, publicSession, isAdminReq, fairPosition, hideAuthors, trackOut, ytVideo, deezerTrack, youtubeForSong, REJECT_MESSAGES, YoutubeError, SearchBlocked, SEARCH_BLOCKED, guestSearchBlock, catalogOnly } from "@/lib/jukeboxServer";
-import { isValidVideoId, MAX_AUTHOR_LEN, MAX_DEDICATION_LEN, UNLIMITED_CAP, closedReason, songText, sessionEndsAt } from "@/lib/jukebox";
+import { isValidVideoId, MAX_AUTHOR_LEN, MAX_DEDICATION_LEN, UNLIMITED_CAP, closedReason, songText, sessionEndsAt, HANDOFF_MS } from "@/lib/jukebox";
+import { speakerAccess } from "@/lib/jukeboxAccess";
 import { isJukeboxSuper } from "@/lib/jukeboxAdmin";
 import { sessionBlind, blindView, blindFacets, AUTO_PID } from "@/lib/jukeboxBlindServer";
 import { voteState, palmares } from "@/lib/jukeboxVotes";
@@ -92,7 +93,8 @@ async function GET_(req, { params }) {
     const queue = rows.filter((r) => r.status === "queued");
     const session = publicSession(s);
     const isAdmin = await isAdminReq(req, s);
-    const engine = url.searchParams.get("engine") === "1" && isAdmin;
+    // écran « 📡 Diffuser » choisi pour jouer la musique : l'état du lecteur, sans aucun droit régie
+    const engine = url.searchParams.get("engine") === "1" && (isAdmin || !!speakerAccess(req, s, HANDOFF_MS));
     // mode son : l'écran reste vu comme le public ; page invité (?view=guest) d'un
     // appareil qui a aussi les accès régie / super-admin : vue publique (noms masqués…)
     const regie = !engine && isAdmin;
@@ -157,6 +159,7 @@ async function GET_(req, { params }) {
     if (regie) out.admin = true; // page invité d'un appareil régie : droits (sans limite) mais affichage public
     if (admin) {
       out.command = s.command || null; // dernier ordre de la télécommande
+      out.screenNames = s.options?.screenNames || {}; // 📡 noms des écrans donnés par l'organisateur
     }
     return Response.json(out, { headers: { "cache-control": "no-store" } });
   } catch (e) {
