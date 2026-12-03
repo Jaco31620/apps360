@@ -8,7 +8,7 @@ let sb;
 vi.mock("@/lib/supabaseAdmin", () => ({ getSupabaseAdmin: () => sb }));
 
 const session = { id: "s1", options: { features: { blindtest: true }, blind: { on: true, mode: "phone" } } };
-const song = (id, label, extra = {}) => ({ key: `w:${id}:normal`, work_id: `w${id}`, mode: "normal", video_id: `vid${String(id).padStart(8, "0")}`, label, duration: 200, ...extra });
+const song = (id, label, extra = {}) => ({ key: `w:${id}:normal`, work_id: `w${id}`, mode: "normal", video_id: `vid${String(id).padStart(8, "0")}`, label, duration: 200, validated: true, ...extra }); // blind test : vidéos validées seulement (toujours)
 
 /* Monte la mémoire (titres blind test), l'historique de la soirée, et
  * renvoie les titres insérés par topUpBlind. */
@@ -218,5 +218,16 @@ describe("artiste : dernier mot de 3 lettres", () => {
     const { checkAnswer } = await import("@/lib/jukeboxBlind");
     expect(checkAnswer("ntm", "Suprême NTM", "Ma Benz").artist).toBe(true);
     expect(checkAnswer("N.T.M", "Suprême N.T.M", "Ma Benz").artist).toBe(true);
+  });
+});
+
+describe("blind test : vidéos validées seulement (en dur)", () => {
+  it("le réglage est toujours actif et une vidéo non validée n'est jamais piochable", async () => {
+    const { normalizeBlind } = await import("@/lib/jukeboxBlind");
+    const { matchesBlind } = await import("@/lib/jukeboxBlindServer");
+    const f = normalizeBlind({ validated: false });
+    expect(f.validated).toBe(true);
+    expect(matchesBlind({ validated: false, fr: false, year: 1985 }, f)).toBe(false);
+    expect(matchesBlind({ validated: true, fr: false, year: 1985 }, f)).toBe(true);
   });
 });

@@ -27,15 +27,14 @@ function newGame(act) {
 }
 const playedCount = (settings, facets) => Array.isArray(facets)
   ? sumWhere(facets, filtersOf(settings), true) : 0;
-const filtersOf = (settings) => ({ lang: settings.lang, decades: settings.decades || [], validated: !!settings.validated, hard: settings.hard || 0 });
+const filtersOf = (settings) => ({ lang: settings.lang, decades: settings.decades || [], validated: true, hard: settings.hard || 0 });
 
-/* Résumé de la pioche : « 42 titres · 🇫🇷 · 80's, 90's · validées ». */
+/* Résumé de la pioche : « 42 titres · 🇫🇷 · 80's, 90's » (vidéos validées seulement, toujours). */
 function pickSummary(settings, facets) {
   const f = filtersOf(settings);
   const parts = [];
   if (f.lang !== "all") parts.push(BLIND_LANGS.find((l) => l.id === f.lang)?.label);
   parts.push(f.decades.length ? f.decades.map(decadeLabel).join(", ") : "toutes décennies");
-  if (f.validated) parts.push("validées");
   if (f.hard) parts.push(`🎓 au plus ${BLIND_HARD_CHOICES.find((c) => c.v === f.hard)?.label}`);
   return { available: Array.isArray(facets) ? sumWhere(facets, f) : null, text: parts.join(" · ") };
 }
@@ -306,11 +305,6 @@ function BlindFilters({ settings, facets, onChange }) {
         </div>
         {noYear > 0 && <p className="text-[11px] text-white/40 mt-1">{noYear} titre{noYear > 1 ? "s" : ""} sans année connue, écarté{noYear > 1 ? "s" : ""} par le filtre décennies.</p>}
       </div>
-
-      <button onClick={() => set({ validated: !f.validated })} className="w-full flex items-center justify-between gap-3 text-left">
-        <span className="text-white/70">Vidéos validées seulement{badge(count({ validated: true }), f.validated)}</span>
-        <span className={`font-bold px-3 py-1 rounded-full text-xs ${f.validated ? "bg-fuchsia-600" : "bg-white/10"}`}>{f.validated ? "Oui" : "Non"}</span>
-      </button>
 
       <div>
         <p className="text-xs text-white/50 mb-1">🎓 Titres difficiles{hardCount > 0 && <span className="text-white/30"> ({hardCount} en mémoire)</span>}</p>

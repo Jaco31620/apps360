@@ -468,7 +468,17 @@ async function POST_(req, { params }) {
         if (!res.error && body.action === "blind") {
           // arrêt ou filtres changés : titres piochés pas encore joués retirés, puis nouvelle pioche
           if (["on", "lang", "decades", "validated", "hard"].some((k) => k in body)) await dropBlindPicks(s);
-          await topUpBlind({ ...s, options: { ...(s.options || {}), blind: next } });
+          const sNext = { ...s, options: { ...(s.options || {}), blind: next } };
+          await topUpBlind(sNext);
+          // début de partie pendant le titre d'un invité : il retourne en tête de file (rejoué après la
+          // partie) et le blind test démarre tout de suite sur un titre pioché — jamais une question
+          if (next.on && !blind.on && cur) {
+            const { data: playing } = await tracks().select("id,participant_id").eq("id", cur.id).maybeSingle();
+            if (playing && playing.participant_id !== AUTO_PID) {
+              await tracks().update({ status: "queued", played_at: null }).eq("id", cur.id).eq("status", "playing");
+              await advanceTrack(sNext, { from: null });
+            }
+          }
         }
         break;
       }
