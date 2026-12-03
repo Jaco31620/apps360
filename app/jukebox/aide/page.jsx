@@ -87,7 +87,7 @@ export default function JukeboxHelp() {
           <p>Une télé connectée (avec un navigateur internet) suffit : elle joue la musique et affiche les clips.</p>
           <Steps>
             <Step n="1">Sur la télé, ouvrez le navigateur internet et allez sur <B>apps360.fr/tv</B>. Un QR code s'affiche.</Step>
-            <Step n="2">Sur votre téléphone, ouvrez la page <B>Organiser</B> de la soirée (le lien reçu, ou « Mes soirées » sur apps360.fr/jukebox), puis <B>📺 Connecter une télé</B>.</Step>
+            <Step n="2">Sur votre téléphone, ouvrez la page <B>Organiser</B> de la soirée (le lien reçu, ou « Mes soirées » sur apps360.fr/jukebox), puis onglet <B>📡 Diffuser</B> → <B>📺 Connecter une télé</B>.</Step>
             <Step n="3">Choisissez <B>🔊 Affichage + son</B> et scannez le QR code de la télé. Trop loin ? Zoomez avec les boutons ×2, ×3… ou en écartant deux doigts.</Step>
             <Step n="4">La télé ouvre la soirée et lance la musique. Si rien ne démarre, appuyez sur <B>OK</B> avec la télécommande de la télé (certaines télés exigent un appui avant de jouer du son).</Step>
           </Steps>
@@ -98,7 +98,7 @@ export default function JukeboxHelp() {
           <Steps>
             <Step n="1">Branchez l'ordinateur sur la sono (prise casque, ou enceinte Bluetooth).</Step>
             <Step n="2">Sur l'ordinateur, ouvrez la page <B>Organiser</B> de la soirée (le lien reçu) et cliquez <B>▶ Lancer la musique ici</B>.</Step>
-            <Step n="3">Pour que les invités voient les clips et le QR code : dans <B>📣 Inviter</B>, <B>📡 Diffuser</B> → <B>Ouvrir ici</B> sur un 2e écran ou un vidéoprojecteur (ou envoyez le lien à l'appareil qui affiche).</Step>
+            <Step n="3">Pour que les invités voient les clips et le QR code : onglet <B>📡 Diffuser</B> → <B>Ouvrir ici</B> sur un 2e écran ou un vidéoprojecteur (ou envoyez le lien à l'appareil qui affiche).</Step>
           </Steps>
           <Tip>Gardez l'ordinateur branché sur secteur et la page Organiser ouverte toute la soirée.</Tip>
         </Section>
@@ -109,7 +109,7 @@ export default function JukeboxHelp() {
             <li><B>Son sur la télé</B> : connectez la télé en <B>🔊 Affichage + son</B> (voir plus haut). La page Organiser affiche « Le son est joué par la télé » et ses boutons pilotent la télé.</li>
             <li><B>Son sur l'ordinateur</B> : sur la page Organiser de l'ordinateur, <B>🔊 Jouer la musique ici</B>. La télé continue d'afficher les clips, en muet.</li>
             <li><B>Revenir sur la télé</B> : dans la page Organiser, <B>📡 Écrans ouverts</B> → <B>🔊 Le son ici</B> sur la télé.</li>
-            <li><B>Son sur n'importe quel écran</B> : ouvrez le lien <B>📡 Diffuser</B> (📣 Inviter) sur cet écran — ordinateur, télé, même chez quelqu'un d'autre. Il apparaît dans la page Organiser sous <B>📡 Écrans ouverts</B> : touchez <B>🔊 Le son ici</B>, votre téléphone devient la télécommande. Touchez le nom pour le renommer.</li>
+            <li><B>Son sur n'importe quel écran</B> : ouvrez le lien de l'écran (onglet <B>📡 Diffuser</B>) sur cet écran — ordinateur, télé, même chez quelqu'un d'autre. Il apparaît dans la page Organiser sous <B>📡 Écrans ouverts</B> : touchez <B>🔊 Le son ici</B>, votre téléphone devient la télécommande. Touchez le nom pour le renommer.</li>
           </ul>
           <Tip>La télé ne reçoit aucun accès organisateur : elle joue la musique, c'est tout. Rallumée (ou rouverte par « Reprendre » sur apps360.fr/tv), elle reprend le son si personne d'autre ne l'a pris entre-temps.</Tip>
         </Section>
@@ -166,7 +166,7 @@ export default function JukeboxHelp() {
         <Section id="distance" icon="📡" title="Écoute à distance">
           <p>Pour ceux qui n'ont pas pu venir : le lien de l'écran de la soirée leur fait suivre la soirée en direct, sur leur ordinateur ou leur téléphone. Ils entendent la même musique au même moment, voient les photos et peuvent proposer un titre ou envoyer une photo.</p>
           <Steps>
-            <Step n="1">Page Organiser, <B>📣 Inviter</B> → <B>📡 Diffuser</B> : <B>🔊 Écoute à distance</B> sur <B>Oui</B>.</Step>
+            <Step n="1">Page Organiser, onglet <B>📡 Diffuser</B> : <B>🔊 Écoute à distance</B> sur <B>Oui</B>.</Step>
             <Step n="2"><B>Copier</B>, <B>WhatsApp</B>, <B>SMS</B>… : envoyez le message aux absents.</Step>
             <Step n="3">Sur leur écran, ils cliquent <B>🔊 Écouter ici</B>.</Step>
           </Steps>

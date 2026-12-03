@@ -230,18 +230,12 @@ async function POST_(req, { params }) {
         await after();
         return Response.json({ ok: true, since: r.next.player?.since ?? null });
       }
-      case "handoff": { // l'ordinateur rend le son : une télé jumelée (affichage seul, avec accès son) le reprend
-        if (body.to === "screen") { // 📡 écran « Diffuser » choisi par l'organisateur (même sans lecteur en cours)
-          if (!/^[a-f0-9]{12}$/.test(String(body.screen || ""))) return Response.json({ error: "Écran inconnu." }, { status: 400 });
-          const r = await casPlayback((prev) => ({ ...(prev || {}), handoff: { to: "screen", id: body.screen, at: receivedAt } }));
-          if (r.error) res = r;
-          ev = { kind: "handoff", data: { to: "écran" } }; live = "playback";
-          break;
-        }
-        if (!s.playback) return Response.json({ error: "Rien n'est en cours de lecture." }, { status: 400 });
-        const r = await casPlayback((prev) => ({ ...(prev || {}), handoff: { to: "tv", at: receivedAt } }));
+      case "handoff": { // 📡 écran « Diffuser » choisi par l'organisateur pour jouer la musique (même sans lecteur en cours)
+        if (body.to !== "screen" || !/^[a-f0-9]{12}$/.test(String(body.screen || "")))
+          return Response.json({ error: "Choisissez l'écran dans 📡 Écrans ouverts (page Organiser)." }, { status: 400 });
+        const r = await casPlayback((prev) => ({ ...(prev || {}), handoff: { to: "screen", id: body.screen, at: receivedAt } }));
         if (r.error) res = r;
-        ev = { kind: "handoff" }; live = "playback";
+        ev = { kind: "handoff", data: { to: "écran" } }; live = "playback";
         break;
       }
       case "screenName": { // nom d'un écran « Diffuser » dans la liste de l'organisateur

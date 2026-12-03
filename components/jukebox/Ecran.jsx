@@ -14,9 +14,11 @@
  * La vidéo est jouée en MUET (le son vient de la régie) et suit la position
  * envoyée par la régie : `playback` est horodaté par le serveur, converti en
  * heure locale grâce à `serverTime` (pas besoin d'horloges synchronisées).
- * Mode son (`sound`, télé sans PC, jeton régie sur l'appareil) : l'écran
- * joue lui-même la musique avec le moteur de la régie (usePlayerEngine) ; la
- * régie se pilote alors depuis la télécommande (téléphone).
+ * Mode son (`sound`, ?son=1) : l'écran joue lui-même la musique avec le moteur de la régie
+ * (usePlayerEngine), piloté depuis la page Organiser (téléphone). Il y entre quand l'organisateur
+ * le choisit (« 🔊 Le son ici » dans 📡 Écrans ouverts, ou télé jumelée « Affichage + son ») : droits
+ * de lecteur seulement (screens.js, speakerAccess). Anciennes télés jumelées avec un jeton régie
+ * (avant le 03/12/2026) : mode son par ce jeton, jusqu'à la fin de leur soirée.
  */
 import { missingFrom } from "./ClosingNotice";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -61,14 +63,12 @@ export default function Ecran({ code, sound: wantSound, claim = false }) {
     setSpeakerMode(viaScreen);
     setSound(!!wantSound && (token || viaScreen));
   }, [wantSound, code, scr]);
-  const [canSound, setCanSound] = useState(false); // accès régie : « Prendre le son ici » possible
-  const [pairedTv, setPairedTv] = useState(false); // télé jumelée (apps360.fr/tv), pas un onglet de la régie
+  const [pairedTv, setPairedTv] = useState(false); // télé jumelée (apps360.fr/tv) : boutons masqués, « Changer d'affichage »
   useEffect(() => {
-    setCanSound(!!getAdminToken(code));
     try { setPairedTv(localStorage.getItem(TV_PAIRED_KEY(code)) === "1"); } catch (e) { /* stockage indisponible */ }
   }, [code]);
   const displayOnly = () => { setSpeaker(code, false); window.location.replace(`/jukebox/${code}/ecran`); }; // un autre appareil joue le son
-  const takeSound = () => { window.location.href = `/jukebox/${code}/ecran?son=1&claim=1`; };
+  const takeSound = () => { window.location.href = `/jukebox/${code}/ecran?son=1&claim=1`; }; // désigné lecteur : il prend le son
   const [missing, setMissing] = useState(false);
   const [origin, setOrigin] = useState("");
   // fin d'une partie de blind test : podium affiché 45 s
@@ -202,13 +202,7 @@ export default function Ecran({ code, sound: wantSound, claim = false }) {
     if (claim) history.replaceState(null, "", `/jukebox/${code}/ecran?son=1`); // rechargement : reprise normale
   }, [sound, engine.ready]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (engine.yielded) displayOnly(); }, [engine.yielded]); // eslint-disable-line react-hooks/exhaustive-deps
-  // affichage seul : la régie ou la télécommande renvoie le son sur la télé
-  // (seulement une vraie télé jumelée : pas un onglet « écran » ouvert depuis la régie)
   const handoff = data?.playback?.handoff;
-  useEffect(() => {
-    if (sound || !canSound || !pairedTv || !handoff || handoff.to !== "tv" || !data?.serverTime) return;
-    if (data.serverTime - handoff.at < HANDOFF_MS) takeSound();
-  }, [handoff?.at, canSound, pairedTv, sound]); // eslint-disable-line react-hooks/exhaustive-deps
   // 📡 l'organisateur a choisi cet écran pour jouer la musique (« 🔊 Le son ici ») : il la prend
   // (« Le son arrive… » affiché tout de suite : la page se recharge en mode son)
   const [incoming, setIncoming] = useState(false);
@@ -377,9 +371,9 @@ export default function Ecran({ code, sound: wantSound, claim = false }) {
   // « Photos » en son seul : le lecteur garde sa taille (trop petit, YouTube s'arrête), caché sous les photos
   const soundOnly = layout === "photos" && linked?.video === false;
   const mini = boxShown && !covered && layout === "photos";
-  // « 🔊 Écouter ici » : seulement si l'écoute à distance est ouverte, et pas sur un appareil
-  // organisateur (lui « prend le son » : il devient le lecteur de la soirée)
-  const canListen = !sound && !canSound && !!session.distance;
+  // « 🔊 Écouter ici » : seulement si l'écoute à distance est ouverte (jouer la musique de la
+  // soirée : choix de l'organisateur, « 🔊 Le son ici » dans 📡 Écrans ouverts)
+  const canListen = !sound && !!session.distance;
   // la musique de cet écran va passer sur un autre (« 🔊 Le son ici » de l'organisateur)
   const ho = data.playback?.handoff;
   const leaving = !!ho && ho.to === "screen" && !!scr && ho.id !== scr.id && data.serverTime - ho.at < HANDOFF_MS;
@@ -637,13 +631,6 @@ export default function Ecran({ code, sound: wantSound, claim = false }) {
         </div>
       )}
 
-      {!sound && canSound && (
-        <button onClick={takeSound}
-          className={`absolute z-[60] ${layout === "photos" ? "top-4" : "bottom-4 backdrop-blur"} left-4 bg-black/50 hover:bg-black/70 focus:bg-fuchsia-600 focus:opacity-100 focus:ring-4 focus:ring-white outline-none text-white font-bold px-5 py-2.5 rounded-full border border-white/20 transition-opacity duration-500 ${
-            !fullscreen || mouseActive ? "opacity-100" : "opacity-0"}`}>
-          🔊 {data.playback?.player?.kind === "pc" ? "Le son est sur l'ordinateur · " : ""}Prendre le son ici
-        </button>
-      )}
 
       {/* télé jumelée : boutons masqués, réapparaissent quelques secondes à la souris ou à la télécommande */}
       <div className={`absolute z-[60] ${layout === "photos" ? "top-4" : "bottom-4"} right-4 flex gap-2 transition-opacity duration-500 ${

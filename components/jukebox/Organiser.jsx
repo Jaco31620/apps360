@@ -26,10 +26,10 @@ import { useVeille, partyStamp, VeilleOverlay } from "./useVeille";
 import { useAdminActions } from "./optimistic";
 import { useWakeLock } from "./useWakeLock";
 import { Settings, QueueList, GuestsSwitch, AddTrack, PlayPauseButton, SkipButton, VolumeSlider, FixVideoButton, VideoPicker, ReportDialog } from "./Controls";
-import { formatDuration, playSpan, HANDOFF_MS, PLAYER_ALIVE_MS } from "@/lib/jukebox";
+import { formatDuration, playSpan, PLAYER_ALIVE_MS } from "@/lib/jukebox";
 import History from "./History";
 import TvLink, { tvBeat } from "./TvLink";
-import GuestShare from "./GuestShare";
+import GuestShare, { DiffuseShare } from "./GuestShare";
 import { JoinForm, AccessPanel, useJoinPass } from "./Access";
 import RoleNav from "./RoleNav";
 import SoireeSwitch from "@/components/SoireeSwitch";
@@ -143,14 +143,6 @@ export default function Organiser({ code }) {
   const { playerEls, activeIdx, ready, started, start, otherOwner, yielded } = engine;
   // 📡 écrans « Diffuser » ouverts en ce moment (présence temps réel) : « 🔊 Le son ici »
   const screens = useScreenList(code, !!data?.admin);
-  // « Mettre le son sur la télé » depuis le lecteur de cet appareil
-  const [handoffAt, setHandoffAt] = useState(null);
-  useEffect(() => { if (!started) setHandoffAt(null); }, [started]);
-  useEffect(() => {
-    if (!handoffAt || handoffAt < 0) return;
-    const t = setTimeout(() => setHandoffAt((h) => (h === handoffAt ? -1 : h)), 25000);
-    return () => clearTimeout(t);
-  }, [handoffAt]);
 
   // ordre à distance considéré comme appliqué dès que le lecteur confirme l'état voulu
   useEffect(() => {
@@ -208,7 +200,15 @@ export default function Organiser({ code }) {
     act("playnow", { id: t.id });
   };
   const takeSound = () => (!playerSeen || confirm(`Faire jouer la musique sur cet appareil ?\n${ownerName === "la télé" ? "La télé" : ownerKind === "screen" ? "L'écran" : "L'autre appareil"} s'arrêtera de la jouer.`)) && start();
-  const sendToTv = () => { setHandoffAt(Date.now()); act("handoff", { to: "tv" }, true); };
+  // 📡 écrans ouverts : sous le lecteur (onglet File) et en tête de l'onglet Diffuser
+  const screensPanel = (
+    <ScreensPanel screens={screens} nameOf={screenName} busy={local || playerSeen}
+      onSound={(x) => act("handoff", { to: "screen", screen: x.id }, true)}
+      onRename={(x) => {
+        const name = prompt("Nom de cet écran (vide : nom deviné)", data.screenNames?.[x.id] || x.name || "");
+        if (name !== null) act("screenName", { screen: x.id, name }, true).then(refresh);
+      }} />
+  );
   const controls = local
     ? <><PlayPauseButton playing={engine.playing} onClick={engine.togglePlay} disabled={!now} /><SkipButton onClick={skip} disabled={!now} /></>
     : <><PlayPauseButton playing={remotePlaying} onClick={remoteToggle} disabled={!now} /><SkipButton onClick={skip} disabled={!now} /></>;
@@ -218,6 +218,7 @@ export default function Organiser({ code }) {
     { id: "settings", icon: "⚙️", label: "Réglages" },
     ...(session.blindSettings ? [{ id: "blind", icon: "🕵️", label: "Blind", dot: session.blindSettings.on }] : []),
     { id: "invite", icon: "📣", label: "Inviter" },
+    { id: "diffuse", icon: "📡", label: "Diffuser" },
   ];
   const shown = tabs.some((t) => t.id === tab) ? tab : "queue"; // onglet retiré (blind test coupé)
 
@@ -314,24 +315,7 @@ export default function Organiser({ code }) {
       {local && device.phone && (
         <p className="text-xs text-white/50">💡 Restez sur le Jukebox (Organiser ou Participer) : si vous passez à une autre application, le téléphone met la musique en pause ; elle repart à votre retour.</p>
       )}
-      {screens.length > 0 && (
-        <ScreensPanel screens={screens} nameOf={screenName} busy={local || playerSeen}
-          onSound={(x) => act("handoff", { to: "screen", screen: x.id }, true)}
-          onRename={(x) => {
-            const name = prompt("Nom de cet écran (vide : nom deviné)", data.screenNames?.[x.id] || x.name || "");
-            if (name !== null) act("screenName", { screen: x.id, name }, true).then(refresh);
-          }} />
-      )}
-      {/* son sur cet appareil ou sur l'ordinateur : le passer à la télé (jumelée en « Affichage + son ») */}
-      {/* (écrans ouverts listés au-dessus : « 🔊 Le son ici » remplace ce bouton) */}
-      {now && !screens.length && (local || (playerSeen && pb?.player?.kind === "pc")) && (
-        (local ? handoffAt > 0 : pb?.handoff && data.serverTime - pb.handoff.at < HANDOFF_MS)
-          ? <p className="text-xs text-white/50">📺 Envoi du son à la télé…</p>
-          : <button onClick={local ? sendToTv : () => act("handoff", { to: "tv" }, true)} className="text-sm font-semibold bg-white/10 hover:bg-white/20 rounded-full px-4 py-2">📺 Mettre le son sur la télé</button>
-      )}
-      {local && handoffAt === -1 && !screens.length && (
-        <p className="text-xs text-amber-300" onClick={() => setHandoffAt(null)}>Aucune télé n'a repris le son. Elle doit ouvrir l'écran d'affichage et avoir été jumelée en « 🔊 Affichage + son » (📺 Connecter une télé). ✕</p>
-      )}
+      {screens.length > 0 && screensPanel}
     </section>
   );
 
@@ -349,7 +333,7 @@ export default function Organiser({ code }) {
   const blindTab = session.blindSettings && <BlindPanel settings={session.blindSettings} blind={data.blind} now={now} act={act} controls={controls} />;
   const inviteTab = (
     <div className="space-y-4 text-sm">
-      <GuestShare code={code} name={session.name} endsAt={session.endsAt} onQr={() => setBigQr(true)} onTv={() => setTvOpen(true)} distance={session.distance} act={act} />
+      <GuestShare code={code} name={session.name} endsAt={session.endsAt} onQr={() => setBigQr(true)} />
       <AccessPanel code={code} name={session.name} />
       <button onClick={() => confirm("Vider la file et arrêter le titre en cours ?") && act("reset")} className="w-full font-bold bg-white/10 hover:bg-white/20 rounded-full py-2">🧹 Vider la file</button>
       <div className="pt-3 border-t border-red-500/30">
@@ -360,7 +344,19 @@ export default function Organiser({ code }) {
       </div>
     </div>
   );
-  const tabContent = { queue: queueTab, settings: settingsTab, blind: blindTab, invite: inviteTab }[shown];
+  const diffuseTab = (
+    <div className="space-y-4 text-sm">
+      {/* ordinateur : la liste est déjà sous le lecteur, à gauche */}
+      {device.wide ? null : screens.length > 0 ? screensPanel : (
+        <div className="bg-white/5 rounded-2xl p-3">
+          <p className="text-xs font-bold uppercase tracking-wider text-white/50">📡 Écrans ouverts</p>
+          <p className="text-white/60 mt-1">Aucun écran ouvert pour l'instant. Ouvrez le lien ci-dessous sur une télé, un ordinateur… : il apparaîtra ici, et « 🔊 Le son ici » lui fera jouer la musique.</p>
+        </div>
+      )}
+      <DiffuseShare code={code} name={session.name} onTv={() => setTvOpen(true)} distance={session.distance} act={act} />
+    </div>
+  );
+  const tabContent = { queue: queueTab, settings: settingsTab, blind: blindTab, invite: inviteTab, diffuse: diffuseTab }[shown];
 
   return (
     <div className="min-h-screen bg-gray-950 text-white">
@@ -373,7 +369,7 @@ export default function Organiser({ code }) {
             <h1 className="font-extrabold text-lg truncate leading-tight">{session.name}</h1>
             <p className="text-[11px] text-white/40">
               🎛️ Organiser · code <span className="font-mono">{formatCode(code)}</span>
-              {!local && playerSeen && pb.player && <> · <span className="text-white/70">🔊 son sur {pb.player.kind === "tv" ? "la télé" : "un autre appareil"}</span></>}
+              {!local && playerSeen && pb.player && <> · <span className="text-white/70">🔊 son sur {ownerName}</span></>}
               {local && <> · <span className="text-white/70">🔊 son sur cet appareil</span></>}
             </p>
           </div>
@@ -402,7 +398,7 @@ export default function Organiser({ code }) {
             <div className="flex bg-white/5 rounded-full p-1 text-sm">
               {tabs.map((t) => (
                 <button key={t.id} onClick={() => chooseTab(t.id)}
-                  className={`relative flex-1 px-2 py-1.5 rounded-full font-bold whitespace-nowrap ${shown === t.id ? "bg-white/15 text-white" : "text-white/50 hover:text-white"}`}>
+                  className={`relative flex-1 px-2 py-1.5 rounded-full font-bold whitespace-nowrap ${tabs.length > 4 ? "text-xs" : ""} ${shown === t.id ? "bg-white/15 text-white" : "text-white/50 hover:text-white"}`}>
                   {t.icon} {t.label}
                   {t.dot && <span className="absolute top-1 right-2 w-2 h-2 rounded-full bg-green-400" />}
                 </button>

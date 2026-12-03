@@ -12,7 +12,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { QRCodeSVG } from "qrcode.react";
-import { formatCode, setAdminToken, getAdminToken } from "@/components/jukebox/storage";
+import { formatCode, getAdminToken } from "@/components/jukebox/storage";
 import { screenIdentity, setSpeaker } from "@/components/jukebox/screens";
 import { APPS, loadRecents, remember, forget, rename, lookup, when } from "@/components/tv/recents";
 import { TV_PAIRED_KEY } from "@/lib/jukebox";
@@ -118,10 +118,9 @@ export default function TvPage() {
         const scr = screenId.current ? `&scr=${screenId.current}` : "";
         const d = await (await fetch(`/api/jukebox/tv?id=${pair}&s=${secret.current}${scr}`, { cache: "no-store" })).json();
         if (!d.code || !APPS[d.app]) return;
-        if (d.token) setAdminToken(d.code, d.token); // ancien serveur (avant le 03/12/2026) : jeton du mode son
         // mode son : l'écran de la télé a été désigné lecteur de la soirée (sans aucun accès organisateur)
         if (d.sound) setSpeaker(d.code, true);
-        go({ app: d.app, code: d.code, name: d.name || "", sound: !!(d.token || d.sound) }, true); // choix fait sur le téléphone : la télé prend le son
+        go({ app: d.app, code: d.code, name: d.name || "", sound: !!d.sound }, true); // choix fait sur le téléphone : la télé prend le son
       } catch (e) { /* réseau : on retentera */ }
     };
     timer = setTimeout(loop, 2000);
