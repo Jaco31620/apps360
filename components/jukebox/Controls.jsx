@@ -13,7 +13,7 @@ import { MAX_CHOICES, pickModes, FADE_CHOICES, AUTHOR_REVEAL_CHOICES, THEMES, MA
 import { backdropClose } from "@/lib/backdrop";
 import { NoClipTag, ProposeClip } from "./ProposeClip";
 import { useBackClose } from "./useBackClose";
-import { PhotosSettings, DistanceSettings } from "./EcranPhotos";
+import { PhotosSettings } from "./EcranPhotos";
 
 /* Réglages de la soirée, rangés par thème (soirée, invités, lecture, affichage). */
 export function Settings({ session, act }) {
@@ -87,7 +87,6 @@ export function Settings({ session, act }) {
       <Toggle label="Invités : voir toute la file" on={session.guestQueue} onClick={() => act("options", { guestQueue: !session.guestQueue })}
         hint={session.guestQueue ? null : "Ils ne voient que leurs titres et le nombre de titres avant eux."} />
       <PhotosSettings session={session} act={act} />
-      <DistanceSettings session={session} act={act} />
       {session.theme && <ThemeSettings code={session.code} theme={session.theme} act={act} />}
     </>
   );

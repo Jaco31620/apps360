@@ -334,7 +334,7 @@ export default function Organiser({ code }) {
   const blindTab = session.blindSettings && <BlindPanel settings={session.blindSettings} blind={data.blind} now={now} act={act} controls={controls} />;
   const inviteTab = (
     <div className="space-y-4 text-sm">
-      <GuestShare code={code} name={session.name} endsAt={session.endsAt} onQr={() => setBigQr(true)} onTv={() => setTvOpen(true)} />
+      <GuestShare code={code} name={session.name} endsAt={session.endsAt} onQr={() => setBigQr(true)} onTv={() => setTvOpen(true)} distance={session.distance} act={act} />
       <AccessPanel code={code} name={session.name} />
       <button onClick={() => confirm("Vider la file et arrêter le titre en cours ?") && act("reset")} className="w-full font-bold bg-white/10 hover:bg-white/20 rounded-full py-2">🧹 Vider la file</button>
       <div className="pt-3 border-t border-red-500/30">

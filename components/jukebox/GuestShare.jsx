@@ -1,15 +1,16 @@
 "use client";
-/* Régie / télécommande, « Inviter & accès » : faire venir les invités (QR
- * code en grand, message à envoyer dans le groupe de la soirée, affiche à
- * imprimer), écran d'affichage (ouvrir, lien à copier : sans accès régie, à
- * ouvrir sur l'ordinateur ou la télé qui affiche), télé connectée, mode d'emploi. */
+/* Organiser, « 📣 Inviter » : faire venir les invités (QR code en grand, message à envoyer
+ * dans le groupe de la soirée, affiche à imprimer) ; 📡 Diffuser : un seul lien d'écran
+ * (sans aucun accès : télé, vidéoprojecteur, 2e ordinateur, ou quelqu'un à distance), avec
+ * l'option « 🔊 Écoute à distance » (« Écouter ici » sur l'écran) ; télé connectée ; mode d'emploi. */
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import ShareActions from "./ShareActions";
 import { useBackClose } from "./useBackClose";
-import { guestText } from "@/lib/jukeboxMessages";
+import { guestText, diffuseText } from "@/lib/jukeboxMessages";
+import { Toggle } from "./Controls";
 
-export default function GuestShare({ code, name, endsAt, onQr, onTv }) {
+export default function GuestShare({ code, name, endsAt, onQr, onTv, distance, act }) {
   const [open, setOpen] = useState(null); // "guests" | "screen" | null
   useBackClose(!!open, () => setOpen(null)); // retour du téléphone : referme le panneau
   const [origin, setOrigin] = useState("");
@@ -17,6 +18,7 @@ export default function GuestShare({ code, name, endsAt, onQr, onTv }) {
   const tile = "flex items-center justify-center gap-1.5 text-center font-bold bg-white/10 hover:bg-white/20 active:bg-white/20 rounded-2xl py-3 text-sm";
   const toggle = (k) => setOpen((v) => (v === k ? null : k));
   const screenUrl = `${origin}/jukebox/${code}/ecran`;
+  const diffuse = diffuseText({ origin, code, name, distance });
   return (
     <div className="space-y-2">
       <div className="grid grid-cols-2 gap-2">
@@ -31,15 +33,24 @@ export default function GuestShare({ code, name, endsAt, onQr, onTv }) {
         </div>
       )}
       <div className="grid grid-cols-2 gap-2">
-        <button type="button" onClick={() => toggle("screen")} className={`${tile} ${onTv ? "" : "col-span-2"} ${open === "screen" ? "!bg-fuchsia-600" : ""}`}>📺 Écran d'affichage</button>
+        <button type="button" onClick={() => toggle("screen")} className={`${tile} ${onTv ? "" : "col-span-2"} ${open === "screen" ? "!bg-fuchsia-600" : ""}`}>📡 Diffuser</button>
         {onTv && <button type="button" onClick={onTv} className={tile}>📺 Connecter une télé</button>}
       </div>
       {open === "screen" && origin && (
-        <div className="bg-white/5 rounded-2xl p-3 space-y-2">
-          <Link href={`/jukebox/${code}/ecran`} target="_blank" className="block text-center font-bold bg-white/10 hover:bg-white/20 rounded-full py-2 text-sm">Ouvrir l'écran ici</Link>
+        <div className="bg-white/5 rounded-2xl p-3 space-y-3">
+          <p className="text-xs text-white/60">Un seul lien pour montrer la soirée : télé, vidéoprojecteur, 2e ordinateur… ou quelqu'un qui n'a pas pu venir. L'écran est muet : le son reste sur l'appareil qui joue la musique.</p>
           <p className="font-mono text-sm text-white break-all">{screenUrl}</p>
-          <p className="text-xs text-white/60">À ouvrir sur l'ordinateur ou la télé qui affiche la soirée (vidéo, file, QR invités). Affichage seul : le son reste sur l'appareil qui joue. Pour le son sur la télé : « Connecter une télé ».</p>
-          <ShareActions dark subject={`Jukebox « ${name} » : écran`} message={screenUrl} />
+          <div className="flex flex-wrap gap-2 items-center">
+            <Link href={`/jukebox/${code}/ecran`} target="_blank" className="text-sm font-bold px-3.5 py-2 rounded-full bg-white/10 hover:bg-white/20">Ouvrir ici</Link>
+            <ShareActions dark subject={`Jukebox « ${name} »`} message={diffuse} />
+          </div>
+          {act && (
+            <Toggle label="🔊 Écoute à distance" on={!!distance} onClick={() => act("options", { distance: !distance })}
+              hint={distance
+                ? "Ceux qui ont le lien peuvent « 🔊 Écouter ici » : ils entendent la musique en direct sur leur appareil (une publicité YouTube peut les décaler de quelques secondes)."
+                : "Pour ceux qui n'ont pas pu venir : avec « Oui », l'écran propose « 🔊 Écouter ici »."} />
+          )}
+          {onTv && <p className="text-xs text-white/50">Pour une télé connectée qui joue aussi la musique : « 📺 Connecter une télé ».</p>}
         </div>
       )}
       {endsAt && <p className="text-center text-xs text-white/60">⏳ Soirée ouverte jusqu'au {new Date(endsAt).toLocaleString("fr-FR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })} · <Link href={`/jukebox?prolonger=${code}`} className="underline">demander une prolongation</Link></p>}

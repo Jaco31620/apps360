@@ -1,7 +1,7 @@
 /*
  * Jukebox — mode d'emploi public (/jukebox/aide), lié depuis l'accueil, la
  * page Organiser et les messages envoyés aux organisateurs.
- * Ancres : #principe #tele #pc #pc-tele #invites #piloter #blind #photos #distance #faq.
+ * Ancres : #principe #tele #pc #pc-tele #telephone #invites #piloter #blind #photos #distance #faq.
  */
 import ContactLink from "@/components/ContactLink";
 import Link from "next/link";
@@ -16,6 +16,7 @@ const SETUPS = [
   { id: "tele", icon: "📺", title: "Télé + téléphone", tag: "le plus simple", text: "La télé joue la musique et affiche les clips, vous pilotez depuis votre téléphone." },
   { id: "pc", icon: "💻", title: "Ordinateur + sono", tag: "son de qualité", text: "L'ordinateur, branché sur la sono, joue la musique." },
   { id: "pc-tele", icon: "🔀", title: "Ordinateur + télé", tag: "les deux", text: "Le son sur l'un, l'image sur l'autre ; vous changez en un clic." },
+  { id: "telephone", icon: "📱", title: "Téléphone + enceinte", tag: "petite soirée", text: "Votre téléphone joue la musique, sur une enceinte Bluetooth." },
 ];
 
 function Section({ id, icon, title, children }) {
@@ -70,7 +71,7 @@ export default function JukeboxHelp() {
           <p>Chaque soirée a un <B>code à 6 chiffres</B> et un <B>QR code</B> affiché à l'écran. Les invités le scannent, tapent leur prénom et cherchent leurs titres : ils s'ajoutent à la file et passent chacun leur tour.</p>
           <p>Vous, l'organisateur, gardez la main avec la page <B>🎛️ Organiser</B>, sur votre téléphone comme sur un ordinateur (pause, titre suivant, volume, ordre de la file, ajouts ouverts ou bloqués…).</p>
           <p className="font-semibold text-gray-900 pt-1">Choisissez votre installation :</p>
-          <div className="grid gap-2 sm:grid-cols-3">
+          <div className="grid gap-2 sm:grid-cols-2">
             {SETUPS.map((s) => (
               <a key={s.id} href={`#${s.id}`} className="block rounded-2xl border-2 border-gray-100 hover:border-fuchsia-300 p-3 transition-colors">
                 <span className="text-2xl">{s.icon}</span>
@@ -97,7 +98,7 @@ export default function JukeboxHelp() {
           <Steps>
             <Step n="1">Branchez l'ordinateur sur la sono (prise casque, ou enceinte Bluetooth).</Step>
             <Step n="2">Sur l'ordinateur, ouvrez la page <B>Organiser</B> de la soirée (le lien reçu) et cliquez <B>▶ Lancer la musique ici</B>.</Step>
-            <Step n="3">Pour que les invités voient les clips et le QR code : dans <B>📣 Inviter</B>, <B>📺 Écran d'affichage</B> → <B>Ouvrir l'écran ici</B> sur un 2e écran ou un vidéoprojecteur.</Step>
+            <Step n="3">Pour que les invités voient les clips et le QR code : dans <B>📣 Inviter</B>, <B>📡 Diffuser</B> → <B>Ouvrir ici</B> sur un 2e écran ou un vidéoprojecteur (ou envoyez le lien à l'appareil qui affiche).</Step>
           </Steps>
           <Tip>Gardez l'ordinateur branché sur secteur et la page Organiser ouverte toute la soirée.</Tip>
         </Section>
@@ -110,6 +111,14 @@ export default function JukeboxHelp() {
             <li><B>Revenir sur la télé</B> : <B>📺 Mettre le son sur la télé</B>.</li>
           </ul>
           <Tip>Pour que la télé puisse reprendre le son, elle doit avoir été connectée au moins une fois en « Affichage + son ».</Tip>
+        </Section>
+
+        <Section id="telephone" icon="📱" title="Téléphone + enceinte">
+          <Steps>
+            <Step n="1">Reliez votre téléphone à l'enceinte (Bluetooth ou câble).</Step>
+            <Step n="2">Ouvrez la page <B>Organiser</B> de la soirée et touchez <B>🔊 Jouer la musique sur ce téléphone</B>.</Step>
+          </Steps>
+          <Tip>Restez sur le Jukebox (Organiser ou Participer) : si vous passez à une autre application, le téléphone met la musique en pause ; elle repart à votre retour. Gardez-le branché sur secteur.</Tip>
         </Section>
 
         <Section id="invites" icon="🎤" title="Inviter les gens">
@@ -154,12 +163,13 @@ export default function JukeboxHelp() {
         </Section>
 
         <Section id="distance" icon="📡" title="Écoute à distance">
-          <p>Pour ceux qui n'ont pas pu venir : un lien leur fait suivre la soirée en direct, sur leur ordinateur ou leur téléphone. Ils entendent la même musique au même moment, voient les photos et peuvent proposer un titre ou envoyer une photo.</p>
+          <p>Pour ceux qui n'ont pas pu venir : le lien de l'écran de la soirée leur fait suivre la soirée en direct, sur leur ordinateur ou leur téléphone. Ils entendent la même musique au même moment, voient les photos et peuvent proposer un titre ou envoyer une photo.</p>
           <Steps>
-            <Step n="1">Page Organiser, <B>⚙️ Réglages</B> → <B>📺 Affichage</B> : activez <B>📡 Écoute à distance</B>.</Step>
-            <Step n="2"><B>📋 Copier le message</B> ou <B>📤 Partager</B>, et envoyez-le aux absents.</Step>
+            <Step n="1">Page Organiser, <B>📣 Inviter</B> → <B>📡 Diffuser</B> : <B>🔊 Écoute à distance</B> sur <B>Oui</B>.</Step>
+            <Step n="2"><B>Copier</B>, <B>WhatsApp</B>, <B>SMS</B>… : envoyez le message aux absents.</Step>
+            <Step n="3">Sur leur écran, ils cliquent <B>🔊 Écouter ici</B>.</Step>
           </Steps>
-          <Tip>Chacun écoute sur son appareil : une publicité YouTube peut le décaler de quelques secondes, il se recale ensuite. Désactivez l'option pour fermer le lien.</Tip>
+          <Tip>C'est le même lien que celui de votre télé ou de votre vidéoprojecteur : sans « Écouter ici », il reste muet. Chacun écoute sur son appareil : une publicité YouTube peut le décaler de quelques secondes, il se recale ensuite. Repassez l'option sur « Non » pour couper le son à distance.</Tip>
         </Section>
 
         <Section id="faq" icon="❓" title="Questions fréquentes">

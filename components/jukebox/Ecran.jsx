@@ -35,17 +35,19 @@ import AppIcon from "@/components/AppIcon";
 
 const MAX_SHOWN = 6;
 
-/* remote : page « 📡 Soirée à distance » (/jukebox/<code>/distance) : même écran, sans rôle télé
- * (jamais le moteur de la régie, ni « prendre le son »), vidéo NON muette après « Écouter avec
- * nous », recalage sans changement de vitesse, liens « Proposer un titre / Envoyer une photo ». */
-export default function Ecran({ code, sound: wantSound, claim = false, remote = false }) {
+/* 📡 Diffuser : un seul lien pour la télé, le vidéoprojecteur ou quelqu'un à distance (l'ancienne
+ * page /distance y renvoie). Muet par défaut ; si l'organisateur a ouvert l'écoute à distance
+ * (option `distance`), « 🔊 Écouter ici » (listening) : vidéo NON muette, recalage sans changement
+ * de vitesse, liens « Proposer un titre / Envoyer une photo » au lieu du QR. Jamais le moteur de
+ * la régie : un écran qui écoute suit la soirée, il ne la mène pas. Téléphone en portrait :
+ * vidéo en haut, photos au milieu, titre et liens en bas. */
+export default function Ecran({ code, sound: wantSound, claim = false }) {
   const [data, setData] = useState(null);
   const [sound, setSound] = useState(null); // mode son (jeton régie présent) ; null : pas encore lu
-  useEffect(() => { setSound(!remote && !!wantSound && !!getAdminToken(code)); }, [wantSound, code, remote]);
+  useEffect(() => { setSound(!!wantSound && !!getAdminToken(code)); }, [wantSound, code]);
   const [canSound, setCanSound] = useState(false); // accès régie : « Prendre le son ici » possible
   const [pairedTv, setPairedTv] = useState(false); // télé jumelée (apps360.fr/tv), pas un onglet de la régie
   useEffect(() => {
-    if (remote) return;
     setCanSound(!!getAdminToken(code));
     try { setPairedTv(localStorage.getItem(TV_PAIRED_KEY(code)) === "1"); } catch (e) { /* stockage indisponible */ }
   }, [code]);
@@ -77,11 +79,17 @@ export default function Ecran({ code, sound: wantSound, claim = false, remote = 
   const sync = useRef(null); // { id, pos, playing, at, localAt }
   const clock = useRef(null); // { offset: heure serveur − heure locale, rtt }
   const progress = useRef(null); // { cur, t } : la vidéo avance-t-elle vraiment ?
-  const remoteRef = useRef(remote);
-  const [listening, setListening] = useState(false); // à distance : son activé (geste requis par le navigateur)
-  const listen = () => {
-    setListening(true);
-    try { const p = player.current; p?.unMute?.(); p?.setVolume?.(100); p?.playVideo?.(); } catch (e) { /* lecteur pas prêt */ }
+  const [listening, setListening] = useState(false); // « 🔊 Écouter ici » : son activé (geste requis par le navigateur)
+  const listenRef = useRef(false);
+  listenRef.current = listening;
+  // l'organisateur ferme l'écoute à distance : l'écran redevient muet
+  useEffect(() => { if (listening && data && !data.session?.distance) listen(false); }, [data?.session?.distance]); // eslint-disable-line react-hooks/exhaustive-deps
+  const listen = (on = true) => {
+    setListening(on);
+    try {
+      const p = player.current;
+      if (on) { p?.unMute?.(); p?.setVolume?.(100); p?.setPlaybackRate?.(1); p?.playVideo?.(); } else p?.mute?.();
+    } catch (e) { /* lecteur pas prêt */ }
   };
 
   const { act, fresh, refreshRef } = useAdminActions(code, setData);
@@ -111,16 +119,15 @@ export default function Ecran({ code, sound: wantSound, claim = false, remote = 
     window.addEventListener("resize", measure);
     return () => { ro.disconnect(); window.removeEventListener("resize", measure); };
   }, [qrEl, lineEl]);
-  // à distance sur un téléphone en portrait : vidéo en haut, photos au milieu, titre et liens en bas
+  // téléphone en portrait : vidéo en haut, photos au milieu, titre et liens en bas
   const [vp, setVp] = useState(null);
   useEffect(() => {
-    if (!remote) return;
     const m = () => setVp({ w: window.innerWidth, h: window.innerHeight });
     m();
     window.addEventListener("resize", m);
     return () => window.removeEventListener("resize", m);
-  }, [remote]);
-  const phone = remote && !!vp && vp.h > vp.w;
+  }, []);
+  const phone = !wantSound && !!vp && vp.h > vp.w && vp.w < 900;
   const refresh = useCallback(async () => {
     try {
       const t0 = Date.now();
@@ -129,7 +136,7 @@ export default function Ecran({ code, sound: wantSound, claim = false, remote = 
       // du titre en cours doit être dévoilé au bout d'un délai
       const last = lastData.current;
       const rev = !sound && last?.rev != null && !last.blind?.on && !last.now?.revealIn ? `&rev=${last.rev}` : "";
-      const res = await fetch(`/api/jukebox/${code}?view=ecran${sound ? "&engine=1" : ""}${remote ? "&src=distance" : ""}${rev}`, { cache: "no-store", headers: sound ? authHeaders(code) : {} });
+      const res = await fetch(`/api/jukebox/${code}?view=ecran${sound ? "&engine=1" : ""}${listenRef.current ? "&src=distance" : ""}${rev}`, { cache: "no-store", headers: sound ? authHeaders(code) : {} });
       if (res.status === 404) return setMissing(await missingFrom(res));
       if (!res.ok) return;
       let d = await res.json();
@@ -153,7 +160,7 @@ export default function Ecran({ code, sound: wantSound, claim = false, remote = 
       lastData.current = d;
       setData(d);
     } catch (e) { /* réseau : on retentera */ }
-  }, [code, sound, fresh, remote]);
+  }, [code, sound, fresh]);
   refreshRef.current = refresh;
 
   // mode son : le moteur voit le titre en cours et la file complets
@@ -251,7 +258,7 @@ export default function Ecran({ code, sound: wantSound, claim = false, remote = 
       if (stalled) return;
       const drift = cur - target; // > 0 : l'écran est en avance
       if (Math.abs(drift) > 3) { p.setPlaybackRate(1); p.seekTo(target, true); }
-      else if (!remoteRef.current && Math.abs(drift) > 0.25) p.setPlaybackRate(drift < 0 ? 1.25 : 0.75); // à distance : son audible, pas de changement de vitesse
+      else if (!listenRef.current && Math.abs(drift) > 0.25) p.setPlaybackRate(drift < 0 ? 1.25 : 0.75); // à distance : son audible, pas de changement de vitesse
       else if (p.getPlaybackRate() !== 1) p.setPlaybackRate(1);
     }, 500);
     return () => clearInterval(id);
@@ -267,7 +274,7 @@ export default function Ecran({ code, sound: wantSound, claim = false, remote = 
     if (sound === null) return;
     refresh();
   }, [refresh]);
-  setScreen(remote ? "distance" : "ecran"); // journal de la soirée : actions faites depuis la télé
+  setScreen(listening ? "distance" : "ecran"); // journal de la soirée : actions faites depuis la télé
   // temps réel : relecture à chaque changement ; filet de sécurité 6 s, sinon (canal indisponible,
   // blind test) l'ancienne cadence : 1,5 s en mode son (enchaînements suivis de près), 3 s sinon
   // soirée fermée ou introuvable : plus aucune relecture
@@ -311,7 +318,6 @@ export default function Ecran({ code, sound: wantSound, claim = false, remote = 
 
   if (missing) return <Center>{missing.closed ? `🔒 La soirée ${formatCode(code)} est fermée. Merci et à bientôt !` : `La soirée ${formatCode(code)} n'existe pas (ou plus).`}</Center>;
   if (!data || sound === null) return <Center>Chargement…</Center>;
-  if (remote && !data.session?.distance) return <Center>📡 L'écoute à distance n'est pas ouverte pour la soirée {formatCode(code)}. Demandez le lien à l'organisateur.</Center>;
 
   const { session, now, queue, total, blind } = data;
   const theme = session.theme;
@@ -339,6 +345,15 @@ export default function Ecran({ code, sound: wantSound, claim = false, remote = 
   // « Photos » en son seul : le lecteur garde sa taille (trop petit, YouTube s'arrête), caché sous les photos
   const soundOnly = layout === "photos" && linked?.video === false;
   const mini = boxShown && !covered && layout === "photos";
+  // « 🔊 Écouter ici » : seulement si l'écoute à distance est ouverte, et pas sur un appareil
+  // organisateur (lui « prend le son » : il devient le lecteur de la soirée)
+  const canListen = !sound && !canSound && !!session.distance;
+  const listenBtn = (cls) => (
+    <button onClick={() => listen(!listening)} disabled={!ready}
+      className={`${cls} ${listening ? "bg-black/50 hover:bg-black/70 border border-white/20" : "bg-fuchsia-600 hover:bg-fuchsia-700"} focus:ring-4 focus:ring-white outline-none disabled:opacity-40 text-white font-bold rounded-full`}>
+      {!ready ? "Chargement…" : listening ? "🔇 Couper le son" : "🔊 Écouter ici"}
+    </button>
+  );
   const hiddenText = (
     <>
       <p className="text-[9vw] leading-none">🕵️</p>
@@ -401,7 +416,7 @@ export default function Ecran({ code, sound: wantSound, claim = false, remote = 
               <div key={i} ref={engine.playerEls[i]}
                 className={`absolute inset-0 transition-opacity duration-1000 ${i === engine.activeIdx ? "opacity-100 z-10" : "opacity-0"}`} />
             )) : <div ref={playerEl} className="absolute inset-0" />}
-            {!remote && <div className="absolute inset-0 z-20" />}
+            {!listening && <div className="absolute inset-0 z-20" />}
             {sound && covered && (
               <div className="absolute inset-0 z-30 bg-gray-950 flex flex-col items-center justify-center text-center">{hiddenText}</div>
             )}
@@ -535,6 +550,7 @@ export default function Ecran({ code, sound: wantSound, claim = false, remote = 
                     <><span className="font-black">{theme?.title || session.name}</span><span className="text-white/75"> · {hidden ? "🕵️ Quel est ce titre ?" : "🎵 Le jukebox attend vos titres !"}</span></>
                   )}
                 </p>
+                {canListen && listenBtn("w-full py-2.5 text-sm")}
                 <RemoteLinks code={code} album={linked?.album || session.photoGuest} boxRef={setQrEl} row />
               </div>
             </div>
@@ -560,22 +576,11 @@ export default function Ecran({ code, sound: wantSound, claim = false, remote = 
                 )}
               </p>
             </div>
-            <div className="absolute right-[1.5vw] bottom-[1.5vh]">{remote ? <RemoteLinks code={code} album={linked?.album || session.photoGuest} boxRef={setQrEl} /> : <OneQr url={qrUrl} origin={origin} boxRef={setQrEl} />}</div>
+            <div className="absolute right-[1.5vw] bottom-[1.5vh]">{listening ? <RemoteLinks code={code} album={linked?.album || session.photoGuest} boxRef={setQrEl} /> : <OneQr url={qrUrl} origin={origin} boxRef={setQrEl} />}</div>
           </div>
         );
       })()}
 
-      {remote && !listening && (
-        <div className="absolute inset-0 z-[70] bg-black/85 flex flex-col items-center justify-center gap-[3vh] text-center px-6">
-          <p className="text-[clamp(14px,1.6vw,28px)] font-bold tracking-[0.2em] uppercase text-white/60">📡 Soirée à distance</p>
-          <h1 className="text-[clamp(26px,4vw,64px)] font-black leading-tight">{theme?.title || session.name}</h1>
-          <button autoFocus onClick={listen} disabled={!ready}
-            className="bg-fuchsia-600 hover:bg-fuchsia-700 disabled:opacity-40 text-white text-[clamp(18px,2.2vw,40px)] font-bold px-[4vw] py-[2vh] rounded-full">
-            {ready ? "🔊 Écouter avec nous" : "Chargement…"}
-          </button>
-          <p className="text-[clamp(13px,1.2vw,22px)] text-white/60 max-w-xl">La musique et les photos de la soirée, en direct. Gardez cette page ouverte (sur téléphone, au premier plan).</p>
-        </div>
-      )}
       {sound && (!engine.started || blocked) && (
         <div className="absolute inset-0 z-50 bg-black/85 flex flex-col items-center justify-center gap-[3vh] text-center px-6">
           <p className="text-[2vw] text-white/80">🔊 Cette télé joue la musique de la soirée.</p>
@@ -598,6 +603,7 @@ export default function Ecran({ code, sound: wantSound, claim = false, remote = 
       {/* télé jumelée : boutons masqués, réapparaissent quelques secondes à la souris ou à la télécommande */}
       <div className={`absolute z-[60] ${layout === "photos" ? "top-4" : "bottom-4"} right-4 flex gap-2 transition-opacity duration-500 ${
         mouseActive || (!fullscreen && !pairedTv) ? "opacity-100" : "opacity-0 pointer-events-none focus-within:opacity-100"}`}>
+      {canListen && !phone && listenBtn("px-5 py-2.5")}
       {pairedTv && (
         <a href="/tv" className="bg-black/50 hover:bg-black/70 focus:bg-fuchsia-600 focus:ring-4 focus:ring-white outline-none backdrop-blur text-white font-bold px-5 py-2.5 rounded-full border border-white/20">
           📺 Changer d'affichage

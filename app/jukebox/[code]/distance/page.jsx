@@ -1,10 +1,8 @@
-import Ecran from "@/components/jukebox/Ecran";
+import { redirect } from "next/navigation";
 
-export const metadata = { title: "Soirée à distance — Jukebox", robots: { index: false } };
-
-/* La soirée en direct pour ceux qui n'ont pas pu venir (musique synchronisée, photos, liens),
- * si l'organisateur l'a ouverte (Réglages › 📺 Affichage › 📡 Écoute à distance). */
+/* Ancienne adresse « 📡 Soirée à distance » (27/11/2026) : l'écran de la soirée fait tout
+ * (lien unique « 📡 Diffuser », « 🔊 Écouter ici » si l'écoute à distance est ouverte). */
 export default async function JukeboxDistancePage({ params }) {
   const { code } = await params;
-  return <Ecran code={code} remote />;
+  redirect(`/jukebox/${code}/ecran`);
 }

@@ -6,7 +6,7 @@
  *   searchMode { mode }    → recherche normale | paroles | karaoke
  *   options { screenQueue?, guestQueue?, fairQueue?, dedications?, votes?, authorReveal?, fade? } → file visible sur l'écran /
  *                            chez les invités, durée du fondu enchaîné
- *                            ; distance? → 📡 écoute à distance ouverte (/jukebox/<code>/distance)
+ *                            ; distance? → 📡 écoute à distance ouverte (« 🔊 Écouter ici » sur l'écran)
  *   photos { album?, on?, video? } → écran commun avec Clic-Clac : on = photos affichées ou coupées ; album affiché parmi ceux autorisés par le
  *                            super-admin (null = aucun ; un nouveau code : super-admin seulement, ajouté à la
  *                            liste), vidéo en vignette (true) ou son seul (false)

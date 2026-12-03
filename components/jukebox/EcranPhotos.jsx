@@ -2,8 +2,8 @@
 /*
  * Réglages ⚙️ › 📺 Affichage de la soirée (page Organiser, régie) :
  *  - 📸 Photos Clic-Clac sur l'écran (seulement si le super-admin a autorisé des albums) : Oui / Non,
- *    album affiché parmi les autorisés, vidéo en vignette ou son seul ; le super-admin peut en ajouter un ;
- *  - 📡 Écoute à distance (option « distance », non par défaut) : lien /jukebox/<code>/distance à partager.
+ *    album affiché parmi les autorisés, vidéo en vignette ou son seul ; le super-admin peut en ajouter un.
+ * (📡 Écoute à distance : dans 📣 Inviter › 📡 Diffuser, components/jukebox/GuestShare.jsx.)
  */
 import { useEffect, useState } from "react";
 import { getSuperToken } from "./storage";
@@ -53,34 +53,6 @@ export function PhotosSettings({ session, act }) {
             <button disabled={busy || !input.trim()} className="shrink-0 bg-fuchsia-600 hover:bg-fuchsia-700 disabled:opacity-40 font-bold rounded-full px-4">Ajouter</button>
           </form>
           <p className="text-xs text-white/40">Super-admin seulement : la liste des albums et celui du départ se règlent dans le super-admin Jukebox (fiche de la soirée, ⚙️ Réglages). Ici, un code ajouté s'affiche tout de suite.</p>
-        </>
-      )}
-    </div>
-  );
-}
-
-/* 📡 Écoute à distance : pour ceux qui n'ont pas pu venir (musique synchronisée, photos, proposer un titre / une photo). */
-export function DistanceSettings({ session, act }) {
-  const [url, setUrl] = useState("");
-  const [copied, setCopied] = useState(false);
-  const [canShare, setCanShare] = useState(false);
-  useEffect(() => { setUrl(`${window.location.origin}/jukebox/${session.code}/distance`); setCanShare(!!navigator.share); }, [session.code]);
-  const text = `📡 ${session.name ? `« ${session.name} »` : "La soirée"} en direct : la musique, les photos, et vous pouvez proposer un titre ou envoyer une photo !\n👉 ${url}`;
-  const copy = async () => { try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch (e) { /* refusé */ } };
-  const share = async () => { try { await navigator.share({ text }); } catch (e) { /* annulé */ } };
-  return (
-    <div className="space-y-2">
-      <Toggle label="📡 Écoute à distance" on={session.distance} onClick={() => act("options", { distance: !session.distance })}
-        hint={session.distance ? "Ceux qui ont le lien suivent la soirée en direct : musique, photos, et ils peuvent proposer un titre." : "Pour ceux qui n'ont pas pu venir : un lien pour suivre la soirée en direct."} />
-      {session.distance && (
-        <>
-          <p className="text-xs font-mono bg-white/10 rounded-lg px-3 py-2 break-all">{url}</p>
-          <div className="flex gap-2">
-            <button onClick={copy} className="flex-1 bg-fuchsia-600 hover:bg-fuchsia-700 font-bold rounded-full py-2 text-sm">{copied ? "✓ Message copié" : "📋 Copier le message"}</button>
-            {canShare && <button onClick={share} className="flex-1 bg-white/10 hover:bg-white/20 font-bold rounded-full py-2 text-sm">📤 Partager</button>}
-            <a href={url} target="_blank" rel="noopener" className="bg-white/10 hover:bg-white/20 font-bold rounded-full px-4 py-2 text-sm">Ouvrir</a>
-          </div>
-          <p className="text-xs text-white/40">Chacun écoute sur son appareil (YouTube) : une publicité peut le décaler de quelques secondes, il se recale ensuite.</p>
         </>
       )}
     </div>

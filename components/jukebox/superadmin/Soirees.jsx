@@ -208,8 +208,8 @@ function Access({ s, st, panel, setPanel, email, origin, created, act }) {
     { kind: "guests", icon: "📱", title: "Invités",
       hint: <>Proposent leurs titres · code <b className="font-mono tracking-wider">{formatCode(s.code)}</b></>,
       cells: <>{open(`/jukebox/${s.code}`)}<Copy label="Copier le lien" text={() => base} />{send("guests")}<Link href={`/jukebox/${s.code}/affiche`} target="_blank" className={cell} title="Affiche à imprimer, avec le QR code">Affiche ↗</Link></> },
-    { kind: "screen", icon: "📺", title: "Écran d'affichage",
-      hint: "Sur place, pour une télé ou un vidéoprojecteur",
+    { kind: "screen", icon: "📡", title: "Diffuser",
+      hint: <>Écran de la soirée : télé, vidéoprojecteur ou à distance (muet ; « 🔊 Écouter ici » si l'écoute à distance est ouverte{s.distance ? " — ouverte" : ""})</>,
       cells: <>{open(`/jukebox/${s.code}/ecran`)}<Copy label="Copier le lien" text={() => `${base}/ecran`} /></> },
   ];
   return (
