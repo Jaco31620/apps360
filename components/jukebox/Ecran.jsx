@@ -329,7 +329,9 @@ export default function Ecran({ code, sound: wantSound, claim = false }) {
   const joinUrl = `${origin}/jukebox/${code}`;
   // QR unique : page d'accueil de la soirée (titres ou photos) ; blind test : directement le jeu
   const hubUrl = `${origin}/jukebox/${code}/soiree`;
-  const qrUrl = blind?.on ? joinUrl : hubUrl;
+  // photos pas affichées à l'écran (aucun album, ou « Photos Clic-Clac sur l'écran : Non ») : ni QR vers
+  // la page d'accueil titres + photos, ni mention des photos — directement la page pour proposer un titre
+  const qrUrl = blind?.on || !linked ? joinUrl : hubUrl;
   const showQueue = session.screenQueue;
   const bigQr = !showQueue || queue.length === 0; // file vide : QR en grand, pour attirer les premiers titres
   // blind test animé par la régie : rien à faire sur téléphone (ajouts bloqués) → pas de QR, colonne retirée
@@ -479,7 +481,7 @@ export default function Ecran({ code, sound: wantSound, claim = false }) {
                 <QRCodeSVG value={qrUrl} size={512} style={{ width: "100%", height: "auto" }} fgColor="#0f172a" />
               </div>
             )}
-            <p className="mt-[1.5vh] text-[1.4vw] font-bold">{blind?.on && blind.mode === "phone" ? "Jouez au blind test" : session.photoGuest ? "Participez ! Titres et photos" : "Participez ! Proposez vos titres"}</p>
+            <p className="mt-[1.5vh] text-[1.4vw] font-bold">{blind?.on && blind.mode === "phone" ? "Jouez au blind test" : linked ? "Participez ! Titres et photos" : "Participez ! Proposez vos titres"}</p>
             <p className="text-[1.1vw] text-white/70 break-all">{qrUrl.replace(/^https?:\/\//, "")}</p>
             <p className="text-[1.1vw] text-white/70">code <span className="font-mono font-black text-white text-[2vw]">{formatCode(code)}</span></p>
           </div>
@@ -551,7 +553,7 @@ export default function Ecran({ code, sound: wantSound, claim = false }) {
                   )}
                 </p>
                 {canListen && listenBtn("w-full py-2.5 text-sm")}
-                <RemoteLinks code={code} album={linked?.album || session.photoGuest} boxRef={setQrEl} row />
+                <RemoteLinks code={code} album={linked?.album} boxRef={setQrEl} row />
               </div>
             </div>
           );
@@ -576,7 +578,7 @@ export default function Ecran({ code, sound: wantSound, claim = false }) {
                 )}
               </p>
             </div>
-            <div className="absolute right-[1.5vw] bottom-[1.5vh]">{listening ? <RemoteLinks code={code} album={linked?.album || session.photoGuest} boxRef={setQrEl} /> : <OneQr url={qrUrl} origin={origin} boxRef={setQrEl} />}</div>
+            <div className="absolute right-[1.5vw] bottom-[1.5vh]">{listening ? <RemoteLinks code={code} album={linked?.album} boxRef={setQrEl} /> : <OneQr url={qrUrl} origin={origin} boxRef={setQrEl} />}</div>
           </div>
         );
       })()}
