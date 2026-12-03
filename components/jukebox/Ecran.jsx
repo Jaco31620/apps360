@@ -210,9 +210,11 @@ export default function Ecran({ code, sound: wantSound, claim = false }) {
     if (data.serverTime - handoff.at < HANDOFF_MS) takeSound();
   }, [handoff?.at, canSound, pairedTv, sound]); // eslint-disable-line react-hooks/exhaustive-deps
   // 📡 l'organisateur a choisi cet écran pour jouer la musique (« 🔊 Le son ici ») : il la prend
+  // (« Le son arrive… » affiché tout de suite : la page se recharge en mode son)
+  const [incoming, setIncoming] = useState(false);
   useEffect(() => {
     if (sound !== false || !scr || handoff?.to !== "screen" || handoff.id !== scr.id || !data?.serverTime) return;
-    if (data.serverTime - handoff.at < HANDOFF_MS) { setSpeaker(code, true); takeSound(); }
+    if (data.serverTime - handoff.at < HANDOFF_MS) { setSpeaker(code, true); setIncoming(true); takeSound(); }
   }, [handoff?.at, scr, sound]); // eslint-disable-line react-hooks/exhaustive-deps
   // écran choisi dont le serveur ne reconnaît plus le rôle (choix trop ancien, autre lecteur) : muet
   useEffect(() => { if (speaker && sound && data && !data.engine) displayOnly(); }, [speaker, sound, data]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -344,7 +346,8 @@ export default function Ecran({ code, sound: wantSound, claim = false }) {
   };
 
   if (missing) return <Center>{missing.closed ? `🔒 La soirée ${formatCode(code)} est fermée. Merci et à bientôt !` : `La soirée ${formatCode(code)} n'existe pas (ou plus).`}</Center>;
-  if (!data || sound === null) return <Center>Chargement…</Center>;
+  if (incoming) return <Center><span className="text-2xl font-bold">🔊 Le son arrive sur cet écran…</span></Center>;
+  if (!data || sound === null) return <Center>{wantSound ? <span className="text-2xl font-bold">🔊 Le son arrive…</span> : "Chargement…"}</Center>;
 
   const { session, now, queue, total, blind } = data;
   const theme = session.theme;
@@ -377,6 +380,9 @@ export default function Ecran({ code, sound: wantSound, claim = false }) {
   // « 🔊 Écouter ici » : seulement si l'écoute à distance est ouverte, et pas sur un appareil
   // organisateur (lui « prend le son » : il devient le lecteur de la soirée)
   const canListen = !sound && !canSound && !!session.distance;
+  // la musique de cet écran va passer sur un autre (« 🔊 Le son ici » de l'organisateur)
+  const ho = data.playback?.handoff;
+  const leaving = !!ho && ho.to === "screen" && !!scr && ho.id !== scr.id && data.serverTime - ho.at < HANDOFF_MS;
   const listenBtn = (cls) => (
     <button onClick={() => listen(!listening)} disabled={!ready}
       className={`${cls} ${listening ? "bg-black/50 hover:bg-black/70 border border-white/20" : "bg-fuchsia-600 hover:bg-fuchsia-700"} focus:ring-4 focus:ring-white outline-none disabled:opacity-40 text-white font-bold rounded-full`}>
@@ -610,7 +616,12 @@ export default function Ecran({ code, sound: wantSound, claim = false }) {
         );
       })()}
 
-      {sound && (!engine.started || blocked) && (
+      {sound && !engine.started && !blocked && ( // lecteur en cours de chargement : rien à faire, ça arrive
+        <div className="absolute inset-0 z-50 bg-black/85 flex flex-col items-center justify-center text-center px-6">
+          <p className="text-[2.5vw] font-bold">🔊 Le son arrive…</p>
+        </div>
+      )}
+      {sound && blocked && (
         <div className="absolute inset-0 z-50 bg-black/85 flex flex-col items-center justify-center gap-[3vh] text-center px-6">
           <p className="text-[2vw] text-white/80">🔊 {speaker ? "Cet écran" : "Cette télé"} joue la musique de la soirée.</p>
           <button autoFocus onClick={unlock} disabled={!engine.ready}
@@ -618,6 +629,11 @@ export default function Ecran({ code, sound: wantSound, claim = false }) {
             {engine.ready ? "▶ Lancer la musique" : "Chargement du lecteur…"}
           </button>
           <p className="text-[1.3vw] text-white/60">{speaker ? "Le navigateur demande un clic pour jouer le son (sur une télé : touche OK de la télécommande)." : "Appuyez sur OK avec la télécommande de la télé."} Ensuite, tout se pilote depuis la page Organiser du téléphone.</p>
+        </div>
+      )}
+      {sound && leaving && ( // l'organisateur a donné le son à un autre écran : il va le prendre
+        <div className="absolute top-4 left-1/2 -translate-x-1/2 z-[65] bg-black/80 border border-white/20 text-white font-bold rounded-full px-6 py-3 text-[clamp(14px,1.4vw,26px)]">
+          🔊 Le son passe sur un autre écran…
         </div>
       )}
 

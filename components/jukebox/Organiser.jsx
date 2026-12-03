@@ -472,20 +472,28 @@ function ScreensPanel({ screens, nameOf, busy, onSound, onRename }) {
     const t = setTimeout(() => setAsked((a) => (a === asked ? { ...a, late: true } : a)), 25000);
     return () => clearTimeout(t);
   }, [asked]);
+  // compte des secondes pendant l'envoi du son (le passage prend quelques secondes : l'écran se recharge)
+  const [, tick] = useState(0);
+  const pendingScreen = asked && !asked.late && screens.some((x) => x.id === asked.id && !["sound", "blocked"].includes(x.state));
+  useEffect(() => {
+    if (!pendingScreen) return;
+    const t = setInterval(() => tick((n) => n + 1), 1000);
+    return () => clearInterval(t);
+  }, [pendingScreen]);
   const sorted = [...screens].sort((a, b) => nameOf(a).localeCompare(nameOf(b), "fr"));
   return (
     <div className="bg-white/5 rounded-2xl p-3 space-y-2">
       <p className="text-xs font-bold uppercase tracking-wider text-white/50">📡 Écrans ouverts</p>
       {sorted.map((x) => {
         const playing = ["sound", "starting", "blocked"].includes(x.state);
-        const waiting = asked?.id === x.id && !playing;
+        const waiting = asked?.id === x.id && (!playing || x.state === "starting");
         return (
           <div key={x.id} className="flex items-center gap-2">
             <span className="text-xl shrink-0">{SCREEN_ICONS[x.kind] || "🖥️"}</span>
             <div className="flex-1 min-w-0">
               <button onClick={() => onRename(x)} className="block max-w-full truncate text-left font-semibold hover:underline" title="Renommer cet écran">{nameOf(x)} <span className="text-white/40 text-xs">✏️</span></button>
               <p className={`text-xs ${x.state === "blocked" || asked?.late && waiting ? "text-amber-300" : "text-white/50"}`}>
-                {waiting ? (asked.late ? "⚠️ L'écran n'a pas répondu : rechargez sa page, puis réessayez." : "⏳ Envoi du son…") : SCREEN_STATES[x.state] || SCREEN_STATES.muted}
+                {waiting ? (asked.late ? "⚠️ L'écran n'a pas répondu : rechargez sa page, puis réessayez." : `⏳ Envoi du son… ${Math.round((Date.now() - asked.at) / 1000)} s`) : SCREEN_STATES[x.state] || SCREEN_STATES.muted}
               </p>
             </div>
             {!playing && (
