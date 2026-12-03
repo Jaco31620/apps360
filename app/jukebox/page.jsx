@@ -145,7 +145,7 @@ export default function JukeboxHome() {
           {mine.map((c) => (
             <li key={c.code} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
               <span className="font-mono font-bold text-indigo-600 shrink-0">{formatCode(c.code)}</span>
-              <span className="flex-1 min-w-0 truncate text-gray-700">{c.name}{closedCodes.includes(c.code) && <span className="ml-2 text-[11px] font-bold bg-gray-100 text-gray-500 px-2 py-0.5 rounded-full">🔒 fermée</span>}</span>
+              <span className="flex-1 min-w-0 truncate text-gray-700">{c.name}{closedCodes.includes(c.code) && <span className="ml-2 text-[11px] font-bold bg-gray-100 text-gray-500 px-2 py-0.5 rounded-full">🔒 fermé</span>}</span>
               <span className="flex items-center gap-3 shrink-0">
                 <Link href={`/jukebox/${c.code}/organiser`} className="text-sm font-semibold text-fuchsia-600 hover:underline">🎛️ Organiser</Link>
                 <button onClick={() => remove(c.code)} className="text-gray-300 hover:text-red-500" aria-label={`Retirer le jukebox ${c.name || formatCode(c.code)}`}>✕</button>
@@ -316,7 +316,7 @@ function Ready({ created, onGo }) {
         <p className="font-mono font-black text-4xl tracking-widest text-gray-900 my-1">{fmtRegieCode(created.regieCode)}</p>
         <p className="text-xs text-amber-800">Il vous permet de reprendre la main depuis un autre téléphone ou ordinateur. Ne le donnez pas aux invités.</p>
       </div>
-      {created.endsAt && <p className="text-sm text-gray-600 text-center">🔒 Ouverte jusqu'au <b>{fmtWhen(created.endsAt)}</b>.</p>}
+      {created.endsAt && <p className="text-sm text-gray-600 text-center">🔒 Ouvert jusqu'au <b>{fmtWhen(created.endsAt)}</b>.</p>}
       {created.mailedTo
         ? <p className="text-sm text-green-700 bg-green-50 rounded-2xl px-4 py-3">✓ Vos accès (lien et code organisateur) ont été envoyés à <b>{created.mailedTo}</b>.</p>
         : msg && (

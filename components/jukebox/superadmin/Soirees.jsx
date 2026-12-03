@@ -21,15 +21,15 @@ const LIVE_MS = 3 * 60e3; // lecteur actif il y a moins de 3 min : soirée en co
 export const soireeStatus = (s) => (s.endsAt && s.endsAt <= Date.now() ? "ended" : s.player && Date.now() - s.player.at < LIVE_MS ? "live" : s.played === 0 ? "ready" : "past");
 const fmtWhen = (ms) => new Date(ms).toLocaleString("fr-FR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 const STATUSES = [
-  { id: "all", label: "Toutes" },
+  { id: "all", label: "Tous" },
   { id: "live", label: "🟢 En cours", hint: "La musique joue (lecteur actif il y a moins de 3 min)." },
-  { id: "ready", label: "🟡 Prêtes", hint: "Aucun titre joué pour l'instant." },
-  { id: "past", label: "⚪ Passées", hint: "Des titres ont été joués, plus de lecteur actif." },
-  { id: "stale", label: "💤 Inactives", hint: "Sans activité depuis le délai choisi dans les Réglages, ou terminées : à supprimer si elles ne servent plus." },
-  { id: "ended", label: "🔒 Fermées", hint: "Fermée automatiquement (délai après création dépassé) : plus accessible. Rouvrez-la en allongeant le délai, ou supprimez-la." },
+  { id: "ready", label: "🟡 Prêts", hint: "Aucun titre joué pour l'instant." },
+  { id: "past", label: "⚪ Passés", hint: "Des titres ont été joués, plus de lecteur actif." },
+  { id: "stale", label: "💤 Inactifs", hint: "Sans activité depuis le délai choisi dans les Réglages, ou terminés : à supprimer s'ils ne servent plus." },
+  { id: "ended", label: "🔒 Fermés", hint: "Fermé automatiquement (délai après création dépassé) : plus accessible. Rouvrez-le en allongeant le délai, ou supprimez-le." },
 ];
 const DOT = { live: "bg-green-500 animate-pulse", ready: "bg-amber-400", past: "bg-gray-300", ended: "bg-red-400" };
-const STATE = { live: "🟢 En cours", ready: "🟡 Prête", past: "⚪ Passée", ended: "🔒 Fermée" };
+const STATE = { live: "🟢 En cours", ready: "🟡 Prêt", past: "⚪ Passé", ended: "🔒 Fermé" };
 
 function ago(ms) {
   const d = Date.now() - ms;
@@ -108,7 +108,7 @@ function Soiree({ s, isOpen, panel, setPanel, onToggle, onInvite, stale, quickDe
   const st = soireeStatus(s);
   const used = (s.devices || []).length > 0;
   const idle = inactiveDays(s);
-  const del = () => act({ action: "delete" }, `Supprimer définitivement « ${s.name} » ?${idle >= 1 ? `\n\nInactive depuis ${plural(idle, "jour")}.` : ""}`);
+  const del = () => act({ action: "delete" }, `Supprimer définitivement « ${s.name} » ?${idle >= 1 ? `\n\nInactif depuis ${plural(idle, "jour")}.` : ""}`);
 
   return (
     <div ref={box} className={`bg-white rounded-2xl border ${isOpen ? "border-fuchsia-300 shadow-md" : "border-purple-100"}`}>
@@ -118,13 +118,13 @@ function Soiree({ s, isOpen, panel, setPanel, onToggle, onInvite, stale, quickDe
           <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${DOT[st]}`} title={STATUSES.find((x) => x.id === st)?.hint} />
           <div className="min-w-0">
             <p className="font-bold text-gray-900 truncate">
-              <span className={`inline-block align-middle mr-1.5 text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded ${st === "ended" ? "bg-red-100 text-red-700" : "bg-green-100 text-green-700"}`}>{st === "ended" ? "🔒 Fermée" : "Ouverte"}</span>
+              <span className={`inline-block align-middle mr-1.5 text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded ${st === "ended" ? "bg-red-100 text-red-700" : "bg-green-100 text-green-700"}`}>{st === "ended" ? "🔒 Fermé" : "Ouvert"}</span>
               {s.name} <span className="font-mono text-fuchsia-600 text-sm ml-1">{formatCode(s.code)}</span>
               {s.status !== "open" && st !== "ended" && <span className="ml-1.5 align-middle text-[10px] font-bold bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded" title="L'organisateur a bloqué les propositions des invités">🚫 ajouts bloqués</span>}
             </p>
             <p className="text-xs text-gray-500">
               {s.organizer ? `👤 ${s.organizer} · ` : ""}
-              {st === "live" ? `🔊 en cours sur ${s.player.kind === "tv" ? "la télé" : "l'ordinateur"}` : (stale ? <span className="text-amber-700">💤 inactive depuis {idle} j</span> : `activité ${ago(s.lastActivity)}`)}
+              {st === "live" ? `🔊 en cours sur ${s.player.kind === "tv" ? "la télé" : "l'ordinateur"}` : (stale ? <span className="text-amber-700">💤 inactif depuis {idle} j</span> : `activité ${ago(s.lastActivity)}`)}
               {" · "}{plural(s.played, "titre")}
               {" · "}{used ? <span className="text-green-700">lien ouvert</span>
                 : <button onClick={(e) => { e.stopPropagation(); onInvite(); }} title="Envoyer l'accès à l'organisateur" className="text-amber-700 underline underline-offset-2">⚠️ lien jamais ouvert</button>}
@@ -147,9 +147,9 @@ function Soiree({ s, isOpen, panel, setPanel, onToggle, onInvite, stale, quickDe
           <Details s={s} />
           <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-gray-100">
             <p className="text-xs text-gray-500 mr-auto">
-              Créée le {fmtDate(Date.parse(s.createdAt))}{s.organizer && <> par <b>{s.organizer}</b> <button onClick={() => onShowCode(s.organizer)} className="text-fuchsia-600 underline">voir son code</button></>}
+              Créé le {fmtDate(Date.parse(s.createdAt))}{s.organizer && <> par <b>{s.organizer}</b> <button onClick={() => onShowCode(s.organizer)} className="text-fuchsia-600 underline">voir son code</button></>}
             </p>
-            {st !== "ended" && <button onClick={() => act({ action: "close", closed: true }, `Fermer « ${s.name} » maintenant ?\n\nInvités, organisateur et écran d'affichage n'y auront plus accès. Vous pourrez la rouvrir.`)}
+            {st !== "ended" && <button onClick={() => act({ action: "close", closed: true }, `Fermer « ${s.name} » maintenant ?\n\nInvités, organisateur et écran d'affichage n'y auront plus accès. Vous pourrez le rouvrir.`)}
               className="text-xs font-bold bg-amber-100 text-amber-800 px-3 py-1.5 rounded-full">🔒 Fermer</button>}
             <button onClick={del} className="text-xs font-bold text-red-600 bg-red-50 px-3 py-1.5 rounded-full">Supprimer</button>
           </div>
@@ -162,7 +162,7 @@ function Soiree({ s, isOpen, panel, setPanel, onToggle, onInvite, stale, quickDe
 /* État et suivi, date de fin, prolonger, rouvrir. */
 function State({ s, st, act }) {
   const reopen = () => (s.closedReason === "auto"
-    ? act({ action: "prolong", days: 1 }, `« ${s.name} » est fermée par son délai.\n\nLa rouvrir jusqu'à demain 8 h ? (Ensuite : boutons +1 j / +7 j pour prolonger.)`)
+    ? act({ action: "prolong", days: 1 }, `« ${s.name} » est fermé par son délai.\n\nLe rouvrir jusqu'à demain 8 h ? (Ensuite : boutons +1 j / +7 j pour prolonger.)`)
     : act({ action: "close", closed: false }));
   return (
     <section className="space-y-2">
@@ -172,7 +172,7 @@ function State({ s, st, act }) {
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <span className={st === "ended" ? "text-red-600 font-semibold" : "text-gray-600"}>
-          {!s.endsAt ? "⏳ Sans date de fin" : st === "ended" ? `🔒 Fermée le ${fmtWhen(s.endsAt)}${s.closedReason === "manual" ? " (à la main)" : ""}` : `⏳ Ouverte jusqu'au ${fmtWhen(s.endsAt)}`}
+          {!s.endsAt ? "⏳ Sans date de fin" : st === "ended" ? `🔒 Fermé le ${fmtWhen(s.endsAt)}${s.closedReason === "manual" ? " (à la main)" : ""}` : `⏳ Ouvert jusqu'au ${fmtWhen(s.endsAt)}`}
         </span>
         {s.endsAt && [1, 7].map((n) => (
           <button key={n} onClick={() => act({ action: "prolong", days: n })} title={`Prolonger de ${plural(n, "jour")}${st === "ended" ? " (rouvre le jukebox)" : ""}`}

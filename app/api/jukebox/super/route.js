@@ -417,7 +417,7 @@ export async function POST(req) {
           if (body.action === "delete") return; // journal supprimé avec la soirée
           if (body.action === "regie" && !body.reset) return; // simple lecture du code
           const data = body.action === "prolong" ? { days: parseInt(body.days, 10) || 1 }
-            : body.action === "close" ? { closed: body.closed ? "fermée" : "rouverte" }
+            : body.action === "close" ? { closed: body.closed ? "fermé" : "rouvert" }
             : body.action === "validity" ? { days: cleanValid(body.days) || "sans limite" }
             : body.action === "rename" ? { name: String(body.name || "").slice(0, 60) }
             : body.action === "regie" ? { logoutAll: body.logoutAll ? "oui" : null } : null;

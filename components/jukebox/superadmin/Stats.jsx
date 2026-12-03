@@ -127,9 +127,9 @@ export function Stats({ sessions = [], requests, activations, call }) {
   const acts = activations || [];
   const req = requests || [];
   const exportSessions = () => download(`jukebox-soirees-${day(Date.now())}.csv`, csv([
-    ["Code", "Nom", "Organisateur", "Créée le", "Titres joués", "En attente", "Dernière activité", "Fermeture", "État"],
+    ["Code", "Nom", "Organisateur", "Créé le", "Titres joués", "En attente", "Dernière activité", "Fermeture", "État"],
     ...sessions.map((s) => [formatCode(s.code), s.name, s.organizer || "", day(Date.parse(s.createdAt)), s.played, s.queued, day(s.lastActivity), day(s.endsAt),
-      s.closedReason ? "fermée" : "ouverte"]),
+      s.closedReason ? "fermé" : "ouvert"]),
   ]));
   const exportRequests = () => download(`jukebox-demandes-${day(Date.now())}.csv`, csv([
     ["Reçue le", "Nom", "E-mail", "Date de la fête", "Invités", "Message", "État", "Traitée le", "Code"],
