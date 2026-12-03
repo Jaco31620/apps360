@@ -285,7 +285,7 @@ export default function Presenter({ code }) {
                     ? { height: Math.round(qrBoxH * z.factor), maxHeight: z.maxH, maxWidth: z.maxW }
                     : { maxHeight: z.maxH };
                 })()} />
-            : <h1 className="text-2xl sm:text-4xl font-extrabold leading-tight">{s?.question || "…"}</h1>}
+            : <h1 className="text-2xl sm:text-4xl font-extrabold leading-tight whitespace-pre-line">{s?.question || "…"}</h1>}
           {s && s.status !== "open" && <p className="mt-2 text-sm font-semibold" style={{ color: t.sub }}>🔒 Envois fermés</p>}
         </div>
         <div className="flex-1" />

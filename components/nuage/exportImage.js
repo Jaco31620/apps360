@@ -19,18 +19,22 @@ function loadImage(src) {
   });
 }
 
-/* Coupe la question en 2 lignes max à la largeur donnée. */
+/* Coupe la question à la largeur donnée, en gardant les retours à la ligne
+ * voulus : 2 lignes max (3 si l'organisateur a lui-même coupé la question). */
 function wrap(ctx, text, maxWidth) {
-  const words = text.split(/\s+/);
+  const parts = text.split(/\n+/).map((p) => p.trim()).filter(Boolean);
   const lines = [];
-  let line = "";
-  for (const w of words) {
-    const test = line ? `${line} ${w}` : w;
-    if (ctx.measureText(test).width > maxWidth && line) { lines.push(line); line = w; }
-    else line = test;
+  for (const p of parts) {
+    let line = "";
+    for (const w of p.split(/\s+/)) {
+      const test = line ? `${line} ${w}` : w;
+      if (ctx.measureText(test).width > maxWidth && line) { lines.push(line); line = w; }
+      else line = test;
+    }
+    if (line) lines.push(line);
   }
-  if (line) lines.push(line);
-  if (lines.length > 2) lines.splice(1, lines.length - 1, lines.slice(1).join(" ").slice(0, 80) + "…");
+  const max = parts.length > 1 ? 3 : 2;
+  if (lines.length > max) lines.splice(max - 1, lines.length, lines.slice(max - 1).join(" ").slice(0, 80) + "…");
   return lines;
 }
 

@@ -59,7 +59,7 @@ async function POST_(req, { params }) {
     const apiKey = process.env.RESEND_FFBB_KEY;
     if (!apiKey) return Response.json({ error: "Service e-mail non configuré." }, { status: 503 });
 
-    const html = mailPage("nuage", title(s.question) + para(message)
+    const html = mailPage("nuage", title(s.question).replace(/\n/g, "<br>") + para(message)
       + `<img src="cid:nuage" alt="Nuage de mots" width="640" style="width:100%;max-width:640px;display:block;border:0;margin:0 0 16px">`
       + small(`L'image en haute définition (1920×1080) est en pièce jointe : <b>nuage-${esc(code)}.png</b>.`), { width: 640 });
     const text = `${s.question}\n\n${message ? message + "\n\n" : ""}Le nuage de mots est en pièce jointe (PNG 1920×1080).`;
@@ -68,7 +68,7 @@ async function POST_(req, { params }) {
     const mail = {
       from: FROM,
       replyTo,
-      subject: `Nuage de mots — ${s.question}`.slice(0, 150),
+      subject: `Nuage de mots — ${s.question.replace(/\s+/g, " ")}`.slice(0, 150),
       html,
       text,
       // 2 exemplaires : l'un affiché dans le corps (cid), l'autre en vraie pièce

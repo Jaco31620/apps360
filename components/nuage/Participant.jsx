@@ -152,7 +152,7 @@ export default function Participant({ code }) {
     <Shell>
       <div className="bg-white rounded-3xl p-7 shadow-xl">
         <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2 flex items-center gap-1.5"><AppIcon app="nuage" className="w-5 h-5" /> Nuage de mots · {formatCode(code)}</p>
-        <h1 className="text-2xl font-extrabold text-gray-900 leading-tight mb-6">{session.question}</h1>
+        <h1 className="text-2xl font-extrabold text-gray-900 leading-tight mb-6 whitespace-pre-line">{session.question}</h1>
 
         {!open ? (
           <>
