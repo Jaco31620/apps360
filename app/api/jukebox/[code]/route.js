@@ -146,7 +146,9 @@ async function GET_(req, { params }) {
     };
     if (engine) out.engine = {
       now: now ? trackOut(now, null) : null,
-      queue: queue.map((r) => trackOut(r, null)),
+      // blind test : le lecteur ne précharge que les titres piochés (ceux des invités attendent la fin
+      // de la partie, même s'ils sont placés entre deux titres piochés — voir advanceTrack)
+      queue: (blind?.on ? queue.filter((r) => r.participant_id === AUTO_PID) : queue).map((r) => trackOut(r, null)),
       command: s.command || null,
     };
     // rognage (début / fin d'habillage) : pour les lecteurs et la télécommande
