@@ -464,7 +464,7 @@ export default function Ecran({ code, sound: wantSound, claim = false, remote = 
                 <QRCodeSVG value={qrUrl} size={512} style={{ width: "100%", height: "auto" }} fgColor="#0f172a" />
               </div>
             )}
-            <p className="mt-[1.5vh] text-[1.4vw] font-bold">{blind?.on && blind.mode === "phone" ? "Jouez au blind test" : "Participez ! Titres et photos"}</p>
+            <p className="mt-[1.5vh] text-[1.4vw] font-bold">{blind?.on && blind.mode === "phone" ? "Jouez au blind test" : session.photoGuest ? "Participez ! Titres et photos" : "Participez ! Proposez vos titres"}</p>
             <p className="text-[1.1vw] text-white/70 break-all">{qrUrl.replace(/^https?:\/\//, "")}</p>
             <p className="text-[1.1vw] text-white/70">code <span className="font-mono font-black text-white text-[2vw]">{formatCode(code)}</span></p>
           </div>
