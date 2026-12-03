@@ -119,12 +119,12 @@ export default function TvPair({ params }) {
         ) : done ? (
           <div className="space-y-3">
             <p className="text-green-700 bg-green-50 rounded-2xl px-4 py-3 font-semibold">
-              ✓ La télé ouvre la soirée {formatCode(done.code)} dans quelques secondes.
+              ✓ La télé ouvre le jukebox {formatCode(done.code)} dans quelques secondes.
             </p>
             {done.sound ? (
               <>
                 <p className="text-sm text-gray-600">
-                  Appuyez sur <b>OK</b> avec la télécommande de la télé pour lancer la musique. Pilotez ensuite la soirée
+                  Appuyez sur <b>OK</b> avec la télécommande de la télé pour lancer la musique. Pilotez ensuite le jukebox
                   depuis ce téléphone.
                 </p>
                 <Link href={`/jukebox/${done.code}/organiser`} className="block text-center bg-fuchsia-600 text-white font-bold py-3 rounded-full">
@@ -135,7 +135,7 @@ export default function TvPair({ params }) {
           </div>
         ) : chosen ? (
           <div className="space-y-3">
-            <p className="text-gray-600">Soirée <b>{chosen.name || formatCode(chosen.code)}</b> : que fait la télé ?</p>
+            <p className="text-gray-600">Jukebox <b>{chosen.name || formatCode(chosen.code)}</b> : que fait la télé ?</p>
             <button onClick={() => send(chosen.code, false)} disabled={busy}
               className="w-full text-left bg-gray-50 hover:bg-fuchsia-50 rounded-2xl px-4 py-3 disabled:opacity-50">
               <span className="block font-bold text-gray-900">📺 Affichage seul</span>
@@ -146,13 +146,13 @@ export default function TvPair({ params }) {
               <span className="block font-bold text-gray-900">🔊 Affichage + son</span>
               <span className="block text-sm text-gray-500">La télé joue aussi la musique, sans ordinateur ; ce téléphone sert de télécommande.</span>
             </button>
-            <button onClick={() => setChosen(null)} className="text-sm text-gray-500 underline">← Autre soirée</button>
+            <button onClick={() => setChosen(null)} className="text-sm text-gray-500 underline">← Autre jukebox</button>
           </div>
         ) : (
           <>
             {mine.length > 0 && (
               <div>
-                <p className="text-sm text-gray-500 mb-2">Vos soirées Jukebox :</p>
+                <p className="text-sm text-gray-500 mb-2">Vos jukebox :</p>
                 <ul className="space-y-2">
                   {mine.map((p) => (
                     <li key={p.code}>
@@ -167,7 +167,7 @@ export default function TvPair({ params }) {
               </div>
             )}
             <form onSubmit={(e) => { e.preventDefault(); const c = code.replace(/\D/g, ""); if (c.length === 6) choose(c, ""); }} className="space-y-2">
-              <p className="text-sm text-gray-500">{mine.length ? "Ou le code d'une autre soirée Jukebox :" : "Code de la soirée Jukebox :"}</p>
+              <p className="text-sm text-gray-500">{mine.length ? "Ou le code d'un autre jukebox :" : "Code du jukebox :"}</p>
               <div className="flex gap-2">
                 <input inputMode="numeric" autoComplete="off" placeholder="123 456" value={code}
                   onChange={(e) => setCode(e.target.value.replace(/[^\d ]/g, "").slice(0, 7))}

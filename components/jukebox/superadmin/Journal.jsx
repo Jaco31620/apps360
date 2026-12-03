@@ -9,7 +9,7 @@ import { useEffect, useState } from "react";
 import { getSuperToken } from "../storage";
 
 const KINDS = {
-  created: ["🎉", "Soirée créée"],
+  created: ["🎉", "Jukebox créé"],
   add: ["➕", "Titre ajouté"],
   unadd: ["↩️", "Titre retiré par l'invité"],
   play: ["▶️", "Titre lancé"],

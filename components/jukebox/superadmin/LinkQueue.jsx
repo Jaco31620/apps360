@@ -54,7 +54,7 @@ export function LinkQueue({ call, onChanged }) {
               <div className="flex-1 min-w-[180px]">
                 <p className="text-sm font-bold text-gray-900 leading-snug select-text">{it.videoTitle || it.title}</p>
                 <p className="text-xs text-gray-500">
-                  {[it.channel, formatDuration(it.duration), it.sessionName && `soirée « ${it.sessionName} »`, new Date(it.at).toLocaleDateString("fr-FR"), it.times > 1 && `ajoutée ${it.times} fois`].filter(Boolean).join(" · ")}
+                  {[it.channel, formatDuration(it.duration), it.sessionName && `jukebox « ${it.sessionName} »`, new Date(it.at).toLocaleDateString("fr-FR"), it.times > 1 && `ajoutée ${it.times} fois`].filter(Boolean).join(" · ")}
                 </p>
                 {it.reports.map((r, k) => (
                   <p key={k} className="text-xs text-red-700 mt-0.5">🚩 {r.reasons.map((x) => REASON_LABEL[x] || x).join(" · ")}{r.comment && <i> — « {r.comment} »</i>}</p>
@@ -237,7 +237,7 @@ function LinkReview({ items, start, call, onDone, onIgnore, onClose }) {
               <VideoPreview videoId={it.videoId} start={it.duration > 60 ? 30 : 0} />
               <p className="text-xs text-gray-500 mt-1 select-text">
                 <b className="text-gray-800">{it.videoTitle || it.title}</b>
-                {" · "}{[it.channel, formatDuration(it.duration), it.sessionName && `soirée « ${it.sessionName} »`, new Date(it.at).toLocaleDateString("fr-FR"), it.times > 1 && `ajoutée ${it.times} fois`].filter(Boolean).join(" · ")}
+                {" · "}{[it.channel, formatDuration(it.duration), it.sessionName && `jukebox « ${it.sessionName} »`, new Date(it.at).toLocaleDateString("fr-FR"), it.times > 1 && `ajoutée ${it.times} fois`].filter(Boolean).join(" · ")}
               </p>
               {it.reports.map((r, k) => (
                 <p key={k} className="text-xs text-red-700 mt-0.5">🚩 {r.reasons.map((x) => REASON_LABEL[x] || x).join(" · ")}{r.comment && <i> — « {r.comment} »</i>}</p>

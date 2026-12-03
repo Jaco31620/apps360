@@ -188,7 +188,7 @@ async function POST_(req, { params }) {
   let miss = null; // titre Deezer demandé (stats : resté sans vidéo)
   try {
     const s = await loadSession(code);
-    if (!s) return Response.json({ error: "Soirée introuvable." }, { status: 404 });
+    if (!s) return Response.json({ error: "Jukebox introuvable." }, { status: 404 });
     const admin = await isAdminReq(req, s);
     if (!admin && s.status !== "open") return Response.json({ error: "Les ajouts de titres sont bloqués pour le moment." }, { status: 403 });
     if (!admin && sessionBlind(s)?.on) return Response.json({ error: "Blind test en cours : les ajouts reprendront après." }, { status: 403 });
@@ -294,8 +294,8 @@ async function PATCH_(req, { params }) {
   if (!/^[0-9a-f-]{36}$/i.test(String(body?.id || ""))) return Response.json({ error: "Titre introuvable." }, { status: 404 });
   try {
     const s = await loadSession(code);
-    if (!s) return Response.json({ error: "Soirée introuvable." }, { status: 404 });
-    if (catalogOnly(publicSession(s))) return Response.json({ error: "Cette soirée est limitée au catalogue." }, { status: 403 });
+    if (!s) return Response.json({ error: "Jukebox introuvable." }, { status: 404 });
+    if (catalogOnly(publicSession(s))) return Response.json({ error: "Ce jukebox est limité au catalogue." }, { status: 403 });
     if (await tooMany(`clip:${s.id}:${pid}`, 10, 600)) return Response.json({ error: "Beaucoup de liens proposés : réessayez dans quelques minutes." }, { status: 429 });
     const { data: t, error } = await getSupabaseAdmin().from("jukebox_tracks").select("*")
       .eq("session_id", s.id).eq("id", String(body.id)).eq("participant_id", pid).maybeSingle();
@@ -324,7 +324,7 @@ async function DELETE_(req, { params }) {
 
   try {
     const s = await loadSession(code);
-    if (!s) return Response.json({ error: "Soirée introuvable." }, { status: 404 });
+    if (!s) return Response.json({ error: "Jukebox introuvable." }, { status: 404 });
     const { data: gone, error } = await getSupabaseAdmin().from("jukebox_tracks").delete()
       .eq("session_id", s.id).eq("id", String(body?.id || "")).eq("participant_id", pid).eq("status", "queued").select("title,channel,author");
     if (error) throw error;

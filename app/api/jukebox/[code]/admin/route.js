@@ -75,7 +75,7 @@ import { photosOf } from "@/lib/jukeboxPhotos";
 import { setAlbums } from "@/lib/jukeboxPhotosServer";
 
 // soirée limitée au catalogue : « changer de vidéo » et « Proposer le clip » refusés (décision 22/11)
-const CATALOG_ONLY_FIX = "Soirée limitée au catalogue : signalez le problème (🚩), il sera corrigé dans le catalogue.";
+const CATALOG_ONLY_FIX = "Jukebox limité au catalogue : signalez le problème (🚩), il sera corrigé dans le catalogue.";
 
 export const runtime = "nodejs";
 
@@ -87,7 +87,7 @@ async function POST_(req, { params }) {
 
   try {
     const s = await loadSession(code, { any: isJukeboxSuper(req) }); // super-admin : aussi une soirée fermée
-    if (!s) return Response.json({ error: "Soirée introuvable." }, { status: 404 });
+    if (!s) return Response.json({ error: "Jukebox introuvable." }, { status: 404 });
     const access = await adminAccess(req, s);
     let speaker = null; // écran « 📡 Diffuser » qui joue la musique : droits de lecteur seulement
     if (!access.ok) {
@@ -304,7 +304,7 @@ async function POST_(req, { params }) {
         // soirée limitée au catalogue (super-admin) : pas d'autre vidéo que celles du catalogue validé
         if (catalogOnly(publicSession(s))) return Response.json({ error: CATALOG_ONLY_FIX }, { status: 403 });
         if (body.action === "videos" && await tooMany(`videos:${s.id}`, 30, 3600)) // recherche YouTube : 100 unités
-          return Response.json({ error: "Trop de recherches de vidéos pour cette soirée : réessayez dans une heure." }, { status: 429 });
+          return Response.json({ error: "Trop de recherches de vidéos pour ce jukebox : réessayez dans une heure." }, { status: 429 });
         const { data: t, error } = await tracks().select("*")
           .eq("session_id", s.id).eq("id", String(body.id || "")).in("status", ["queued", "playing"]).maybeSingle();
         if (error) throw error;
@@ -392,7 +392,7 @@ async function POST_(req, { params }) {
         break;
       case "theme":
       case "logo": {
-        if (!publicSession(s).features.theme) return Response.json({ error: "Thème non activé pour cette soirée." }, { status: 403 });
+        if (!publicSession(s).features.theme) return Response.json({ error: "Thème non activé pour ce jukebox." }, { status: 403 });
         const theme = normalizeTheme(s.options?.theme);
         if (body.action === "theme") {
           for (const k of ["palette", "title", "message"]) if (k in body) theme[k] = body[k];
@@ -422,7 +422,7 @@ async function POST_(req, { params }) {
         if (body.action === "blindAccept" && (!/^[a-z0-9-]{8,64}$/i.test(String(body.participantId || "")) || !["artist", "title"].includes(body.part)))
           return Response.json({ error: "Requête invalide." }, { status: 400 });
         const blind = sessionBlind(s);
-        if (!blind) return Response.json({ error: "Blind test non activé pour cette soirée." }, { status: 403 });
+        if (!blind) return Response.json({ error: "Blind test non activé pour ce jukebox." }, { status: 403 });
         live = "blind";
         ev = {
           blind: { kind: "on" in body ? (body.on ? "blind_start" : "blind_stop") : "blind_settings", data: "mode" in body ? { mode: body.mode } : null },
@@ -473,7 +473,7 @@ async function POST_(req, { params }) {
       case "history":
       case "replay":
       case "clearHistory": {
-        if (!publicSession(s).features.history) return Response.json({ error: "Historique non activé pour cette soirée." }, { status: 403 });
+        if (!publicSession(s).features.history) return Response.json({ error: "Historique non activé pour ce jukebox." }, { status: 403 });
         const played = () => tracks().select("*").eq("session_id", s.id).in("status", ["played", "skipped"]);
         if (body.action === "clearHistory") {
           res = await tracks().delete().eq("session_id", s.id).in("status", ["played", "skipped"]);
@@ -506,20 +506,20 @@ async function POST_(req, { params }) {
         if (body.album !== undefined) {
           const c = body.album === null ? null : String(body.album || "").trim().toUpperCase();
           if (c && !ph.albums.some((x) => x.album === c)) { // pas encore autorisé : seul le super-admin l'ajoute
-            if (!isJukeboxSuper(req)) return Response.json({ error: "Cet album n'est pas autorisé pour la soirée (réglage du super-admin)." }, { status: 403 });
+            if (!isJukeboxSuper(req)) return Response.json({ error: "Cet album n'est pas autorisé pour ce jukebox (réglage du super-admin)." }, { status: 403 });
             try { next = await setAlbums(s, [...ph.albums.map((x) => x.album), c], ph.start || c, { changeCurrent: false }); }
             catch (e) { if (e.status) return Response.json({ error: e.message }, { status: e.status }); throw e; }
           }
-          if (!next) return Response.json({ error: "Aucun album autorisé pour la soirée." }, { status: 400 });
+          if (!next) return Response.json({ error: "Aucun album autorisé pour ce jukebox." }, { status: 400 });
           next.album = c; // null : aucun album affiché (écran habituel)
           if (c) next.last = c;
         }
         if (body.on !== undefined) { // « 📸 Photos sur l'écran : Oui / Non » (Oui : le dernier album affiché)
-          if (!next) return Response.json({ error: "Aucun album autorisé pour la soirée." }, { status: 400 });
+          if (!next) return Response.json({ error: "Aucun album autorisé pour ce jukebox." }, { status: 400 });
           next.album = body.on ? next.last || next.start || next.albums[0].album : null;
         }
         if (body.video !== undefined) {
-          if (!next) return Response.json({ error: "Aucun album autorisé pour la soirée." }, { status: 400 });
+          if (!next) return Response.json({ error: "Aucun album autorisé pour ce jukebox." }, { status: 400 });
           next.video = !!body.video;
         }
         res = await update({ options: { ...(s.options || {}), photos: next } });

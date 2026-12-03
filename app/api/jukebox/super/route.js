@@ -87,7 +87,7 @@ export async function GET(req) {
       return Response.json({ playlists: await deezerPlaylistSearch(url.searchParams.get("playlists")) }, { headers: { "cache-control": "no-store" } });
     if (url.searchParams.get("events")) { // journal d'une soirée (code)
       const sess = await loadSession(url.searchParams.get("events"), { any: true });
-      if (!sess) return Response.json({ error: "Soirée introuvable." }, { status: 404 });
+      if (!sess) return Response.json({ error: "Jukebox introuvable." }, { status: 404 });
       return Response.json({ events: await listEvents(sess.id) }, { headers: { "cache-control": "no-store" } });
     }
     if (url.searchParams.get("facets")) { // nombre de titres par option des menus + total des filtres
@@ -368,7 +368,7 @@ export async function POST(req) {
         const to = String(body.to || "").trim();
         if (to.length > 120 || !/^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$/.test(to)) return Response.json({ error: "Adresse e-mail invalide." }, { status: 400 });
         const s = await loadSession(body.code, { any: true });
-        if (!s) return Response.json({ error: "Soirée introuvable." }, { status: 404 });
+        if (!s) return Response.json({ error: "Jukebox introuvable." }, { status: 404 });
         try {
           await sendAccessMail({ to, origin: body.origin, code: s.code, name: s.name, regieCode: await ensureRegieCode(s) });
         } catch (e) {
@@ -394,7 +394,7 @@ export async function POST(req) {
       case "regie":
       case "photoAlbums": { // écran commun : albums Clic-Clac autorisés pour la soirée + celui affiché au départ
         const s = await loadSession(body.code, { any: true });
-        if (!s) return Response.json({ error: "Soirée introuvable." }, { status: 404 });
+        if (!s) return Response.json({ error: "Jukebox introuvable." }, { status: 404 });
         let photos;
         try { photos = await setAlbums(s, Array.isArray(body.albums) ? body.albums : [], body.start === "" ? "" : body.start || null); }
         catch (e) { if (e.status) return Response.json({ error: e.message }, { status: e.status }); throw e; }
@@ -410,7 +410,7 @@ export async function POST(req) {
       case "prolong":
       case "delete": {
         const s = await loadSession(body.code, { any: true });
-        if (!s) return Response.json({ error: "Soirée introuvable." }, { status: 404 });
+        if (!s) return Response.json({ error: "Jukebox introuvable." }, { status: 404 });
         const sb = getSupabaseAdmin();
         // journal de la soirée + signal aux écrans (fermeture, fonctions, nom…)
         const superLog = async () => {

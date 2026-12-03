@@ -128,7 +128,7 @@ export default function TrimPlayer({ song, previewStart = 0, onSave, suggest, bu
           onPointerMove={(e) => { setHover(timeAt(e)); if (e.buttons & 1) seekAt(e, false); }}
           onPointerUp={(e) => seekAt(e, true)}
           onPointerLeave={() => setHover(null)}>
-          <div className="relative h-2.5 group-hover:h-3.5 transition-all bg-gray-200 rounded-full overflow-hidden" title="Partie jouée en soirée — cliquer pour aller à ce moment">
+          <div className="relative h-2.5 group-hover:h-3.5 transition-all bg-gray-200 rounded-full overflow-hidden" title="Partie jouée par le jukebox — cliquer pour aller à ce moment">
             <div className="absolute inset-y-0 bg-fuchsia-400" style={{ left: `${(start / duration) * 100}%`, width: `${((keptEnd - start) / duration) * 100}%` }} />
             <div className="absolute inset-y-0 w-1 -ml-0.5 bg-gray-900 rounded" style={{ left: `${Math.min(100, (now / duration) * 100)}%` }} />
           </div>
@@ -140,7 +140,7 @@ export default function TrimPlayer({ song, previewStart = 0, onSave, suggest, bu
       )}
       <div className="flex flex-wrap items-center gap-1">
         <button onClick={() => play(start)} disabled={!ready} className={btn} title="Écouter depuis le début gardé">▶ Écouter début</button>
-        <button onClick={setStartHere} disabled={!ready} className={btn} title="La soirée démarrera la vidéo ici">⏮ Début ici</button>
+        <button onClick={setStartHere} disabled={!ready} className={btn} title="Le jukebox démarrera la vidéo ici">⏮ Début ici</button>
         <span className="flex items-center gap-0.5 text-xs">
           <button onClick={() => save(start - 1, end)} className={nudge} aria-label="Début −1 s">−1</button>
           <b className="tabular-nums">{fmt(start)}</b>
@@ -152,7 +152,7 @@ export default function TrimPlayer({ song, previewStart = 0, onSave, suggest, bu
           <b className="tabular-nums" title={end == null ? "Jusqu'au bout de la vidéo" : undefined}>{end == null ? formatDuration(duration) : fmt(end)}</b>
           {end != null && <button onClick={() => save(start, end + 1)} className={nudge} aria-label="Fin +1 s">+1</button>}
         </span>
-        <button onClick={setEndHere} disabled={!ready} className={btn} title="La soirée passera au titre suivant ici">Fin ici ⏭</button>
+        <button onClick={setEndHere} disabled={!ready} className={btn} title="Le jukebox passera au titre suivant ici">Fin ici ⏭</button>
         <button onClick={() => play(keptEnd - 6, end == null ? null : end)} disabled={!ready} className={btn} title="Écouter les 6 dernières secondes gardées">▶ Écouter fin</button>
         <span className="text-[11px] text-gray-400 ml-auto tabular-nums">{fmt(r1(now))}</span>
       </div>

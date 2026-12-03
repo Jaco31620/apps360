@@ -19,8 +19,8 @@ describe("usageReport", () => {
     expect(r.days.map((d) => d.day)).toEqual(["2026-11-28", "2026-11-27"]); // 23 h 30 UTC = 28/11 à Paris
   });
   it("libellés en clair", () => {
-    expect(routeLabel("jukebox", "?guest", "GET")).toBe("État de la soirée · invités");
-    expect(routeLabel("jukebox", "", "GET")).toBe("État de la soirée · organisateur, affiche…");
+    expect(routeLabel("jukebox", "?guest", "GET")).toBe("État du jukebox · invités");
+    expect(routeLabel("jukebox", "", "GET")).toBe("État du jukebox · organisateur, affiche…");
     expect(routeLabel("jukebox", "admin", "POST")).toBe("Actions de l'organisateur (envoi)");
     expect(routeLabel("clicclac", "live?jukebox", "GET")).toBe("Diaporama (lecture) · intégré à l'écran Jukebox");
   });

@@ -59,7 +59,7 @@ export default function History({ code, name, onClose, onChanged }) {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000); // après le début du téléchargement
   };
   const clear = async () => {
-    if (!confirm("Effacer tout l'historique de la soirée ?")) return;
+    if (!confirm("Effacer tout l'historique de ce jukebox ?")) return;
     setList([]);
     try { await post({ action: "clearHistory" }); } catch (e) { alert(e.message); load(); }
   };

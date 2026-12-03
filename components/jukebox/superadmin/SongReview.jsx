@@ -13,7 +13,7 @@ import { sameArtist } from "@/lib/jukeboxBlind";
 export function SongVideoChooser({ song, call, onClose, onDone }) {
   return (
     <VideoChooser title={song.label || song.key} subtitle={`Mode ${modeLabel(song.mode)}`} initial={song.videoId}
-      heading="Changer la vidéo" help="La vidéo choisie remplace celle de ce titre pour toutes les soirées. Cliquez une miniature pour l'écouter."
+      heading="Changer la vidéo" help="La vidéo choisie remplace celle de ce titre dans tous les jukebox. Cliquez une miniature pour l'écouter."
       onClose={onClose} onDone={onDone}
       load={() => call("POST", { action: "songVideos", key: song.key })}
       choose={(videoId) => call("POST", { action: "replaceSong", key: song.key, videoId })} />
@@ -27,7 +27,7 @@ const REVIEW_START = 40;
 
 /* « Tout traiter » : ce qui reste à faire sur la chanson (vue jukebox_open_points, au chargement de la revue). */
 const POINTS = {
-  missing: "⚠️ Vidéo disparue", report: "🚩 Signalée", change: "🔄 Vidéo proposée en soirée", notfound: "🔍 Clip introuvable",
+  missing: "⚠️ Vidéo disparue", report: "🚩 Signalée", change: "🔄 Vidéo proposée par un organisateur", notfound: "🔍 Clip introuvable",
   todo: "🎬 Vidéo à valider", blindq: "🕵️ Blind test à décider", rerank: "📊 Blind à reclasser", yearq: "📅 Année à confirmer", meta: "📅 Année ou langue manquante",
 };
 const POINT_ORDER = Object.keys(POINTS);
@@ -152,11 +152,11 @@ export function SongReview({ review, setReview, songs, run, changeRun, call, bus
                   {song.noClip ? <>
                     <p className="text-3xl">🚫</p>
                     <p className="font-bold text-gray-700">Pas de clip : aucune vidéo retenue</p>
-                    <p className="text-xs text-gray-500 max-w-sm">La version paroles passe en soirée clip. Pour proposer un clip : 🎬 Changer vidéo (il repassera « à vérifier »).</p>
+                    <p className="text-xs text-gray-500 max-w-sm">La version paroles passe en mode clip. Pour proposer un clip : 🎬 Changer vidéo (il repassera « à vérifier »).</p>
                   </> : <>
                     <p className="text-3xl">🔍</p>
                     <p className="font-bold text-gray-700">Clip introuvable : la recherche automatique n'a rien trouvé</p>
-                    <p className="text-xs text-gray-500 max-w-sm">🎬 Changer vidéo pour en choisir une (ou coller un lien), sinon 🚫 Pas de clip. En attendant, la version paroles passe en soirée clip.</p>
+                    <p className="text-xs text-gray-500 max-w-sm">🎬 Changer vidéo pour en choisir une (ou coller un lien), sinon 🚫 Pas de clip. En attendant, la version paroles passe en mode clip.</p>
                   </>}
                 </div>
               ) : <TrimPlayer key={song.key} song={song} busy={busy} previewStart={song.duration > REVIEW_START + 20 ? REVIEW_START : 0}
@@ -187,7 +187,7 @@ export function SongReview({ review, setReview, songs, run, changeRun, call, bus
                 <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
                   <span className={`${tag} ${MODE_TAG[song.mode] || "bg-gray-100 text-gray-600"}`}>{MODE_ICON[song.mode]} Version {modeLabel(song.mode)}</span>
                   {song.noClip
-                    ? <span className={`${tag} bg-gray-200 text-gray-700`} title="Décidé en revue : c'est la version paroles qui passe en soirée clip">🚫 Pas de clip</span>
+                    ? <span className={`${tag} bg-gray-200 text-gray-700`} title="Décidé en revue : c'est la version paroles qui passe en mode clip">🚫 Pas de clip</span>
                     : song.missing
                     ? <span className={`${tag} bg-red-100 text-red-700`}>⚠️ Vidéo disparue · à remplacer</span>
                     : song.validated
@@ -226,11 +226,11 @@ export function SongReview({ review, setReview, songs, run, changeRun, call, bus
                 <button onClick={act.next} className="text-sm font-bold bg-gray-100 px-3 py-3 rounded-2xl whitespace-nowrap">Passer</button>
                 {song.mode === "clip" && song.noClip && song.proposals?.length ? (
                   <>
-                    <button onClick={act.keepNoClip} title="Le clip proposé n'est pas le bon : on garde « pas de clip » (la version paroles passe en soirée clip)"
+                    <button onClick={act.keepNoClip} title="Le clip proposé n'est pas le bon : on garde « pas de clip » (la version paroles passe en mode clip)"
                       className="text-sm font-bold text-gray-700 bg-gray-200 hover:bg-gray-300 px-3 py-3 rounded-2xl whitespace-nowrap">
                       🚫 Garder « pas de clip »
                     </button>
-                    <button onClick={act.adoptNext} title="Adopter le clip proposé, validé, pour toutes les soirées"
+                    <button onClick={act.adoptNext} title="Adopter le clip proposé, validé, pour tous les jukebox"
                       className="flex-1 text-sm font-bold text-white bg-green-600 hover:bg-green-700 px-3 py-3 rounded-2xl whitespace-nowrap">
                       ✓ Adopter le clip et suivant
                     </button>
@@ -238,7 +238,7 @@ export function SongReview({ review, setReview, songs, run, changeRun, call, bus
                 ) : (<>
                 {song.mode === "clip" && (
                   <button onClick={act.noClip} disabled={!clipInfo.canNoClip && !song.noClip}
-                    title={clipInfo.canNoClip ? "Aucune vidéo convenable : la version paroles passera en soirée clip" : "Validez d'abord la version paroles : c'est elle qui passera à la place du clip"}
+                    title={clipInfo.canNoClip ? "Aucune vidéo convenable : la version paroles passera en mode clip" : "Validez d'abord la version paroles : c'est elle qui passera à la place du clip"}
                     className="text-sm font-bold text-gray-700 bg-gray-200 hover:bg-gray-300 px-3 py-3 rounded-2xl disabled:opacity-40 whitespace-nowrap">
                     {song.noClip ? "🚫 Garder « pas de clip » et suivant" : "🚫 Pas de clip"}
                   </button>
@@ -262,7 +262,7 @@ export function SongReview({ review, setReview, songs, run, changeRun, call, bus
                 <details className="flex-1 text-xs text-gray-400">
                   <summary className="cursor-pointer hover:text-gray-600">Aide</summary>
                   <p className="mt-1">
-                    Validé = la vidéo est le bon titre, dans la bonne version, et les étiquettes sont justes. <b>⏮ Début ici / Fin ici ⏭</b> rognent l'habillage de la vidéo (intro, logo, scène parlée) : réglé pour cette vidéo dans toutes les soirées. <b>✎ Texte</b> corrige l'interprète
+                    Validé = la vidéo est le bon titre, dans la bonne version, et les étiquettes sont justes. <b>⏮ Début ici / Fin ici ⏭</b> rognent l'habillage de la vidéo (intro, logo, scène parlée) : réglé pour cette vidéo dans tous les jukebox. <b>✎ Texte</b> corrige l'interprète
                     ou le titre affichés (faute, majuscules ; clic sur le titre aussi) ; <b>👤 Interprète</b> montre ses autres titres en mémoire (clic sur
                     son nom aussi) ; <b>🔁 Autre titre</b> rattache au bon titre Deezer (reprise, compilation). On reste dans la revue.
                   </p>
@@ -280,7 +280,7 @@ export function SongReview({ review, setReview, songs, run, changeRun, call, bus
 /* Changements de vidéo d'un titre (lib/jukeboxChanges.js) : propositions
  * faites en soirée (titre validé) à adopter / refuser, et dernier changement
  * appliqué (qui, quand) avec retour à la vidéo d'avant. */
-const changeWho = (c) => (c.sessionCode === "recheck" ? "la contre-vérification des « pas de clip »" : c.bySuper ? "super-admin" : [c.organizer && `👤 ${c.organizer}`, c.sessionName && `soirée « ${c.sessionName} »`].filter(Boolean).join(" · ") || "une soirée");
+const changeWho = (c) => (c.sessionCode === "recheck" ? "la contre-vérification des « pas de clip »" : c.bySuper ? "super-admin" : [c.organizer && `👤 ${c.organizer}`, c.sessionName && `jukebox « ${c.sessionName} »`].filter(Boolean).join(" · ") || "une soirée");
 const changeWhen = (c) => fmtDate(c.at);
 export function ChangeInfo({ song, run, onCompare, onPreview, compare }) {
   const props = song.proposals || [];
@@ -296,7 +296,7 @@ export function ChangeInfo({ song, run, onCompare, onPreview, compare }) {
             {c.newTitle && <span className="block text-gray-500 truncate">▶ {c.newTitle}{c.newDuration ? ` · ${formatDuration(c.newDuration)}` : ""}</span>}
           </span>
           {onCompare && <button onClick={onCompare} className="font-bold text-orange-800 underline">comparer</button>}
-          <button onClick={() => run({ action: "changeAccept", id: c.id }, "Vidéo proposée adoptée (validée, pour toutes les soirées)")}
+          <button onClick={() => run({ action: "changeAccept", id: c.id }, "Vidéo proposée adoptée (validée, pour tous les jukebox)")}
             className="font-bold bg-green-600 text-white px-2.5 py-1 rounded-lg">✓ Adopter</button>
           <button onClick={() => run({ action: "changeReject", id: c.id })} className="font-bold bg-white border border-gray-200 px-2.5 py-1 rounded-lg">{song.noClip ? "🚫 Garder « pas de clip »" : "✕ Garder l'actuelle"}</button>
         </div>
@@ -502,7 +502,7 @@ export function ReportInfo({ song, run }) {
           <p>
             🚩 <b>{r.reasons.map((x) => REASON_LABEL[x] || x).join(" · ")}</b>
             {r.videoId !== song.videoId && <span> (sur l'ancienne vidéo, changée depuis)</span>}
-            <span className="text-red-900/60"> · signalé {r.sessionName ? `en soirée « ${r.sessionName} », ` : ""}le {new Date(r.at).toLocaleDateString("fr-FR")}</span>
+            <span className="text-red-900/60"> · signalé {r.sessionName ? `dans le jukebox « ${r.sessionName} », ` : ""}le {new Date(r.at).toLocaleDateString("fr-FR")}</span>
           </p>
           {r.comment && <p className="italic">« {r.comment} »</p>}
         </div>

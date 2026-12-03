@@ -15,17 +15,17 @@ const fmt = (ms) => new Date(ms).toLocaleString("fr-FR", { weekday: "long", day:
 export function ClosingBanner({ endsAt }) {
   if (!endsAt) return null;
   const left = endsAt - Date.now();
-  if (left <= 0) return <p className="bg-red-600 text-white text-sm font-semibold text-center px-4 py-2">🔒 Soirée fermée depuis le {fmt(endsAt)} · vue super-admin (invités et organisateur n'y ont plus accès)</p>;
+  if (left <= 0) return <p className="bg-red-600 text-white text-sm font-semibold text-center px-4 py-2">🔒 Jukebox fermé depuis le {fmt(endsAt)} · vue super-admin (invités et organisateur n'y ont plus accès)</p>;
   if (left > 24 * 3600e3) return null;
-  return <p className="bg-amber-500 text-gray-950 text-sm font-semibold text-center px-4 py-2">⏳ La soirée se fermera {fmt(endsAt)}. Besoin de plus de temps ? Demandez une prolongation (onglet 📣 Inviter).</p>;
+  return <p className="bg-amber-500 text-gray-950 text-sm font-semibold text-center px-4 py-2">⏳ Le jukebox se fermera {fmt(endsAt)}. Besoin de plus de temps ? Demandez une prolongation (onglet 📣 Inviter).</p>;
 }
 
 /* missing : { closed, reason } renvoyé par l'API (404). */
 export function closedText(code, missing) {
-  if (!missing?.closed) return `La soirée ${formatCode(code)} n'existe pas (ou plus).`;
+  if (!missing?.closed) return `Le jukebox ${formatCode(code)} n'existe pas (ou plus).`;
   return missing.reason === "manual"
-    ? `🔒 La soirée ${formatCode(code)} a été fermée par l'administrateur.`
-    : `🔒 La soirée ${formatCode(code)} est fermée : son délai d'ouverture est passé.`;
+    ? `🔒 Le jukebox ${formatCode(code)} a été fermé par l'administrateur.`
+    : `🔒 Le jukebox ${formatCode(code)} est fermé : son délai d'ouverture est passé.`;
 }
 
 export function ClosedMessage({ code, missing }) {

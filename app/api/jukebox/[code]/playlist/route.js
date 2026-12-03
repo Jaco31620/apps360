@@ -16,7 +16,7 @@ async function GET_(req, { params }) {
   const me = /^[a-z0-9-]{8,64}$/i.test(pid) ? pid : null;
   try {
     const s = await loadSession(code, { any: true });
-    if (!s) return Response.json({ error: "Soirée introuvable." }, { status: 404 });
+    if (!s) return Response.json({ error: "Jukebox introuvable." }, { status: 404 });
     const sb = getSupabaseAdmin();
     const [{ data, error }, { data: votes }] = await Promise.all([
       sb.from("jukebox_tracks").select("id,title,channel,video_id,played_at,participant_id")

@@ -398,9 +398,9 @@ export default function Participant({ code, onOrganiser }) {
       <Shell>
         <div className="bg-white rounded-3xl p-8 text-center shadow-xl">
           <p className="text-4xl mb-3">🤔</p>
-          <h1 className="text-xl font-bold text-gray-900 mb-2">{closed ? "Soirée fermée" : "Soirée introuvable"}</h1>
-          <p className="text-gray-500 mb-6">{closed ? "Cette soirée est terminée : on ne peut plus proposer de titres. Merci d'avoir participé !" : `Le code ${formatCode(code)} ne correspond à aucune soirée.`}</p>
-          {closed && <Link href={`/jukebox/${code}/playlist`} className="block mb-3 bg-[var(--jb-accent)] text-white font-bold px-6 py-3 rounded-full">🎵 Revoir les titres de la soirée</Link>}
+          <h1 className="text-xl font-bold text-gray-900 mb-2">{closed ? "Jukebox fermé" : "Jukebox introuvable"}</h1>
+          <p className="text-gray-500 mb-6">{closed ? "Ce jukebox est fermé : on ne peut plus proposer de titres. Merci d'avoir participé !" : `Le code ${formatCode(code)} ne correspond à aucun jukebox.`}</p>
+          {closed && <Link href={`/jukebox/${code}/playlist`} className="block mb-3 bg-[var(--jb-accent)] text-white font-bold px-6 py-3 rounded-full">🎵 Revoir les titres joués</Link>}
           <Link href="/jukebox" className={`inline-block font-bold px-6 py-3 rounded-full ${closed ? "text-gray-500 underline" : "bg-[var(--jb-accent)] text-white"}`}>Saisir un autre code</Link>
           {closed && <SoutenirLink className="mt-6" />}
         </div>
@@ -525,12 +525,12 @@ export default function Participant({ code, onOrganiser }) {
             )}
             {session.searchMode === "clip" && (
               <p className="text-sm font-semibold text-[var(--jb-accent)] bg-[var(--jb-soft)] rounded-xl px-3 py-2 mb-3">
-                🎬 Soirée clips : les titres passent avec leur clip officiel.
+                🎬 Version clips : les titres passent avec leur clip officiel.
               </p>
             )}
             {session.searchMode === "karaoke" && (
               <p className="text-sm font-semibold text-[var(--jb-accent)] bg-[var(--jb-soft)] rounded-xl px-3 py-2 mb-3">
-                🎤 Soirée karaoké : la recherche propose en priorité les versions karaoké.
+                🎤 Version karaoké : la recherche propose en priorité les versions karaoké.
               </p>
             )}
             {limited && catalogBtn}
@@ -641,7 +641,7 @@ export default function Participant({ code, onOrganiser }) {
                     <li className="py-4 text-center text-gray-500 text-sm">{searching ? "Chargement…" : browse.decades.length || browse.lang || browse.q ? `Aucun titre validé avec ces filtres : essayez une autre année ou langue${limited ? "" : ", ou la recherche ci-dessus"}${limited && !catOnly ? ", ou collez un lien YouTube" : ""}.` : `Aucun titre validé${session.searchMode === "karaoke" ? " en version karaoké" : ""} pour l'instant${limited ? "" : " : utilisez la recherche ci-dessus"}.`}</li>
                   ) : (
                   <li className="py-4 text-center text-gray-500 text-sm space-y-1">
-                    <p className="font-semibold text-gray-700">{restricted && (catOnly || !admin) ? "Pas dans le catalogue de la soirée." : "Aucun résultat."}</p>
+                    <p className="font-semibold text-gray-700">{restricted && (catOnly || !admin) ? "Pas dans le catalogue de ce jukebox." : "Aucun résultat."}</p>
                     <p>Essayez seulement l'artiste ou seulement le titre, vérifiez l'orthographe{session.catalog && restricted && (catOnly || !admin) ? <>, <button onClick={openCatalog} className="font-bold text-[var(--jb-accent)] underline">📚 parcourez le catalogue</button></> : ""}{catOnly ? "." : ", ou collez un lien YouTube."}</p>
                   </li>
                   )
@@ -869,7 +869,7 @@ export default function Participant({ code, onOrganiser }) {
       )}
       {session.votes && data.palmares && !data.blind?.on && (
         <div className="mt-5 bg-white/95 rounded-3xl p-6 shadow-xl">
-          <h2 className="font-bold text-gray-900 mb-3">🏆 Palmarès de la soirée</h2>
+          <h2 className="font-bold text-gray-900 mb-3">🏆 Palmarès</h2>
           <Palmares p={data.palmares} />
         </div>
       )}

@@ -31,7 +31,7 @@ async function POST_(req, { params }) {
 
   try {
     const s = await loadSession(code);
-    if (!s) return Response.json({ error: "Soirée introuvable." }, { status: 404 });
+    if (!s) return Response.json({ error: "Jukebox introuvable." }, { status: 404 });
     const blind = sessionBlind(s);
     if (!blind?.on || blind.mode !== "phone") return Response.json({ error: "Pas de blind test en cours." }, { status: 409 });
     const sb = getSupabaseAdmin();

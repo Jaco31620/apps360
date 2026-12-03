@@ -34,12 +34,12 @@ export default function PlaylistPage({ params }) {
   return (
     <div className="min-h-screen bg-gradient-to-br from-fuchsia-600 via-purple-700 to-indigo-900 px-4 py-8">
       <div className="max-w-xl mx-auto space-y-5">
-        <Link href={`/jukebox/${code}`} className="block truncate text-white/80 text-sm font-bold">← Retour à la soirée{d?.name ? ` « ${d.name} »` : ""}</Link>
+        <Link href={`/jukebox/${code}`} className="block truncate text-white/80 text-sm font-bold">← Retour au jukebox{d?.name ? ` « ${d.name} »` : ""}</Link>
         <div className="bg-white rounded-3xl p-6 shadow-xl">
-          <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Jukebox · les titres de la soirée</p>
+          <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Jukebox · les titres joués</p>
           <h1 className="text-2xl font-extrabold text-gray-900 mb-4">{d?.name || "…"}</h1>
           {d === undefined && <p className="text-gray-400">Chargement…</p>}
-          {d === null && <p className="text-gray-500">Cette soirée n'existe pas (ou plus).</p>}
+          {d === null && <p className="text-gray-500">Ce jukebox n'existe pas (ou plus).</p>}
           {hasMine && (
             <label className="flex items-center gap-2 mb-3 text-sm font-semibold text-gray-700 cursor-pointer select-none">
               <input type="checkbox" checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} className="w-4 h-4 accent-fuchsia-600" />

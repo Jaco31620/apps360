@@ -29,7 +29,7 @@ async function POST_(req, { params }) {
 
   try {
     const s = await loadSession(code);
-    if (!s) return Response.json({ error: "Soirée introuvable." }, { status: 404 });
+    if (!s) return Response.json({ error: "Jukebox introuvable." }, { status: 404 });
     if (sessionBlind(s)?.on) return Response.json({ error: "Pas pendant le blind test." }, { status: 409 });
     const { data: t, error } = await getSupabaseAdmin().from("jukebox_tracks").select("id,participant_id,author,status")
       .eq("session_id", s.id).eq("id", id).maybeSingle();

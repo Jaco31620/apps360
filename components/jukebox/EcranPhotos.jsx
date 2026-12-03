@@ -24,8 +24,8 @@ export function PhotosSettings({ session, act }) {
     <div className="space-y-2">
       {albums.length > 0 ? (
         <Toggle label="📸 Photos Clic-Clac sur l'écran" on={!!shown} onClick={() => !busy && run({ on: !shown })}
-          hint={shown ? null : "L'écran Jukebox habituel. « Oui » affiche les photos de la soirée au-dessus du bandeau de la musique."} />
-      ) : <p className="text-white/70">📸 Photos Clic-Clac sur l'écran <span className="block text-xs text-white/40">Aucun album autorisé pour la soirée.</span></p>}
+          hint={shown ? null : "L'écran Jukebox habituel. « Oui » affiche les photos Clic-Clac au-dessus du bandeau de la musique."} />
+      ) : <p className="text-white/70">📸 Photos Clic-Clac sur l'écran <span className="block text-xs text-white/40">Aucun album autorisé pour ce jukebox.</span></p>}
       {shown && albums.length > 1 && (
         <div className="space-y-1.5" role="radiogroup" aria-label="Album affiché sur l'écran">
           {albums.map((a) => (
@@ -52,7 +52,7 @@ export function PhotosSettings({ session, act }) {
               className="flex-1 min-w-0 bg-gray-900 border border-white/20 rounded-lg px-3 py-1.5 font-mono" />
             <button disabled={busy || !input.trim()} className="shrink-0 bg-fuchsia-600 hover:bg-fuchsia-700 disabled:opacity-40 font-bold rounded-full px-4">Ajouter</button>
           </form>
-          <p className="text-xs text-white/40">Super-admin seulement : la liste des albums et celui du départ se règlent dans le super-admin Jukebox (fiche de la soirée, ⚙️ Réglages). Ici, un code ajouté s'affiche tout de suite.</p>
+          <p className="text-xs text-white/40">Super-admin seulement : la liste des albums et celui du départ se règlent dans le super-admin Jukebox (fiche du jukebox, ⚙️ Réglages). Ici, un code ajouté s'affiche tout de suite.</p>
         </>
       )}
     </div>

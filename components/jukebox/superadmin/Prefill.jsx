@@ -73,7 +73,7 @@ export function Prefill({ call, state, onChanged }) {
         <div className="px-5 pb-5 space-y-3 text-sm">
           <p className="text-xs text-gray-500">
             Les titres en attente sont cherchés sur YouTube <b>chaque matin vers 6 h</b>, jusqu'à épuisement du quota (une centaine
-            par jour au mieux). C'est le reste du quota de la veille : les soirées gardent un quota neuf. Chaque titre coûte une
+            par jour au mieux). C'est le reste du quota de la veille : les jukebox gardent un quota neuf. Chaque titre coûte une
             recherche par mode choisi ; les vidéos trouvées arrivent « À vérifier » dans la mémoire.
           </p>
           {last && (

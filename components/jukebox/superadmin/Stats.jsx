@@ -132,12 +132,12 @@ export function Stats({ sessions = [], requests, activations, call }) {
       s.closedReason ? "fermée" : "ouverte"]),
   ]));
   const exportRequests = () => download(`jukebox-demandes-${day(Date.now())}.csv`, csv([
-    ["Reçue le", "Nom", "E-mail", "Date de la soirée", "Invités", "Message", "État", "Traitée le", "Code"],
+    ["Reçue le", "Nom", "E-mail", "Date de la fête", "Invités", "Message", "État", "Traitée le", "Code"],
     ...req.map((r) => [day(Date.parse(r.createdAt)), r.name, r.email, r.date || "", r.guests || "", r.message || "",
       { pending: "en attente", approved: "validée", rejected: "refusée" }[r.status] || r.status, day(Date.parse(r.handledAt)), acts.find((a) => a.id === r.activationId)?.code || ""]),
   ]));
   const exportDays = () => download(`jukebox-stats-jours-${day(Date.now())}.csv`, csv([
-    ["Jour", "Soirées", "Titres joués", "Zappés", "Ajouts invités", "Ajouts organisateur", "Invités actifs", "Incidents", "Blind test : parties", "Réponses", "Trouvées", "Demandes reçues", "Soirées créées"],
+    ["Jour", "Jukebox", "Titres joués", "Zappés", "Ajouts invités", "Ajouts organisateur", "Invités actifs", "Incidents", "Blind test : parties", "Réponses", "Trouvées", "Demandes reçues", "Jukebox créés"],
     ...(d?.days || []).map((x) => [x.day, (x.sessions || []).filter((s) => s.played + s.skipped + s.adds > 0).length, x.played, x.skipped, x.addsGuest, x.addsOrg, x.guests,
       Object.values(x.incidents || {}).reduce((n, v) => n + v, 0), x.blind?.games || 0, x.blind?.answers || 0, x.blind?.found || 0, x.requests?.received || 0, x.created]),
   ]));
@@ -146,7 +146,7 @@ export function Stats({ sessions = [], requests, activations, call }) {
   const exports = (
     <div className="flex flex-wrap gap-2">
       {d?.days?.length > 0 && <button onClick={exportDays} className="font-bold bg-gray-900 text-white px-4 py-2 rounded-full text-sm">⬇️ Stats jour par jour (CSV)</button>}
-      <button onClick={exportSessions} className="font-bold bg-gray-100 px-4 py-2 rounded-full text-sm">⬇️ Soirées présentes (CSV)</button>
+      <button onClick={exportSessions} className="font-bold bg-gray-100 px-4 py-2 rounded-full text-sm">⬇️ Jukebox présents (CSV)</button>
       {requests != null && <button onClick={exportRequests} className="font-bold bg-gray-100 px-4 py-2 rounded-full text-sm">⬇️ Demandes (CSV)</button>}
     </div>
   );
@@ -183,7 +183,7 @@ export function Stats({ sessions = [], requests, activations, call }) {
   }
   const bars = [...buckets.values()].map((b) => ({
     k: b.k, v: b.played, live: b.live, label: byMonth ? monthShort(b.k) : dayShort(b.k),
-    tip: `${byMonth ? monthLabel(b.k) : dayLabel(b.k)} : ${plural(b.played, "titre joué", "titres joués")}, ${plural(b.codes.size, "soirée")}${b.live ? " (en cours)" : ""}`,
+    tip: `${byMonth ? monthLabel(b.k) : dayLabel(b.k)} : ${plural(b.played, "titre joué", "titres joués")}, ${plural(b.codes.size, "jukebox", "jukebox")}${b.live ? " (en cours)" : ""}`,
   }));
 
   // par organisateur (code d'activation ; sans code : créée par le super-admin ou en mode ouvert)
@@ -201,13 +201,13 @@ export function Stats({ sessions = [], requests, activations, call }) {
       {head}
       {d.needSql && (
         <p className="text-sm bg-amber-50 border border-amber-200 text-amber-800 rounded-xl px-3 py-2">
-          SQL v47 à appliquer : en attendant, chiffres calculés sur les soirées encore présentes ; pas encore de titres zappés ni de titres introuvables.
+          SQL v47 à appliquer : en attendant, chiffres calculés sur les jukebox encore présents ; pas encore de titres zappés ni de titres introuvables.
         </p>
       )}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <Tile label="🎉 Soirées" value={parties.length} sub={`${plural(t.created, "créée")}${t.createdWithCode ? `, dont ${t.createdWithCode} avec un code` : ""}`} />
-        <Tile label="🎵 Titres joués" value={t.played} sub={plays ? `${parties.length ? Math.round(plays / parties.length) : 0} par soirée · ${pc(t.skipped, plays)} % zappés` : null} />
-        <Tile label="🙋 Invités actifs" value={guestsAvg} sub={`par soirée · ${pc(t.addsGuest, t.addsGuest + t.addsOrg)} % des ajouts par les invités`} />
+        <Tile label="🎵 Jukebox" value={parties.length} sub={`${plural(t.created, "créé")}${t.createdWithCode ? `, dont ${t.createdWithCode} avec un code` : ""}`} />
+        <Tile label="🎵 Titres joués" value={t.played} sub={plays ? `${parties.length ? Math.round(plays / parties.length) : 0} par jukebox · ${pc(t.skipped, plays)} % zappés` : null} />
+        <Tile label="🙋 Invités actifs" value={guestsAvg} sub={`par jukebox · ${pc(t.addsGuest, t.addsGuest + t.addsOrg)} % des ajouts par les invités`} />
         <Tile label="⏱️ Durée moyenne" value={avgMin ? `${Math.floor(avgMin / 60)} h ${String(avgMin % 60).padStart(2, "0")}` : "—"} sub="du 1er au dernier titre" />
         <Tile label="⚠️ Incidents" value={t.incTotal} warn={t.incTotal > 0} sub={t.incTotal ? Object.entries(t.incidents).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k, v]) => `${v} ${INCIDENTS[k] || k}`).join(", ") : "lecteur sans erreur"} />
         <Tile label="📥 Demandes reçues" value={t.req.received} sub={`${t.req.approved} validées · ${t.req.rejected} refusées${pending ? ` · ${pending} en attente` : ""}`} />
@@ -224,7 +224,7 @@ export function Stats({ sessions = [], requests, activations, call }) {
       {orgRows.length > 1 && (
         <Box title="Par organisateur">
           <table className="w-full text-sm">
-            <thead><tr className="text-left text-xs text-gray-400"><th className="py-1 font-semibold">Code d'activation</th><th className="font-semibold text-right">Soirées</th><th className="font-semibold text-right">Titres joués</th><th className="font-semibold text-right">Dernière</th></tr></thead>
+            <thead><tr className="text-left text-xs text-gray-400"><th className="py-1 font-semibold">Code d'activation</th><th className="font-semibold text-right">Jukebox</th><th className="font-semibold text-right">Titres joués</th><th className="font-semibold text-right">Dernière</th></tr></thead>
             <tbody>
               {orgRows.map((o) => (
                 <tr key={o.org} className="border-t border-gray-100">
@@ -255,11 +255,11 @@ function Parties({ parties }) {
   if (!parties.length) return null;
   const shown = all ? parties : parties.slice(0, 10);
   return (
-    <Box title={`Soirées de la période (${parties.length})`}>
+    <Box title={`Jukebox de la période (${parties.length})`}>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead><tr className="text-left text-xs text-gray-400">
-            <th className="py-1 font-semibold">Jour</th><th className="font-semibold">Soirée</th><th className="font-semibold text-right">Joués</th>
+            <th className="py-1 font-semibold">Jour</th><th className="font-semibold">Jukebox</th><th className="font-semibold text-right">Joués</th>
             <th className="font-semibold text-right">Zappés</th><th className="font-semibold text-right">Invités</th><th className="font-semibold text-right">Durée</th><th className="font-semibold text-right">Incidents</th>
           </tr></thead>
           <tbody>
@@ -278,7 +278,7 @@ function Parties({ parties }) {
         </table>
       </div>
       {parties.length > 10 && <button onClick={() => setAll(!all)} className="mt-2 text-sm font-semibold text-purple-700 underline">{all ? "Afficher les 10 dernières" : `Tout afficher (${parties.length})`}</button>}
-      <p className="text-xs text-gray-400 mt-2">Incidents : erreurs du lecteur, chargements bloqués, relances… — le détail est dans le journal de la soirée (onglet Soirées), tant qu'elle existe.</p>
+      <p className="text-xs text-gray-400 mt-2">Incidents : erreurs du lecteur, chargements bloqués, relances… — le détail est dans le journal du jukebox (onglet Jukebox créés), tant qu'il existe.</p>
     </Box>
   );
 }
@@ -354,7 +354,7 @@ function Misses({ misses, call, onDone }) {
           {misses.map((m) => (
             <li key={m.deezerId} className="flex flex-wrap items-center gap-x-2 gap-y-1 py-1.5">
               <span className="flex-1 min-w-0"><span className="font-semibold text-gray-900">{m.title}</span> <span className="text-gray-500">— {m.artist}</span>
-                <span className="block text-xs text-gray-400">{m.count > 1 ? `${m.count} demandes · ` : ""}{m.reason === "blocked" ? "hors catalogue (recherche coupée)" : "rien trouvé sur YouTube"}{m.mode === "clip" ? " · soirée clip" : m.mode === "karaoke" ? " · karaoké" : ""}{m.session ? ` · ${m.session}` : ""}</span>
+                <span className="block text-xs text-gray-400">{m.count > 1 ? `${m.count} demandes · ` : ""}{m.reason === "blocked" ? "hors catalogue (recherche coupée)" : "rien trouvé sur YouTube"}{m.mode === "clip" ? " · mode clip" : m.mode === "karaoke" ? " · karaoké" : ""}{m.session ? ` · ${m.session}` : ""}</span>
               </span>
               <button disabled={busy} onClick={() => act("missQueue", [m.deezerId])} className="text-xs font-bold bg-gray-100 px-2.5 py-1 rounded-full disabled:opacity-50">🌅 Pré-remplir</button>
               <button disabled={busy} onClick={() => act("missDismiss", [m.deezerId])} className="text-xs font-semibold text-gray-500 px-2 py-1 disabled:opacity-50">Écarter</button>
@@ -466,7 +466,7 @@ function LikeStats() {
   const box = (body) => <Box title="❤️ J'aime par chanson">{body}</Box>;
   if (d === undefined) return box(<p className="text-sm text-gray-400">Chargement…</p>);
   if (d === null) return box(<p className="text-sm text-gray-400">Indisponible (colonnes SQL v39 absentes ?).</p>);
-  if (!d.songs.length) return box(<p className="text-sm text-gray-400">Pas encore de données : elles s'accumulent à la fin de chaque titre joué dans une soirée avec les votes activés.</p>);
+  if (!d.songs.length) return box(<p className="text-sm text-gray-400">Pas encore de données : elles s'accumulent à la fin de chaque titre joué dans un jukebox avec les votes activés.</p>);
   const t = d.totals;
   const mean = t.audience ? t.likes / t.audience : 0;
   const score = (x) => (x.likes + PRIOR * mean) / (x.audience + PRIOR);
@@ -525,7 +525,7 @@ function LikeStats() {
         {rows.length > 30 && <button onClick={() => setAll(!all)} className="text-sm font-semibold text-purple-700 underline">{all ? "Afficher les 30 premières" : `Tout afficher (${rows.length})`}</button>}
         <button onClick={exportCsv} className="text-sm font-bold bg-gray-100 px-3 py-1.5 rounded-full">⬇️ CSV</button>
       </div>
-      <p className="text-xs text-gray-400 mt-2">Taux = cœurs ÷ votants présents (invités ayant voté dans la soirée depuis 30 min avant le titre, hors auteur du titre), cumulé sur tous les passages. Score = taux lissé : une chanson part du taux moyen et ne s'en écarte qu'avec assez de votants (un 2 sur 2 ne passe plus devant un 40 sur 50). Gardé même quand les soirées sont supprimées.</p>
+      <p className="text-xs text-gray-400 mt-2">Taux = cœurs ÷ votants présents (invités ayant voté dans le jukebox depuis 30 min avant le titre, hors auteur du titre), cumulé sur tous les passages. Score = taux lissé : une chanson part du taux moyen et ne s'en écarte qu'avec assez de votants (un 2 sur 2 ne passe plus devant un 40 sur 50). Gardé même quand les soirées sont supprimées.</p>
     </>
   );
 }

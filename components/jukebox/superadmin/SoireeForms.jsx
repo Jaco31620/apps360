@@ -48,9 +48,9 @@ export function CreateForm({ token, defaults, defaultOptions, onCreated }) {
 
   return (
     <form onSubmit={create} className="bg-white rounded-2xl border border-purple-100 p-4 space-y-3">
-      <p className="font-bold text-gray-900">Nouvelle soirée</p>
+      <p className="font-bold text-gray-900">Nouveau jukebox</p>
       <div className="grid gap-3 sm:grid-cols-2 text-sm">
-        <label><span className="block text-xs font-semibold text-gray-500 mb-1">Nom de la soirée</span>
+        <label><span className="block text-xs font-semibold text-gray-500 mb-1">Nom du jukebox</span>
           <input maxLength={MAX_NAME_LEN} value={name} onChange={(e) => setName(e.target.value)} className="w-full border-2 border-gray-200 rounded-xl px-3 py-2 focus:border-fuchsia-500 outline-none" />
         </label>
         <label><span className="block text-xs font-semibold text-gray-500 mb-1">Envoyer l'accès organisateur à <span className="font-normal">(facultatif)</span></span>
@@ -63,14 +63,14 @@ export function CreateForm({ token, defaults, defaultOptions, onCreated }) {
         </label>
         <button type="button" onClick={() => setMore((v) => !v)} aria-expanded={more} className="text-sm font-bold text-fuchsia-600 py-2">⚙️ Configuration {more ? "▲" : "▼"}</button>
         <button disabled={busy || !name.trim()} className="ml-auto bg-fuchsia-600 disabled:opacity-40 text-white font-bold px-5 py-2 rounded-full">
-          {busy ? "Création…" : to.trim() ? "Créer et envoyer" : "+ Créer la soirée"}
+          {busy ? "Création…" : to.trim() ? "Créer et envoyer" : "+ Créer le jukebox"}
         </button>
       </div>
       {err && <p className="text-sm font-semibold text-red-600">{err}</p>}
       {more && (
         <div className="grid gap-5 md:grid-cols-2 text-sm pt-2 border-t border-gray-100">
           <div className="space-y-2">
-            <p className="font-bold text-gray-900">Fonctions de la soirée</p>
+            <p className="font-bold text-gray-900">Fonctions du jukebox</p>
             <p className="text-xs text-gray-400 -mt-1">L'organisateur ne peut pas les changer.</p>
             <FeatureToggles value={feats} onChange={(f) => setFeatures(f)} />
           </div>

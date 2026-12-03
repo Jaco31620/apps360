@@ -18,7 +18,7 @@ export default function SoireeSwitch({ jukebox, album, current, organiser = fals
   const role = organiser ? "organiser" : "guest";
   const codes = { jukebox, clicclac: album };
   return (
-    <nav aria-label="Applications de la soirée" className={`flex rounded-full p-1 text-sm font-bold ${dark ? "bg-white/10" : "bg-black/5"} ${className}`}>
+    <nav aria-label="Jukebox et photos" className={`flex rounded-full p-1 text-sm font-bold ${dark ? "bg-white/10" : "bg-black/5"} ${className}`}>
       {["jukebox", "clicclac"].map((k) => {
         const on = k === current;
         const cls = `flex-1 text-center rounded-full px-2.5 py-1.5 whitespace-nowrap ${on

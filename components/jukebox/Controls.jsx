@@ -52,7 +52,7 @@ export function Settings({ session, act }) {
       <Toggle label="💌 Dédicaces" on={session.dedications} onClick={() => act("options", { dedications: !session.dedications })}
         hint={session.dedications ? "Les invités peuvent ajouter un petit mot à leur titre." : null} />
       <Toggle label="❤️ Votes des invités" on={session.votes} onClick={() => act("options", { votes: !session.votes })}
-        hint={session.votes ? "Pendant un titre, les invités peuvent mettre un « J'aime » (pas sur leurs propres titres). Cœurs sur l'écran, palmarès de la soirée." : null} />
+        hint={session.votes ? "Pendant un titre, les invités peuvent mettre un « J'aime » (pas sur leurs propres titres). Cœurs sur l'écran, palmarès des titres." : null} />
       {session.votes && (
         <div className="flex gap-2">
           <button onClick={() => act("votesPodium", { hide: session.palmaresShow })}
@@ -143,7 +143,7 @@ export function ThemeSettings({ code, theme, act }) {
 
   return (
     <div className="space-y-2.5 pt-3 border-t border-white/10">
-      <p className="text-xs font-bold uppercase tracking-wider text-white/40">🎨 Thème de la soirée</p>
+      <p className="text-xs font-bold uppercase tracking-wider text-white/40">🎨 Thème du jukebox</p>
       <div className="grid grid-cols-3 gap-1.5">
         {THEMES.map((t) => (
           <button key={t.id} onClick={() => t.id !== theme.palette && act("theme", { palette: t.id })}
@@ -154,7 +154,7 @@ export function ThemeSettings({ code, theme, act }) {
         ))}
       </div>
       <input value={title} onChange={(e) => setTitle(e.target.value)} onBlur={() => title !== theme.title && act("theme", { title })}
-        maxLength={MAX_THEME_TITLE_LEN} placeholder="Titre affiché (sinon le nom de la soirée)" className={field} />
+        maxLength={MAX_THEME_TITLE_LEN} placeholder="Titre affiché (sinon le nom du jukebox)" className={field} />
       <textarea value={message} onChange={(e) => setMessage(e.target.value)} onBlur={() => message !== theme.message && act("theme", { message })}
         maxLength={MAX_THEME_MESSAGE_LEN} rows={2} placeholder="Message d'accueil (écran et invités)" className={`${field} resize-none`} />
       <div className="flex items-center gap-3">
@@ -292,7 +292,7 @@ export function AddTrack({ code, queue, now, onAdded, catalogOnly }) {
         <div>
           <div className="flex justify-between items-center text-xs text-white/40 mb-1">
             <span>{results.length ? `${results.length}${cat && more ? "+" : ""} ${cat ? "titre" : "résultat"}${results.length > 1 ? "s" : ""}${cat ? " validé" + (results.length > 1 ? "s" : "") : ""}`
-              : restricted ? "Pas dans le catalogue de la soirée." : cat ? "Aucun titre validé avec ces filtres." : "Aucun résultat."}</span>
+              : restricted ? "Pas dans le catalogue de ce jukebox." : cat ? "Aucun titre validé avec ces filtres." : "Aucun résultat."}</span>
             {!cat && <button onClick={close} className="hover:text-white">Fermer ✕</button>}
           </div>
           <ul className="max-h-72 overflow-y-auto space-y-1 pr-1">
@@ -566,8 +566,8 @@ export function ReportDialog({ code, track, onClose, onFix, catalogOnly }) {
               {state === "sending" ? "Envoi…" : "Signaler"}
             </button>
             <p className="text-[11px] text-white/40 text-center">
-              {catalogOnly ? "Soirée limitée au catalogue : la vidéo ne peut pas être changée ce soir ; votre signalement la fera corriger dans le catalogue. Au besoin, passez le titre."
-                : <>Rien ne change pendant la soirée.{onFix && <> Besoin de changer la vidéo tout de suite ? <button onClick={() => onFix(track)} className="underline hover:text-white">Choisir une autre vidéo</button></>}</>}
+              {catalogOnly ? "Jukebox limité au catalogue : la vidéo ne peut pas être changée ici ; votre signalement la fera corriger dans le catalogue. Au besoin, passez le titre."
+                : <>Rien ne change pour l'instant.{onFix && <> Besoin de changer la vidéo tout de suite ? <button onClick={() => onFix(track)} className="underline hover:text-white">Choisir une autre vidéo</button></>}</>}
             </p>
           </>
         )}
@@ -593,7 +593,7 @@ export function VideoPicker({ code, track, onClose, onDone, mute }) {
       load={() => post({ action: "videos", id: track.id })}
       choose={async (videoId) => {
         const d = await post({ action: "replaceVideo", id: track.id, videoId });
-        if (d.memory === "proposed") alert("Vidéo changée pour cette soirée.\nCe titre avait été validé par l'administrateur : votre choix lui est proposé pour les prochaines soirées.");
+        if (d.memory === "proposed") alert("Vidéo changée pour ce jukebox.\nCe titre avait été validé par l'administrateur : votre choix lui est proposé pour la suite.");
       }} />
   );
 }
@@ -673,8 +673,8 @@ export function VideoChooser({ title, subtitle, initial, load, choose: save, onC
           </div>
           <button onClick={onClose} className="text-white/50 hover:text-white" aria-label="Fermer"><X size={20} /></button>
         </div>
-        <p className="text-xs text-white/50">{help || "Choisissez la bonne version : elle remplace la vidéo de ce titre tout de suite, et servira aux prochaines soirées (après accord de l'administrateur si le titre a déjà été validé). Cliquez une miniature pour l'écouter."}</p>
-        {mute && <p className="text-xs text-amber-300">🔇 Aperçu sans son, pour ne pas couper la musique de la soirée.</p>}
+        <p className="text-xs text-white/50">{help || "Choisissez la bonne version : elle remplace la vidéo de ce titre tout de suite, et servira ensuite partout (après accord de l'administrateur si le titre a déjà été validé). Cliquez une miniature pour l'écouter."}</p>
+        {mute && <p className="text-xs text-amber-300">🔇 Aperçu sans son, pour ne pas couper la musique.</p>}
         {preview && <VideoPreview videoId={preview} onClose={() => setPreview(null)} mute={mute} />}
 
         {list === null ? (

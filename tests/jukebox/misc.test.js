@@ -75,14 +75,14 @@ describe("messages", () => {
     expect(inviteText({ origin, code: "123456", name: "X" })).toContain("…");
   });
   it("code d'activation, avec et sans options", () => {
-    const full = activationText({ origin, code: "ABCD-EFGH", label: "Max", partiesText: "2 soirées", expiresText: "31 décembre 2026", validText: "7 jours" });
+    const full = activationText({ origin, code: "ABCD-EFGH", label: "Max", partiesText: "2 jukebox", expiresText: "31 décembre 2026", validText: "7 jours" });
     expect(full).toContain("Bonjour Max,");
     expect(full).toContain("ABCD-EFGH");
     expect(full).toContain("https://apps360.fr/jukebox?activation=ABCD-EFGH");
-    expect(full).toContain("2 soirées, jusqu'au 31 décembre 2026.");
-    expect(full).toContain("ouverte 7 jours");
-    const bare = activationText({ origin, code: "ABCD-EFGH", label: "Max", partiesText: "1 soirée" });
-    expect(bare).toContain("créer 1 soirée.");
+    expect(full).toContain("2 jukebox, jusqu'au 31 décembre 2026.");
+    expect(full).toContain("ouvert 7 jours");
+    const bare = activationText({ origin, code: "ABCD-EFGH", label: "Max", partiesText: "1 jukebox" });
+    expect(bare).toContain("créer 1 jukebox.");
     expect(bare).not.toContain("jusqu'au");
     expect(bare).not.toContain("reste ouverte");
   });

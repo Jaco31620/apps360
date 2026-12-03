@@ -42,9 +42,9 @@ async function GET_(req, { params }) {
   const p = (k) => String(url.searchParams.get(k) || "");
   try {
     const s = await loadSession(code);
-    if (!s) return Response.json({ error: "Soirée introuvable." }, { status: 404 });
+    if (!s) return Response.json({ error: "Jukebox introuvable." }, { status: 404 });
     const pub = publicSession(s);
-    if (!pub.catalog) return Response.json({ error: "Catalogue non proposé pour cette soirée." }, { status: 403 });
+    if (!pub.catalog) return Response.json({ error: "Catalogue non proposé pour ce jukebox." }, { status: 403 });
     if (await tooMany(`search:${clientIp(req)}`, 600, 600))
       return Response.json({ results: [], error: "Beaucoup de recherches : patientez quelques minutes." }, { status: 429 });
 

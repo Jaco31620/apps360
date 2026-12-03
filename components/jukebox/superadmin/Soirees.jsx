@@ -78,8 +78,8 @@ export function Soirees({ sessions, activations = [], staleDays = 7, origin, act
         )}
       </div>
 
-      {sessions.length === 0 && <p className="text-gray-400 text-center py-10">Aucune soirée.</p>}
-      {sessions.length > 0 && shown.length === 0 && <p className="text-gray-400 text-center py-6">Aucune soirée ne correspond.</p>}
+      {sessions.length === 0 && <p className="text-gray-400 text-center py-10">Aucun jukebox.</p>}
+      {sessions.length > 0 && shown.length === 0 && <p className="text-gray-400 text-center py-6">Aucun jukebox ne correspond.</p>}
 
       {shown.map((s) => (
         <Soiree key={s.code} s={s} isOpen={open === s.code} panel={open === s.code ? panel : null} setPanel={setPanel}
@@ -131,7 +131,7 @@ function Soiree({ s, isOpen, panel, setPanel, onToggle, onInvite, stale, quickDe
             </p>
           </div>
         </div>
-        {quickDelete && stale && <button onClick={del} title="Supprimer la soirée" aria-label={`Supprimer ${s.name}`} className="text-xs font-bold text-red-600 bg-red-50 px-2.5 py-1.5 rounded-full shrink-0">🗑️ <span className="hidden sm:inline">Supprimer</span></button>}
+        {quickDelete && stale && <button onClick={del} title="Supprimer le jukebox" aria-label={`Supprimer ${s.name}`} className="text-xs font-bold text-red-600 bg-red-50 px-2.5 py-1.5 rounded-full shrink-0">🗑️ <span className="hidden sm:inline">Supprimer</span></button>}
         {!isOpen && <Link href={`/jukebox/${s.code}/organiser`} className="text-xs sm:text-sm font-bold bg-gray-900 text-white px-3 py-1.5 rounded-full shrink-0">Organiser</Link>}
         <button onClick={onToggle} className="text-gray-400 text-sm shrink-0" aria-expanded={isOpen} aria-label={isOpen ? "Replier" : "Déplier"}>{isOpen ? "▲" : "▼"}</button>
       </div>
@@ -141,7 +141,7 @@ function Soiree({ s, isOpen, panel, setPanel, onToggle, onInvite, stale, quickDe
       {isOpen && (
         <div className="border-t border-gray-100 px-4 py-4 space-y-4 text-sm">
           <State s={s} st={st} act={act} />
-          {created?.sent && <p className="font-semibold text-green-600">✓ Soirée créée, accès envoyé à {created.to}</p>}
+          {created?.sent && <p className="font-semibold text-green-600">✓ Jukebox créé, accès envoyé à {created.to}</p>}
           <Access s={s} st={st} panel={panel} setPanel={setPanel} email={email} origin={origin} created={created} act={act} />
           <Settings s={s} st={st} act={act} />
           <Details s={s} />
@@ -175,7 +175,7 @@ function State({ s, st, act }) {
           {!s.endsAt ? "⏳ Sans date de fin" : st === "ended" ? `🔒 Fermée le ${fmtWhen(s.endsAt)}${s.closedReason === "manual" ? " (à la main)" : ""}` : `⏳ Ouverte jusqu'au ${fmtWhen(s.endsAt)}`}
         </span>
         {s.endsAt && [1, 7].map((n) => (
-          <button key={n} onClick={() => act({ action: "prolong", days: n })} title={`Prolonger de ${plural(n, "jour")}${st === "ended" ? " (rouvre la soirée)" : ""}`}
+          <button key={n} onClick={() => act({ action: "prolong", days: n })} title={`Prolonger de ${plural(n, "jour")}${st === "ended" ? " (rouvre le jukebox)" : ""}`}
             className="text-xs font-bold bg-fuchsia-50 text-fuchsia-700 px-2.5 py-1.5 rounded-full">+{n} j</button>
         ))}
         {st === "ended" && <button onClick={reopen} className="text-xs font-bold bg-green-100 text-green-800 px-3 py-1.5 rounded-full">🔓 Rouvrir</button>}
@@ -209,7 +209,7 @@ function Access({ s, st, panel, setPanel, email, origin, created, act }) {
       hint: <>Proposent leurs titres · code <b className="font-mono tracking-wider">{formatCode(s.code)}</b></>,
       cells: <>{open(`/jukebox/${s.code}`)}<Copy label="Copier le lien" text={() => base} />{send("guests")}<Link href={`/jukebox/${s.code}/affiche`} target="_blank" className={cell} title="Affiche à imprimer, avec le QR code">Affiche ↗</Link></> },
     { kind: "screen", icon: "📡", title: "Diffuser",
-      hint: <>Écran de la soirée : télé, vidéoprojecteur ou à distance (muet ; « 🔊 Écouter ici » si l'écoute à distance est ouverte{s.distance ? " — ouverte" : ""})</>,
+      hint: <>Écran du jukebox : télé, vidéoprojecteur ou à distance (muet ; « 🔊 Écouter ici » si l'écoute à distance est ouverte{s.distance ? " — ouverte" : ""})</>,
       cells: <>{open(`/jukebox/${s.code}/ecran`)}<Copy label="Copier le lien" text={() => `${base}/ecran`} /></> },
   ];
   return (
@@ -265,9 +265,9 @@ function Send({ s, kind, closed, origin, act, created, to: first }) {
   };
   return (
     <div className="bg-fuchsia-50 border border-fuchsia-200 rounded-2xl p-3 space-y-3">
-      {closed && <p className="text-xs text-amber-700">La soirée est fermée : le lien ne fonctionnera qu'une fois rouverte.</p>}
+      {closed && <p className="text-xs text-amber-700">Le jukebox est fermé : le lien ne fonctionnera qu'une fois rouvert.</p>}
       <pre className="whitespace-pre-wrap break-words bg-white rounded-xl px-3 py-2 text-xs text-gray-700 font-sans">{message}</pre>
-      <ShareActions subject={orga ? `Jukebox · soirée « ${s.name} »` : `Jukebox « ${s.name} »`} message={message} />
+      <ShareActions subject={orga ? `Jukebox « ${s.name} » · organisateur` : `Jukebox « ${s.name} »`} message={message} />
       {orga && (
         <form onSubmit={submit} className="flex flex-wrap items-center gap-2">
           <input type="email" required value={to} onChange={(e) => setTo(e.target.value)} aria-label="Adresse e-mail de l'organisateur" placeholder="adresse@exemple.fr (non gardée)"
@@ -276,7 +276,7 @@ function Send({ s, kind, closed, origin, act, created, to: first }) {
         </form>
       )}
       {sent && <p className="font-semibold text-green-600">{sent}</p>}
-      {orga && created?.error && !sent && <p className="text-red-600 font-semibold">Soirée créée, mais e-mail non envoyé : {created.error}</p>}
+      {orga && created?.error && !sent && <p className="text-red-600 font-semibold">Jukebox créé, mais e-mail non envoyé : {created.error}</p>}
     </div>
   );
 }
@@ -292,14 +292,14 @@ function Settings({ s, st, act }) {
       <summary className="px-3 py-2.5 font-bold text-gray-900 cursor-pointer">⚙️ Réglages</summary>
       <div className="px-3 pb-3 space-y-4">
         <form onSubmit={rename} className="flex flex-wrap items-end gap-2">
-          <label className="flex-1 min-w-48"><span className="block text-xs font-semibold text-gray-500 mb-1">Nom de la soirée</span>
+          <label className="flex-1 min-w-48"><span className="block text-xs font-semibold text-gray-500 mb-1">Nom du jukebox</span>
             <input maxLength={MAX_NAME_LEN} value={name} onChange={(e) => setName(e.target.value)} className="w-full border-2 border-gray-200 rounded-xl px-3 py-1.5 focus:border-fuchsia-500 outline-none" />
           </label>
           <button disabled={!dirty} className="bg-gray-900 disabled:opacity-30 text-white font-bold px-4 py-2 rounded-full">Enregistrer le nom</button>
         </form>
         <div>
           <p className="text-xs font-semibold text-gray-500 mb-1">Fermeture automatique</p>
-          <ValiditySelect value={s.validDays} className="text-xs" onChange={(days) => act({ action: "validity", days }, st === "live" ? "La soirée est en cours : changer son délai de fermeture maintenant ?" : null)} />
+          <ValiditySelect value={s.validDays} className="text-xs" onChange={(days) => act({ action: "validity", days }, st === "live" ? "Le jukebox est en cours : changer son délai de fermeture maintenant ?" : null)} />
         </div>
         <PhotoAlbums s={s} act={act} />
         <div>
@@ -309,7 +309,7 @@ function Settings({ s, st, act }) {
               const on = s.features?.[f.id];
               return (
                 <button key={f.id} title={`${f.hint}\nCliquer pour ${on ? "désactiver" : "activer"}.`}
-                  onClick={() => act({ action: "features", features: { [f.id]: !on } }, st === "live" ? `La soirée est en cours : ${on ? "désactiver" : "activer"} « ${f.label} » maintenant ?` : null)}
+                  onClick={() => act({ action: "features", features: { [f.id]: !on } }, st === "live" ? `Le jukebox est en cours : ${on ? "désactiver" : "activer"} « ${f.label} » maintenant ?` : null)}
                   className={`text-xs font-bold px-3 py-1.5 rounded-full whitespace-nowrap ${on ? "bg-fuchsia-100 text-fuchsia-700" : "bg-gray-100 text-gray-400 line-through"}`}>
                   {f.icon} {f.label}
                 </button>
@@ -354,13 +354,13 @@ function PhotoAlbums({ s, act }) {
   const save = (albums, start, confirmText) => act({ action: "photoAlbums", albums, start: start === "" ? "" : albums.includes(start) ? start : albums[0] || null }, confirmText);
   const keepStart = ph.startOff ? "" : ph.start;
   const add = (a) => keep() || save([...chosen, a.code], keepStart ?? a.code,
-    a.jukebox && a.jukebox !== s.code ? `« ${a.name} » est relié à la soirée ${formatCode(a.jukebox)} : l'ajouter ici le retire de cette soirée. Continuer ?` : null);
+    a.jukebox && a.jukebox !== s.code ? `« ${a.name} » est relié au jukebox ${formatCode(a.jukebox)} : l'ajouter ici le retire de ce jukebox. Continuer ?` : null);
   const remove = (c) => keep() || save(chosen.filter((x) => x !== c), keepStart === c ? null : keepStart);
   const known = new Map((list || []).map((a) => [a.code, a]));
   const flat = (t) => String(t || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
   const results = (list || []).filter((a) => !q || flat(`${a.name} ${a.code}`).includes(flat(q))).slice(0, 10); // ordre fixe : les plus récents d'abord
   const dateFr = (d) => new Date(`${d}T12:00:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
-  const sub = (a) => [a.code, a.eventDate && dateFr(a.eventDate), a.jukebox && a.jukebox !== s.code && `relié à la soirée ${formatCode(a.jukebox)}`].filter(Boolean).join(" · ");
+  const sub = (a) => [a.code, a.eventDate && dateFr(a.eventDate), a.jukebox && a.jukebox !== s.code && `relié au jukebox ${formatCode(a.jukebox)}`].filter(Boolean).join(" · ");
   return (
     <div className="space-y-3">
       <div>
@@ -388,7 +388,7 @@ function PhotoAlbums({ s, act }) {
               : <button onClick={() => save(chosen, "")} className={`${small} shrink-0`}>Choisir</button>}
           </div>
         )}
-        {chosen.length > 0 && <p className="text-xs text-gray-400 mt-1">Chaque modification remet l'album du départ à l'écran. Pendant la soirée, l'organisateur change l'album affiché depuis la page Organiser.</p>}
+        {chosen.length > 0 && <p className="text-xs text-gray-400 mt-1">Chaque modification remet l'album du départ à l'écran. Ensuite, l'organisateur change l'album affiché depuis la page Organiser.</p>}
       </div>
       <div ref={addRef}>
         <button onClick={() => setAdding((v) => !v)} aria-expanded={adding} className={small}>{adding ? "▾" : "▸"} + Ajouter un album</button>

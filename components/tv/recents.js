@@ -11,7 +11,7 @@ const MAX = 4;
 const MAX_AGE = 30 * 864e5;
 
 export const APPS = {
-  jukebox: { label: "Jukebox", desc: "La soirée : titre en cours, file d'attente, blind test", missing: "Cette soirée n'existe plus.", api: (c) => `/api/jukebox/${c}`, name: (d) => d.session?.name },
+  jukebox: { label: "Jukebox", desc: "Titre en cours, file d'attente, blind test", missing: "Ce jukebox n'existe plus.", api: (c) => `/api/jukebox/${c}`, name: (d) => d.session?.name },
   clicclac: { label: "Clic-Clac", desc: "Les photos de l'événement, en direct", missing: "Cet album n'existe plus.", api: (c) => `/api/clicclac/${c}`, name: (d) => d.album?.name },
   nuage: { label: "Nuage de mots", desc: "Les mots du public, en direct", missing: "Ce nuage n'existe plus.", api: (c) => `/api/nuage/${c}?lite=1`, name: (d) => d.session?.question },
 };

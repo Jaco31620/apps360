@@ -253,7 +253,7 @@ export default function Organiser({ code }) {
               {playerSeen ? (
                 <>
                   <p className="text-2xl font-bold">🔊 Le son est joué par {ownerName}</p>
-                  <p className="text-white/70 text-sm max-w-md">Cette page pilote la soirée à distance.{yielded && " (Le son a été pris par un autre appareil.)"}</p>
+                  <p className="text-white/70 text-sm max-w-md">Cette page pilote le jukebox à distance.{yielded && " (Le son a été pris par un autre appareil.)"}</p>
                   <button onClick={takeSound} disabled={!ready} className="bg-white/10 hover:bg-white/20 disabled:opacity-40 font-bold px-6 py-3 rounded-full">🔊 Jouer la musique ici</button>
                 </>
               ) : (
@@ -325,7 +325,7 @@ export default function Organiser({ code }) {
       <AddTrack code={code} queue={queue} now={now} onAdded={refresh} catalogOnly={session.features?.search === false} />
       <QueueList code={code} queue={queue} act={act} playNow={playNow} onFixVideo={setReporting} catalogOnly={session.features?.search === false} />
       {session.features.history && (
-        <button onClick={() => setHistoryOpen(true)} className="w-full font-bold bg-white/10 hover:bg-white/20 rounded-full py-2.5 text-sm">🕘 Historique de la soirée</button>
+        <button onClick={() => setHistoryOpen(true)} className="w-full font-bold bg-white/10 hover:bg-white/20 rounded-full py-2.5 text-sm">🕘 Historique</button>
       )}
     </div>
   );
@@ -338,9 +338,9 @@ export default function Organiser({ code }) {
       <button onClick={() => confirm("Vider la file et arrêter le titre en cours ?") && act("reset")} className="w-full font-bold bg-white/10 hover:bg-white/20 rounded-full py-2">🧹 Vider la file</button>
       <div className="pt-3 border-t border-red-500/30">
         <button onClick={async () => {
-          if (!confirm("Supprimer définitivement cette soirée ?\n\nLa file, l'historique et les réglages seront perdus.")) return;
+          if (!confirm("Supprimer définitivement ce jukebox ?\n\nLa file, l'historique et les réglages seront perdus.")) return;
           if (await act("delete")) { forgetParty(code); router.push("/jukebox"); }
-        }} className="w-full font-bold text-red-300 border border-red-500/40 hover:bg-red-500/15 rounded-full py-2">🗑️ Supprimer la soirée</button>
+        }} className="w-full font-bold text-red-300 border border-red-500/40 hover:bg-red-500/15 rounded-full py-2">🗑️ Supprimer le jukebox</button>
       </div>
     </div>
   );

@@ -67,7 +67,7 @@ async function create(req, onActivation) {
   try { body = await req.json(); } catch (e) { return Response.json({ error: "Requête invalide." }, { status: 400 }); }
 
   const name = String(body?.name || "").trim().slice(0, MAX_NAME_LEN);
-  if (!name) return Response.json({ error: "Merci de nommer la soirée." }, { status: 400 });
+  if (!name) return Response.json({ error: "Merci de nommer le jukebox." }, { status: 400 });
 
   const token = newAdminToken();
   {
@@ -79,7 +79,7 @@ async function create(req, onActivation) {
     let activation = null;
     if (!isSuper) {
       if (config.creationMode === "super")
-        return Response.json({ error: "La création de soirées est réservée à l'administrateur." }, { status: 403 });
+        return Response.json({ error: "La création de jukebox est réservée à l'administrateur." }, { status: 403 });
       if (config.creationMode === "code") {
         activation = await consumeActivation(body?.creationCode); // lève ActivationError
         onActivation(activation);
@@ -115,7 +115,7 @@ async function create(req, onActivation) {
       }
       if (error.code !== "23505") throw error; // 23505 = code déjà pris → on retente
     }
-    throw new Error("Impossible de générer un code de soirée.");
+    throw new Error("Impossible de générer un code de jukebox.");
   }
 }
 

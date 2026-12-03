@@ -21,7 +21,7 @@ export default function Affiche({ code }) {
       .then((d) => d && setData(d)).catch(() => setMissing(true));
   }, [code]);
 
-  if (missing) return <p className="p-10 text-center text-gray-600">La soirée {formatCode(code)} n'existe pas (ou plus).</p>;
+  if (missing) return <p className="p-10 text-center text-gray-600">Le jukebox {formatCode(code)} n'existe pas (ou plus).</p>;
   if (!data || !origin) return <p className="p-10 text-center text-gray-400">Chargement…</p>;
   const { session } = data;
   const theme = session.theme;

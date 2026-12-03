@@ -38,8 +38,7 @@ import AppIcon from "@/components/AppIcon";
 
 const MAX_SHOWN = 6;
 
-/* 📡 Diffuser : un seul lien pour la télé, le vidéoprojecteur ou quelqu'un à distance (l'ancienne
- * page /distance y renvoie). Muet par défaut ; si l'organisateur a ouvert l'écoute à distance
+/* 📡 Diffuser : un seul lien pour la télé, le vidéoprojecteur ou quelqu'un à distance. Muet par défaut ; si l'organisateur a ouvert l'écoute à distance
  * (option `distance`), « 🔊 Écouter ici » (listening) : vidéo NON muette, recalage sans changement
  * de vitesse, liens « Proposer un titre / Envoyer une photo » au lieu du QR. Jamais le moteur de
  * la régie : un écran qui écoute suit la soirée, il ne la mène pas. Téléphone en portrait :
@@ -339,7 +338,7 @@ export default function Ecran({ code, sound: wantSound, claim = false }) {
     document.activeElement?.blur?.();
   };
 
-  if (missing) return <Center>{missing.closed ? `🔒 La soirée ${formatCode(code)} est fermée. Merci et à bientôt !` : `La soirée ${formatCode(code)} n'existe pas (ou plus).`}</Center>;
+  if (missing) return <Center>{missing.closed ? `🔒 Le jukebox ${formatCode(code)} est fermé. Merci et à bientôt !` : `Le jukebox ${formatCode(code)} n'existe pas (ou plus).`}</Center>;
   if (incoming) return <Center><span className="text-2xl font-bold">🔊 Le son arrive sur cet écran…</span></Center>;
   if (!data || sound === null) return <Center>{wantSound ? <span className="text-2xl font-bold">🔊 Le son arrive…</span> : "Chargement…"}</Center>;
 
@@ -352,7 +351,7 @@ export default function Ecran({ code, sound: wantSound, claim = false }) {
   const since = (Date.now() - data.fetchedAt) / 1000;
   const joinUrl = `${origin}/jukebox/${code}`;
   // QR unique : page d'accueil de la soirée (titres ou photos) ; blind test : directement le jeu
-  const hubUrl = `${origin}/jukebox/${code}/soiree`;
+  const hubUrl = `${origin}/jukebox/${code}/accueil`;
   // photos pas affichées à l'écran (aucun album, ou « Photos Clic-Clac sur l'écran : Non ») : ni QR vers
   // la page d'accueil titres + photos, ni mention des photos — directement la page pour proposer un titre
   const qrUrl = blind?.on || !linked ? joinUrl : hubUrl;
@@ -411,7 +410,7 @@ export default function Ecran({ code, sound: wantSound, claim = false }) {
       {session.palmaresShow && data.palmares && !podium && (
         <div className="absolute inset-0 z-40 flex items-center justify-center bg-gray-950/90 backdrop-blur">
           <div className="text-center w-[min(80vw,140vh)]">
-            <p className="text-[4.5vw] font-black leading-none">🏆 Palmarès de la soirée</p>
+            <p className="text-[4.5vw] font-black leading-none">🏆 Palmarès</p>
             <div className="mt-[4vh] bg-white/10 rounded-[2vw] p-[3vw]"><Palmares p={data.palmares} big /></div>
           </div>
         </div>
@@ -617,7 +616,7 @@ export default function Ecran({ code, sound: wantSound, claim = false }) {
       )}
       {sound && blocked && (
         <div className="absolute inset-0 z-50 bg-black/85 flex flex-col items-center justify-center gap-[3vh] text-center px-6">
-          <p className="text-[2vw] text-white/80">🔊 {speaker ? "Cet écran" : "Cette télé"} joue la musique de la soirée.</p>
+          <p className="text-[2vw] text-white/80">🔊 {speaker ? "Cet écran" : "Cette télé"} joue la musique du jukebox.</p>
           <button autoFocus onClick={unlock} disabled={!engine.ready}
             className="bg-fuchsia-600 hover:bg-fuchsia-700 focus:ring-8 focus:ring-white outline-none disabled:opacity-40 text-white text-[2.5vw] font-bold px-[4vw] py-[2vh] rounded-full">
             {engine.ready ? "▶ Lancer la musique" : "Chargement du lecteur…"}
@@ -680,7 +679,7 @@ function LiveFrame({ album, zones }) {
   // l'écran Clic-Clac intégré n'a rien à cliquer (il se pilote depuis la télécommande Clic-Clac)
   return (
     <div className="absolute inset-0 overflow-hidden bg-black">
-      <iframe ref={ref} onLoad={send} src={`/clic-clac/${album}/live?embed=1`} title="Photos de la soirée" tabIndex={-1} className="absolute inset-0 w-full h-full border-0 pointer-events-none" allow="autoplay; fullscreen; screen-wake-lock" />
+      <iframe ref={ref} onLoad={send} src={`/clic-clac/${album}/live?embed=1`} title="Photos Clic-Clac" tabIndex={-1} className="absolute inset-0 w-full h-full border-0 pointer-events-none" allow="autoplay; fullscreen; screen-wake-lock" />
     </div>
   );
 }

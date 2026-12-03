@@ -125,7 +125,7 @@ export default function SuperAdmin() {
   const nSessions = data?.sessions.length ?? 0;
   const nPending = data?.requests?.filter((r) => r.status === "pending").length ?? 0;
   const tabs = [
-    { id: "soirees", label: `🎉 Soirées${nSessions ? ` (${nSessions})` : ""}` },
+    { id: "soirees", label: `🎵 Jukebox créés${nSessions ? ` (${nSessions})` : ""}` },
     { id: "memory", label: `🧠 Catalogue${catTodo ? ` (${catTodo})` : ""}`, alert: catTodo > 0 },
     { id: "demandes", label: `📥 Demandes${nPending ? ` (${nPending})` : ""}`, alert: nPending > 0 },
     { id: "codes", label: `🎟️ Codes${data?.activations?.length ? ` (${data.activations.length})` : ""}` },
@@ -218,14 +218,14 @@ export default function SuperAdmin() {
             <div className="bg-white rounded-2xl border border-purple-100 p-5 space-y-4 text-sm">
               <h2 className="font-bold text-base text-gray-900">Accès</h2>
               <label className="flex items-center justify-between gap-3">
-                <span className="font-semibold">Proposer la suppression après<span className="block text-xs font-normal text-gray-400">jours sans activité (aucune suppression automatique : onglet Soirées, filtre 💤).</span></span>
+                <span className="font-semibold">Proposer la suppression après<span className="block text-xs font-normal text-gray-400">jours sans activité (aucune suppression automatique : onglet Jukebox créés, filtre 💤).</span></span>
                 <select value={cfg.retentionDays} onChange={(e) => action({ action: "settings", retentionDays: Number(e.target.value) })}
                   className="border-2 border-gray-200 rounded-xl px-3 py-1.5 font-semibold">
                   {RETENTION_CHOICES.map((n) => <option key={n} value={n}>{retentionLabel(n)}</option>)}
                 </select>
               </label>
               <div>
-                <p className="font-semibold mb-1.5">Qui peut créer une soirée ?</p>
+                <p className="font-semibold mb-1.5">Qui peut créer un jukebox ?</p>
                 <div className="flex bg-gray-100 rounded-full p-0.5">
                   {CREATION_MODES.map((m) => (
                     <button key={m.id} onClick={() => m.id !== cfg.creationMode && action({ action: "settings", creationMode: m.id })}
@@ -248,15 +248,15 @@ export default function SuperAdmin() {
             </div>
           </div>
           <div className="bg-white rounded-2xl border border-purple-100 p-5 space-y-4 text-sm">
-            <h2 className="font-bold text-base text-gray-900">Nouvelles soirées</h2>
+            <h2 className="font-bold text-base text-gray-900">Nouveaux jukebox</h2>
             <div>
-              <p className="font-semibold mb-1">Fonctions des soirées créées par d'autres</p>
-              <p className="text-xs text-gray-400 mb-2">Modifiables ensuite pour chaque soirée, dans l'onglet Soirées.</p>
+              <p className="font-semibold mb-1">Fonctions des jukebox créés par d'autres</p>
+              <p className="text-xs text-gray-400 mb-2">Modifiables ensuite pour chaque jukebox, dans l'onglet Jukebox créés.</p>
               <FeatureToggles value={cfg.defaultFeatures} onChange={(f) => action({ action: "settings", defaultFeatures: f })} />
             </div>
             <div className="pt-3 border-t border-gray-100">
               <p className="font-semibold mb-1">Réglages de départ</p>
-              <p className="text-xs text-gray-400 mb-2">Pour toutes les soirées créées ensuite (par vous ou par d'autres) ; l'organisateur peut les changer pendant la soirée.</p>
+              <p className="text-xs text-gray-400 mb-2">Pour tous les jukebox créés ensuite (par vous ou par d'autres) ; l'organisateur peut les changer ensuite.</p>
               <SoireeFields value={cfg.defaultOptions} onChange={(patch) => action({ action: "settings", defaultOptions: patch })} />
             </div>
           </div>

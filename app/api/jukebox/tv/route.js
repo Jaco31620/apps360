@@ -96,7 +96,7 @@ async function POST_(req) {
   if (!validId(id) || !isValidCode(code)) return Response.json({ error: "Requête invalide." }, { status: 400 });
   try {
     const s = await loadSession(code);
-    if (!s) return Response.json({ error: "Soirée introuvable." }, { status: 404 });
+    if (!s) return Response.json({ error: "Jukebox introuvable." }, { status: 404 });
     // mode son : seul l'organisateur peut le demander (son jeton le prouve) ; la télé ne reçoit aucun accès
     const sound = !!token;
     if (sound && !(await adminAccess({ headers: new Headers({ "x-jukebox-admin": String(token) }) }, s)).ok)

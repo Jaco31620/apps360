@@ -117,7 +117,7 @@ export default function Backoffice({ home = [] }) {
           </Link>
           <Link href="/admin/conso" className="rounded-xl bg-white border border-brand-navy/15 hover:border-brand-navy/50 flex items-center gap-3 px-3 py-2.5 text-sm">
             <span className="flex-1 min-w-0 flex flex-wrap items-baseline gap-x-3 gap-y-0.5"><span className="font-semibold text-brand-navy">📊 Consommation</span>
-            <span className="text-gray-600">Temps de calcul Vercel par app et par soirée</span></span>
+            <span className="text-gray-600">Temps de calcul Vercel par app et par jukebox, album ou nuage</span></span>
             <span className="font-bold text-brand-navy" aria-hidden="true">→</span>
           </Link>
           <div ref={homeRef} className="rounded-xl bg-white border border-brand-navy/15 scroll-mt-4">

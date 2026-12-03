@@ -57,7 +57,7 @@ export function JoinForm({ code, name, onJoined, error: passError }) {
     <form onSubmit={submit} className="w-full max-w-xs space-y-3">
       <p className="text-4xl">🔑</p>
       <p className="font-bold text-xl">{name}</p>
-      <p className="text-white/70 text-sm">Saisissez le code organisateur de la soirée (dans le message reçu à la création, ou sur la page Organiser, onglet 📣 Inviter).</p>
+      <p className="text-white/70 text-sm">Saisissez le code organisateur du jukebox (dans le message reçu à la création, ou sur la page Organiser, onglet 📣 Inviter).</p>
       <input autoFocus inputMode="numeric" autoComplete="one-time-code" placeholder="000 000" value={pin}
         onChange={(e) => setPin(e.target.value.replace(/[^\d ]/g, "").slice(0, 7))}
         className="w-full text-center text-3xl font-bold tracking-[0.3em] bg-gray-900 border-2 border-white/20 rounded-2xl py-3 focus:border-fuchsia-500 outline-none" />
@@ -128,7 +128,7 @@ export function AccessPanel({ code, name }) {
         </button>
       </div>
       <p className="text-xs text-white/40">
-        Sur un autre appareil : ouvrir la page Organiser de la soirée et taper ce code. Ne le donnez pas aux invités.
+        Sur un autre appareil : ouvrir la page Organiser du jukebox et taper ce code. Ne le donnez pas aux invités.
       </p>
       <button onClick={addDevice} className="w-full font-bold bg-white/10 hover:bg-white/20 rounded-full py-2">📱 Ajouter un téléphone (QR code)</button>
 
@@ -166,7 +166,7 @@ export function AccessPanel({ code, name }) {
             ))}
           </div>
           <div onClick={(e) => e.stopPropagation()} className="bg-white p-4 rounded-3xl cursor-default"><QRCodeSVG value={`${origin}/jukebox/${code}${target ? `/${target}` : ""}#j=${qr}`} size={280} /></div>
-          <p className="text-white/70 max-w-sm">Scannez avec le téléphone à autoriser : il ouvre {TARGETS.find(([v]) => v === target)[2]} de la soirée, connecté sans code, et passe d'un écran à l'autre avec la barre du haut.</p>
+          <p className="text-white/70 max-w-sm">Scannez avec le téléphone à autoriser : il ouvre {TARGETS.find(([v]) => v === target)[2]} du jukebox, connecté sans code, et passe d'un écran à l'autre avec la barre du haut.</p>
           <p className="text-amber-300 text-sm max-w-sm">QR code valable 10 minutes, pour un seul appareil.</p>
         </div>
       )}

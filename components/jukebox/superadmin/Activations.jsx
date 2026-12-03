@@ -17,18 +17,18 @@ const ACT_STATUS = {
   expired: ["Expiré", "bg-gray-100 text-gray-500"],
   revoked: ["Désactivé", "bg-red-100 text-red-600"],
 };
-export const actMaxLabel = (n) => (n == null ? "Illimité" : `${n} soirée${n > 1 ? "s" : ""}`);
+export const actMaxLabel = (n) => (n == null ? "Illimité" : `${n} jukebox`);
 export const fmtDay = (iso) => new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
 const dayInput = (iso) => (iso ? new Date(iso).toISOString().slice(0, 10) : "");
 
 const actTexts = (a) => ({
-  partiesText: a.maxParties == null ? "autant de soirées que vous voulez" : actMaxLabel(a.maxParties),
+  partiesText: a.maxParties == null ? "autant de jukebox que vous voulez" : actMaxLabel(a.maxParties),
   expiresText: a.expiresAt ? fmtDay(a.expiresAt) : null,
   validText: a.validDays ? validLabel(a.validDays) : null,
 });
 const activationText = ({ origin, a }) => buildActivationText({
   origin, code: a.code, label: a.label,
-  partiesText: a.maxParties == null ? "autant de soirées que vous voulez" : actMaxLabel(a.maxParties),
+  partiesText: a.maxParties == null ? "autant de jukebox que vous voulez" : actMaxLabel(a.maxParties),
   expiresText: a.expiresAt ? fmtDay(a.expiresAt) : null,
   validText: a.validDays ? validLabel(a.validDays) : null,
 });
@@ -103,7 +103,7 @@ export function Activations({ justSent, list, sessions, defaults, origin, creati
                 <p className="font-mono font-black text-xl tracking-widest text-fuchsia-600 select-all">{a.code}</p>
                 <button onClick={() => editEmail(a)} className="text-xs text-gray-500 hover:underline">{a.email ? `✉️ ${a.email}` : "✉️ ajouter un e-mail"}</button>
                 <p className="text-xs text-gray-500">
-                  {a.used} soirée{a.used > 1 ? "s" : ""} créée{a.used > 1 ? "s" : ""} sur {a.maxParties == null ? "illimité" : a.maxParties}
+                  {a.used} jukebox créé{a.used > 1 ? "s" : ""} sur {a.maxParties == null ? "illimité" : a.maxParties}
                   {" · "}créé le {fmtDate(Date.parse(a.createdAt))}
                   {a.lastUsedAt && <> · dernière utilisation {fmtDate(Date.parse(a.lastUsedAt))}</>}
                 </p>
@@ -112,15 +112,15 @@ export function Activations({ justSent, list, sessions, defaults, origin, creati
                 <button onClick={() => resend(a)} className="font-bold bg-fuchsia-600 text-white px-3 py-1.5 rounded-full">✉️ {a.email ? "Renvoyer par e-mail" : "Envoyer par e-mail"}</button>
                 <button onClick={() => setShared(shared === a.id ? null : a.id)} className="font-bold bg-fuchsia-100 text-fuchsia-800 px-3 py-1.5 rounded-full">📨 Autre envoi</button>
                 <button onClick={() => action({ action: "actUpdate", id: a.id, revoked: !a.revoked },
-                  a.revoked ? null : `Désactiver le code de ${a.label} ? Il ne permettra plus de créer de soirée (les soirées déjà créées continuent).`)}
+                  a.revoked ? null : `Désactiver le code de ${a.label} ? Il ne permettra plus de créer de jukebox (ceux déjà créés continuent).`)}
                   className="font-bold bg-gray-100 px-3 py-1.5 rounded-full">{a.revoked ? "Réactiver" : "Désactiver"}</button>
-                <button onClick={() => action({ action: "actDelete", id: a.id }, `Supprimer le code de ${a.label} ? Les soirées déjà créées sont gardées.`)}
+                <button onClick={() => action({ action: "actDelete", id: a.id }, `Supprimer le code de ${a.label} ? Les jukebox déjà créés sont gardés.`)}
                   className="font-bold text-red-600 bg-red-50 px-3 py-1.5 rounded-full">Supprimer</button>
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
               <label className="flex items-center gap-2">
-                <span className="text-gray-500">Soirées</span>
+                <span className="text-gray-500">Jukebox</span>
                 <select value={a.maxParties ?? ""} onChange={(e) => action({ action: "actUpdate", id: a.id, maxParties: e.target.value === "" ? null : Number(e.target.value) })}
                   className="border-2 border-gray-200 rounded-xl px-2 py-1 font-semibold">
                   {[...new Set([...ACT_MAX_CHOICES, a.maxParties])].sort((x, y) => (x ?? 1e9) - (y ?? 1e9)).map((n) => (
@@ -149,7 +149,7 @@ export function Activations({ justSent, list, sessions, defaults, origin, creati
               {FEATURES.map((f) => {
                 const on = (a.features || defaults || {})[f.id];
                 return (
-                  <button key={f.id} title={`${f.hint}\nPour les prochaines soirées créées avec ce code.`}
+                  <button key={f.id} title={`${f.hint}\nPour les prochains jukebox créés avec ce code.`}
                     onClick={() => action({ action: "actUpdate", id: a.id, features: { ...(a.features || defaults), [f.id]: !on } })}
                     className={`text-[11px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap ${on ? "bg-fuchsia-100 text-fuchsia-700" : "bg-gray-100 text-gray-400 line-through"}`}>
                     {f.icon} {f.label}
@@ -160,9 +160,9 @@ export function Activations({ justSent, list, sessions, defaults, origin, creati
             </div>
             {parties.length > 0 && (
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-xs text-gray-500 mr-1">🎉 Soirées :</span>
+                <span className="text-xs text-gray-500 mr-1">🎵 Jukebox :</span>
                 {parties.map((p) => (
-                  <button key={p.code} onClick={() => onOpenParty(p.code)} title="Gérer cette soirée (accès, écran d'affichage, réglages)"
+                  <button key={p.code} onClick={() => onOpenParty(p.code)} title="Gérer ce jukebox (accès, écran, réglages)"
                     className="text-xs font-semibold bg-purple-50 hover:bg-fuchsia-100 text-gray-800 px-2.5 py-1 rounded-full">
                     {p.name} <span className="font-mono text-fuchsia-600">{formatCode(p.code)}</span> →
                   </button>
@@ -170,7 +170,7 @@ export function Activations({ justSent, list, sessions, defaults, origin, creati
               </div>
             )}
             {a.used > parties.length && (
-              <p className="text-[11px] text-gray-400">{a.used - parties.length} soirée{a.used - parties.length > 1 ? "s" : ""} déjà supprimée{a.used - parties.length > 1 ? "s" : ""}.</p>
+              <p className="text-[11px] text-gray-400">{a.used - parties.length} jukebox déjà supprimé{a.used - parties.length > 1 ? "s" : ""}.</p>
             )}
             {shared === a.id && <ShareBox title={`Code pour ${a.label}`} subject="Votre code d'activation Jukebox"
               message={activationText({ origin, a })} onClose={() => setShared(null)} />}
@@ -220,7 +220,7 @@ function ActivationForm({ defaults, onCreate }) {
         </button>
       </div>
       <button type="button" onClick={() => setOpen((v) => !v)} className="text-xs text-fuchsia-600 underline">
-        {open ? "Masquer les fonctions" : `Fonctions des soirées : ${features ? "personnalisées" : "par défaut"}`}
+        {open ? "Masquer les fonctions" : `Fonctions des jukebox : ${features ? "personnalisées" : "par défaut"}`}
       </button>
       {open && (
         <div className="space-y-2">

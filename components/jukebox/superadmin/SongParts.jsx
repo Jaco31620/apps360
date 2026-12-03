@@ -71,8 +71,8 @@ export function BlindTag({ song, onLevel, big = false, sub = null }) {
   const pending = !song.blindDecided;
   // 🎓 : ambre quand difficile (l'émoji, sombre, reste lisible), violet pâle sinon
   const hardCls = hard ? "bg-amber-300 text-amber-950 hover:bg-amber-200" : "bg-violet-100 text-violet-600 hover:text-violet-900";
-  const hardTitle = hard ? "Difficile : pioché seulement si la soirée inclut les titres difficiles (au plus 1 sur N). Cliquer : difficulté normale"
-    : "Difficulté normale. Cliquer si ce titre est trop dur pour une soirée grand public";
+  const hardTitle = hard ? "Difficile : pioché seulement si le jukebox inclut les titres difficiles (au plus 1 sur N). Cliquer : difficulté normale"
+    : "Difficulté normale. Cliquer si ce titre est trop dur pour un public non averti";
   const label = song.blind ? "Blind test" : pending ? (big ? "Blind test : à décider" : "Blind test ?") : "Pas au blind";
   const off = pending ? "bg-white text-gray-500 border border-dashed border-gray-300 hover:text-gray-900" : "bg-gray-100 text-gray-400 hover:text-gray-700";
   // clic : « oui » d'avant à confirmer → confirmé (niveau gardé) ; oui décidé → retiré ; sinon → oui

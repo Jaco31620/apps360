@@ -78,7 +78,7 @@ export default function TvPage() {
     setRecents(list);
     // ancienne entrée sans nom : relue une seule fois
     list.filter((r) => !r.name).forEach((r) => lookup(r.app, r.code)
-      .then((d) => { remember(r); setRecents(d.found && d.name ? rename(r, d.name) : d.closed ? rename(r, "Soirée fermée") : forget(r)); }).catch(() => {}));
+      .then((d) => { remember(r); setRecents(d.found && d.name ? rename(r, d.name) : d.closed ? rename(r, "Jukebox fermé") : forget(r)); }).catch(() => {}));
   }, []);
 
   useEffect(() => {
@@ -148,7 +148,7 @@ export default function TvPage() {
       const d = await lookup(r.app, r.code);
       if (!d.found) {
         if (!d.closed) setRecents(forget(r));
-        throw new Error(d.closed ? `La soirée « ${r.name || formatCode(r.code)} » est fermée.` : APPS[r.app].missing);
+        throw new Error(d.closed ? `Le jukebox « ${r.name || formatCode(r.code)} » est fermé.` : APPS[r.app].missing);
       }
       // « avec le son » : la télé le reprend si elle est toujours le lecteur de la soirée (sinon l'écran
       // s'ouvre muet : personne n'a repris le son entre-temps → elle joue ; quelqu'un l'a pris → muette)
@@ -170,7 +170,7 @@ export default function TvPage() {
       if (hits.length === 1 && !j.failed && !n.failed) return go(hits[0]);
       if (hits.length) { setChoice(hits); opening.current = false; setBusy(false); return; }
       if (j.failed || n.failed) throw new Error("Connexion impossible, réessayez.");
-      throw new Error(j.closed ? `La soirée ${formatCode(c)} est fermée.` : `Aucune soirée ni nuage avec le code ${formatCode(c)}.`);
+      throw new Error(j.closed ? `Le jukebox ${formatCode(c)} est fermé.` : `Aucun jukebox ni nuage avec le code ${formatCode(c)}.`);
     } catch (e) { opening.current = false; setBusy(false); setCode(""); setError(e.message || "Connexion impossible, réessayez."); }
   };
 
@@ -271,7 +271,7 @@ export default function TvPage() {
             <div className="flex flex-wrap items-center justify-between gap-[1em]">
               <div>
                 <h2 className="font-outfit font-bold text-[1.15em]">Ou tapez un code</h2>
-                <p className="text-[0.9em] text-brand-mist">Soirée Jukebox ou nuage de mots</p>
+                <p className="text-[0.9em] text-brand-mist">Jukebox ou nuage de mots</p>
                 <p className="font-mono text-[2.3em] font-black tracking-[0.15em] leading-tight mt-[0.15em]">{digits.slice(0, 3)} {digits.slice(3)}</p>
               </div>
               <div className="grid grid-cols-6 gap-[0.5em]">

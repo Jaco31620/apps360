@@ -38,7 +38,7 @@ export default function SoireeHub({ code }) {
         </a>
         <a href={`/clic-clac/${s.photoGuest}`} className="flex items-center gap-4 bg-white/10 hover:bg-white/15 active:scale-[.99] rounded-3xl p-5 text-left">
           <AppIcon app="clicclac" className="w-16 h-16 shrink-0" />
-          <span><span className="block text-xl font-black">📸 Envoyer une photo</span><span className="block text-sm text-white/70">Elle s'affichera sur l'écran de la soirée</span></span>
+          <span><span className="block text-xl font-black">📸 Envoyer une photo</span><span className="block text-sm text-white/70">Elle s'affichera sur l'écran</span></span>
         </a>
       </div>
       <p className="mt-10 text-xs text-white/40">Revenez sur cette page pour passer de l'un à l'autre.</p>

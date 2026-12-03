@@ -86,7 +86,7 @@ export default function HomeSettings({ ref, apps, onSaved, onDirty }) {
                   className={`px-3 py-1.5 rounded-full font-bold ${a.state === k ? (k === "public" ? "bg-green-600 text-white" : "bg-amber-400 text-gray-900") : "text-gray-500"}`}>{l}</button>
               ))}
             </div>
-            {a.href === "/jukebox" && <p className="w-full text-xs text-gray-500">Accès : à garder d'accord avec « Qui peut créer une soirée ? » (super-admin Jukebox, Réglages).</p>}
+            {a.href === "/jukebox" && <p className="w-full text-xs text-gray-500">Accès : à garder d'accord avec « Qui peut créer un jukebox ? » (super-admin Jukebox, Réglages).</p>}
             {edit === a.href && <TagEditor app={a} busy={busy} onChange={(tag) => set(i, { tag })} />}
           </li>
         ))}

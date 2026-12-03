@@ -34,7 +34,7 @@ export function Requests({ list, creationMode, onHandled, activations, defaults,
         <p className="bg-gray-50 border border-gray-200 rounded-2xl p-4 text-sm text-gray-600">La demande de <b>{hl.name}</b> a déjà été traitée ({STATUS[hl.status]?.[0].toLowerCase()} le {fmtDate(Date.parse(hl.handledAt))}).</p>
       )}
       {creationMode && creationMode !== "code" && pending.length > 0 && (
-        <p className="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-sm text-amber-800">⚠️ La création est en mode « {creationMode === "open" ? "Tout le monde" : "Super-admin seul"} » : {creationMode === "open" ? "le code envoyé ne sera pas demandé (ni décompté)." : "le code envoyé ne permettra pas de créer de soirée."} Passez en « Avec un code » (⚙️ Réglages).</p>
+        <p className="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-sm text-amber-800">⚠️ La création est en mode « {creationMode === "open" ? "Tout le monde" : "Super-admin seul"} » : {creationMode === "open" ? "le code envoyé ne sera pas demandé (ni décompté)." : "le code envoyé ne permettra pas de créer de jukebox."} Passez en « Avec un code » (⚙️ Réglages).</p>
       )}
       {failed && <MailFailed result={failed} origin={origin} onClose={() => setFailed(null)} />}
       {pending.length === 0 && <p className="text-gray-400 text-center py-8">Aucune demande en attente.</p>}
@@ -72,7 +72,7 @@ export function Requests({ list, creationMode, onHandled, activations, defaults,
 }
 
 const texts = (a) => ({
-  partiesText: a.maxParties == null ? "autant de soirées que vous voulez" : actMaxLabel(a.maxParties),
+  partiesText: a.maxParties == null ? "autant de jukebox que vous voulez" : actMaxLabel(a.maxParties),
   expiresText: a.expiresAt ? fmtDay(a.expiresAt) : null,
   validText: a.validDays ? validLabel(a.validDays) : null,
 });
@@ -142,7 +142,7 @@ function Pending({ r, others = [], onHandled, defaults, origin, action, highligh
         <ValiditySelect value={retention} onChange={setRetention} />
       </div>
       <button type="button" onClick={() => setShowFeat((v) => !v)} className="text-xs text-fuchsia-600 underline">
-        {showFeat ? "Masquer les fonctions" : `Fonctions des soirées : ${features ? "personnalisées" : "par défaut"}`}
+        {showFeat ? "Masquer les fonctions" : `Fonctions des jukebox : ${features ? "personnalisées" : "par défaut"}`}
       </button>
       {showFeat && <FeatureToggles value={features || defaults} onChange={setFeatures} />}
       <div className="flex flex-wrap gap-2">

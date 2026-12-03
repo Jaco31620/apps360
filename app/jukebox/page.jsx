@@ -128,19 +128,19 @@ export default function JukeboxHome() {
   };
 
   const remove = (c) => {
-    if (!confirm(`Retirer la soirée ${formatCode(c)} de cette liste ?\n(Vous perdrez l'accès organisateur sur cet appareil.)`)) return;
+    if (!confirm(`Retirer le jukebox ${formatCode(c)} de cette liste ?\n(Vous perdrez l'accès organisateur sur cet appareil.)`)) return;
     forgetParty(c);
     setMine(myParties());
   };
 
   const actLine = actInfo?.ok
-    ? `${actInfo.label} · ${actInfo.remaining == null ? "soirées illimitées" : `${actInfo.remaining} soirée${actInfo.remaining > 1 ? "s" : ""} restante${actInfo.remaining > 1 ? "s" : ""}`}`
+    ? `${actInfo.label} · ${actInfo.remaining == null ? "jukebox illimités" : `${actInfo.remaining} jukebox restant${actInfo.remaining > 1 ? "s" : ""}`}`
     : null;
   const codeOk = !needCode || (actReady(creationCode) && actInfo?.ok);
 
   const myList = mine.length > 0 ? (
     <div className="bg-white/95 rounded-3xl p-5 shadow-xl">
-        <h2 className="font-bold text-gray-900 mb-2">{view === "create" ? "Reprendre une soirée déjà créée" : "Mes soirées"}</h2>
+        <h2 className="font-bold text-gray-900 mb-2">{view === "create" ? "Reprendre un jukebox déjà créé" : "Mes jukebox"}</h2>
         <ul className="divide-y divide-gray-100">
           {mine.map((c) => (
             <li key={c.code} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
@@ -148,7 +148,7 @@ export default function JukeboxHome() {
               <span className="flex-1 min-w-0 truncate text-gray-700">{c.name}{closedCodes.includes(c.code) && <span className="ml-2 text-[11px] font-bold bg-gray-100 text-gray-500 px-2 py-0.5 rounded-full">🔒 fermée</span>}</span>
               <span className="flex items-center gap-3 shrink-0">
                 <Link href={`/jukebox/${c.code}/organiser`} className="text-sm font-semibold text-fuchsia-600 hover:underline">🎛️ Organiser</Link>
-                <button onClick={() => remove(c.code)} className="text-gray-300 hover:text-red-500" aria-label={`Retirer la soirée ${c.name || formatCode(c.code)}`}>✕</button>
+                <button onClick={() => remove(c.code)} className="text-gray-300 hover:text-red-500" aria-label={`Retirer le jukebox ${c.name || formatCode(c.code)}`}>✕</button>
               </span>
             </li>
           ))}
@@ -167,7 +167,7 @@ export default function JukeboxHome() {
 
         <div className="text-center text-white mb-8">
           <AppIcon app="jukebox" className="w-20 h-20 mb-4 shadow-xl" />
-          <h1 className="text-4xl sm:text-5xl font-black tracking-tight">{view === "create" ? "Créer une soirée" : "Jukebox"}</h1>
+          <h1 className="text-4xl sm:text-5xl font-black tracking-tight">{view === "create" ? "Créer un jukebox" : "Jukebox"}</h1>
           <p className="mt-3 text-white/85 text-lg">
             {view === "create" ? "Quelques secondes, et vos invités pourront proposer leurs titres."
               : "Les invités proposent leurs titres depuis leur téléphone, la musique s'enchaîne sur la télé ou l'ordinateur."}
@@ -177,15 +177,15 @@ export default function JukeboxHome() {
         {created ? (
           <Ready created={created} onGo={() => router.push(`/jukebox/${created.code}/${created.target}`)} />
         ) : prolong ? (
-          <AccessRequest open intro={`Votre soirée ${formatCode(prolong)} est fermée. Dites-nous jusqu'à quand vous souhaitez la prolonger :`}
-            initialMessage={`Prolongation de la soirée ${formatCode(prolong)} jusqu'au …`} />
+          <AccessRequest open intro={`Votre jukebox ${formatCode(prolong)} est fermé. Dites-nous jusqu'à quand vous souhaitez le prolonger :`}
+            initialMessage={`Prolongation du jukebox ${formatCode(prolong)} jusqu'au …`} />
         ) : view === "create" ? (
           closed ? (
             <div className="space-y-5">
               <div className="bg-white rounded-3xl p-7 shadow-xl space-y-3">
-                <p className="text-gray-700">La création de soirées est réservée à l'organisateur du service : faites votre demande ci-dessous, il vous crée votre soirée et vous envoie votre lien organisateur.</p>
+                <p className="text-gray-700">La création de jukebox est réservée à l'organisateur du service : faites votre demande ci-dessous, il vous crée votre jukebox et vous envoie votre lien organisateur.</p>
               </div>
-              <AccessRequest open intro="Dites-nous en un peu plus sur votre soirée : nous vous répondons par e-mail avec votre accès." />
+              <AccessRequest open intro="Dites-nous en un peu plus sur votre fête : nous vous répondons par e-mail avec votre accès." />
               {myList}
             </div>
           ) : (
@@ -204,7 +204,7 @@ export default function JukeboxHome() {
                       <div className="flex-1 min-w-0">
                         <p className="font-mono font-bold tracking-widest text-gray-900">{creationCode}</p>
                         <p className="text-sm text-green-700 truncate">👋 {actLine}</p>
-                        {actInfo.validDays && <p className="text-xs text-gray-600 mt-0.5">🔒 La soirée restera ouverte jusqu'au <b>{fmtWhen(autoCloseAt(Date.now(), actInfo.validDays))}</b> : créez-la peu avant la fête.</p>}
+                        {actInfo.validDays && <p className="text-xs text-gray-600 mt-0.5">🔒 Le jukebox restera ouvert jusqu'au <b>{fmtWhen(autoCloseAt(Date.now(), actInfo.validDays))}</b> : créez-le peu avant la fête.</p>}
                       </div>
                       <button type="button" onClick={() => setEditCode(true)} className="text-sm text-gray-500 hover:text-gray-800 underline shrink-0">changer</button>
                     </div>
@@ -223,9 +223,9 @@ export default function JukeboxHome() {
                 </section>
               )}
               <section className="space-y-1.5">
-                <p className="text-sm font-bold text-gray-900">Nom de la soirée</p>
+                <p className="text-sm font-bold text-gray-900">Nom du jukebox</p>
                 <input
-                  maxLength={MAX_NAME_LEN} placeholder="Ex. : Les 40 ans de Max" autoFocus={!needCode || !!actInfo?.ok}
+                  maxLength={MAX_NAME_LEN} placeholder="Ex. : Les 40 ans de Max, Bureau, Chalet…" autoFocus={!needCode || !!actInfo?.ok}
                   value={name} onChange={(e) => setName(e.target.value)}
                   className="w-full text-lg border-2 border-gray-200 rounded-2xl px-4 py-3 focus:border-indigo-500 outline-none"
                 />
@@ -241,12 +241,12 @@ export default function JukeboxHome() {
               {error && <p className="text-sm text-red-600">{error}</p>}
               <button disabled={busy || !name.trim() || !codeOk}
                 className="w-full text-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white font-bold py-3.5 rounded-full transition-colors">
-                {busy ? "Création…" : "Créer la soirée"}
+                {busy ? "Création…" : "Créer le jukebox"}
               </button>
               <div className="rounded-2xl bg-gray-50 px-4 py-3 text-sm text-gray-600 space-y-1">
                 <p className="font-semibold text-gray-800">Et ensuite ?</p>
                 <p>🎛️ Vous arrivez sur la page <b>Organiser</b>, sur téléphone comme sur ordinateur.</p>
-                <p>📺 Vous pourrez alors afficher la soirée sur une télé (son compris) et partager le QR code aux invités.</p>
+                <p>📺 Vous pourrez alors afficher le jukebox sur une télé (son compris) et partager le QR code aux invités.</p>
               </div>
             </form>
             {needCode && !actInfo?.ok && <AccessRequest />}
@@ -257,8 +257,8 @@ export default function JukeboxHome() {
             {myList}
 
             <form onSubmit={join} className="bg-white rounded-3xl p-6 shadow-xl space-y-3">
-              <h2 className="text-xl font-bold text-gray-900">🎤 Rejoindre une soirée</h2>
-              <p className="text-sm text-gray-500">Scannez le QR code affiché, ou saisissez le code de la soirée.</p>
+              <h2 className="text-xl font-bold text-gray-900">🎤 Participer à un jukebox</h2>
+              <p className="text-sm text-gray-500">Scannez le QR code affiché, ou saisissez le code du jukebox.</p>
               <div className="flex gap-2">
                 <input
                   inputMode="numeric" autoComplete="off" placeholder="123 456" value={code}
@@ -282,7 +282,7 @@ export default function JukeboxHome() {
               className="w-full flex items-center gap-4 text-left bg-white/10 hover:bg-white/20 border-2 border-white/30 rounded-3xl p-5 text-white transition-colors">
               <span className="text-3xl">🎛️</span>
               <span className="flex-1">
-                <span className="block text-lg font-bold">Organiser une soirée</span>
+                <span className="block text-lg font-bold">Créer un jukebox</span>
                 <span className="block text-sm text-white/75">{needCode ? "Avec votre code d'activation, ou demandez votre accès." : closed ? "Sur demande : faites votre demande d'accès." : "Créez votre jukebox."}</span>
               </span>
               <span className="text-2xl">→</span>
@@ -308,7 +308,7 @@ function Ready({ created, onGo }) {
     <div className="bg-white rounded-3xl p-6 sm:p-7 shadow-xl space-y-5">
       <div className="text-center">
         <p className="text-4xl">🎉</p>
-        <h2 className="text-2xl font-black text-gray-900 mt-1">Votre soirée est prête !</h2>
+        <h2 className="text-2xl font-black text-gray-900 mt-1">Votre jukebox est prêt !</h2>
         <p className="text-gray-500">« {created.name} » · code invités <b className="font-mono">{formatCode(created.code)}</b></p>
       </div>
       <div className="rounded-2xl bg-amber-50 border-2 border-amber-200 p-4 text-center">

@@ -23,7 +23,7 @@ async function POST_(req, { params }) {
   try { body = await req.json(); } catch (e) { return Response.json({ error: "Requête invalide." }, { status: 400 }); }
   try {
     const s = await loadSession(code);
-    if (!s) return Response.json({ error: "Soirée introuvable." }, { status: 404 });
+    if (!s) return Response.json({ error: "Jukebox introuvable." }, { status: 404 });
     const ua = req.headers.get("user-agent") || "";
     if (body?.album) {
       const c = String(body.album || "").toUpperCase();

@@ -70,7 +70,7 @@ function Report({ onExpired }) {
         <div>
           <Link href="/admin" className="text-sm text-brand-navy underline">← Backoffice</Link>
           <h1 className="font-outfit text-3xl font-extrabold text-brand-navy mt-2">📊 Consommation</h1>
-          <p className="text-sm text-gray-600 mt-1">Temps de calcul des serveurs (Vercel) par app et par soirée, d'après le compteur interne. Ce sont des ordres de grandeur.</p>
+          <p className="text-sm text-gray-600 mt-1">Temps de calcul des serveurs (Vercel) par app et par jukebox, album ou nuage, d'après le compteur interne. Ce sont des ordres de grandeur.</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -115,7 +115,7 @@ function Report({ onExpired }) {
             )}
 
             {!!rep.events.length && (
-              <Section title="Soirées, albums et nuages">
+              <Section title="Jukebox, albums et nuages">
                 <ul className="divide-y divide-gray-100">
                   {rep.events.map((e) => (
                     <li key={e.key}>

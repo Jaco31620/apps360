@@ -2,9 +2,9 @@
 import { SEARCH_MODES, VALID_CHOICES, validLabel } from "@/lib/jukebox";
 
 export const CREATION_MODES = [
-  { id: "open", label: "Tout le monde", hint: "Toute personne qui connaît l'adresse /jukebox peut créer une soirée." },
+  { id: "open", label: "Tout le monde", hint: "Toute personne qui connaît l'adresse /jukebox peut créer un jukebox." },
   { id: "code", label: "Avec un code", hint: "Chaque organisateur saisit son propre code d'activation (onglet 🎟️ Codes)." },
-  { id: "super", label: "Super-admin seul", hint: "Vous créez les soirées ici et transmettez l'accès organisateur." },
+  { id: "super", label: "Super-admin seul", hint: "Vous créez les jukebox ici et transmettez l'accès organisateur." },
 ];
 export const fmtDate = (ms) => new Date(ms).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 export const FR_NEXT = { true: false, false: null, null: true }; // clic sur la langue : 🇫🇷 → 🌍 → ❓
@@ -18,7 +18,7 @@ export const MODE_TAG = {
 export function ValiditySelect({ value, onChange, className = "" }) {
   return (
     <select value={value ?? ""} onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))}
-      title="La soirée se ferme automatiquement ce délai après sa création : plus accessible aux invités ni à l'organisateur. Vous pouvez la rouvrir en allongeant le délai, ou la supprimer."
+      title="Le jukebox se ferme automatiquement ce délai après sa création : plus accessible aux invités ni à l'organisateur. Vous pouvez le rouvrir en allongeant le délai, ou le supprimer."
       className={`border-2 border-gray-200 rounded-xl px-2 py-1.5 font-semibold ${className}`}>
       <option value="">Fermeture : jamais</option>
       {VALID_CHOICES.map((n) => <option key={n} value={n}>Fermeture : {validLabel(n)} après création</option>)}
@@ -51,9 +51,9 @@ export function SearchInput({ value, onChange, placeholder, className = "" }) {
 
 /* Provenance de la vidéo retenue (jukebox_versions.source, source_session, created_at). */
 export const SOURCE = {
-  guest: "invité en soirée",
-  regie: "organisateur en soirée",
-  link: "lien YouTube en soirée",
+  guest: "invité",
+  regie: "organisateur",
+  link: "lien YouTube collé",
   prefill: "pré-remplissage",
   scan: "recherche de nuit",
   manual: "super-admin",
@@ -67,7 +67,7 @@ export function Provenance({ song, className = "" }) {
   return (
     <span className={className} title="D'où vient la vidéo de ce titre">
       📍 {song.createdAt ? `ajouté le ${new Date(song.createdAt).toLocaleDateString("fr-FR")}` : "ajouté"}
-      {song.source && <> · {song.source === "guest" && song.sourceAuthor ? `invité ${song.sourceAuthor} en soirée` : SOURCE[song.source] || song.source}</>}
+      {song.source && <> · {song.source === "guest" && song.sourceAuthor ? `invité ${song.sourceAuthor}` : SOURCE[song.source] || song.source}</>}
       {song.sourceSession && <> « {song.sourceSession} »</>}
     </span>
   );

@@ -22,7 +22,7 @@ async function GET_(req, { params }) {
 
   try {
     const s = await loadSession(code);
-    if (!s) return Response.json({ error: "Soirée introuvable." }, { status: 404 });
+    if (!s) return Response.json({ error: "Jukebox introuvable." }, { status: 404 });
     if (await tooMany(`search:${clientIp(req)}`, 600, 600))
       return Response.json({ results: [], error: "Beaucoup de recherches : patientez quelques minutes." }, { status: 429 });
     const pub = publicSession(s);

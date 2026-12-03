@@ -223,7 +223,7 @@ function AlbumRow({ a, token, origin, reload, open, fresh, pin, onPin, onFlip, c
             <span className="font-mono font-bold text-[#ff5a5f] tracking-wider">{a.code}</span>
             {a.event_date && ` · ${formatDate(a.event_date)}`} · {a.usage.photos} / {s.maxPhotos} photos · {formatBytes(a.usage.bytes)}
             {a.usage.pending > 0 && <span className="font-semibold text-amber-700"> · {a.usage.pending} à valider</span>}
-            {s.jukebox && <span className="font-semibold text-fuchsia-700"> · 🎵 relié à la soirée Jukebox {s.jukebox.slice(0, 3)} {s.jukebox.slice(3)}</span>}
+            {s.jukebox && <span className="font-semibold text-fuchsia-700"> · 🎵 relié au jukebox {s.jukebox.slice(0, 3)} {s.jukebox.slice(3)}</span>}
             {soon && <span className="font-semibold text-red-600"> · ⚠️ supprimé {daysLeft ? `dans ${daysLeft} j` : "bientôt"}</span>}
           </span>
         </button>

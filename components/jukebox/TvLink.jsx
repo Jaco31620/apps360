@@ -191,7 +191,7 @@ export default function TvLink({ code, onClose, defaultSound = true, beat = null
         {done ? (
           <div className="space-y-3">
             <p className="text-green-300 bg-green-500/10 rounded-2xl px-4 py-3 font-semibold">
-              {done.sound ? "✓ Connexion… la télé ouvre la soirée." : mute ? `✓ La télé affiche ${app === "nuage" ? "le nuage" : "l'album"} dans quelques secondes.` : "✓ La télé ouvre la soirée dans quelques secondes."}
+              {done.sound ? "✓ Connexion… la télé ouvre le jukebox." : mute ? `✓ La télé affiche ${app === "nuage" ? "le nuage" : "l'album"} dans quelques secondes.` : "✓ La télé ouvre le jukebox dans quelques secondes."}
             </p>
             {done.sound && (slow ? (
               <p className="text-sm text-white/70">Toujours rien ? Si la télé affiche « Lancer la musique », appuyez sur <b>OK</b> avec sa télécommande.</p>

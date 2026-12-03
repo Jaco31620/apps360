@@ -15,8 +15,8 @@ import { FrFlag } from "../FrFlag";
 
 const CHOICES = [
   { level: 0, label: "Pas au blind test", hint: "jamais pioché", on: "bg-gray-700 text-white", off: "bg-gray-100 text-gray-700 hover:bg-gray-200" },
-  { level: 1, label: "🕵️ Oui", hint: "pioché en soirée", on: "bg-violet-600 text-white", off: "bg-violet-50 text-violet-800 hover:bg-violet-100" },
-  { level: 2, label: "🎓 Oui, difficile", hint: "seulement si la soirée l'inclut (au plus 1 sur N)", on: "bg-amber-300 text-amber-950", off: "bg-amber-50 text-amber-900 hover:bg-amber-100" },
+  { level: 1, label: "🕵️ Oui", hint: "pioché par le blind test", on: "bg-violet-600 text-white", off: "bg-violet-50 text-violet-800 hover:bg-violet-100" },
+  { level: 2, label: "🎓 Oui, difficile", hint: "seulement si le jukebox l'inclut (au plus 1 sur N)", on: "bg-amber-300 text-amber-950", off: "bg-amber-50 text-amber-900 hover:bg-amber-100" },
 ];
 
 export function BlindReview({ review, setReview, songs, run, onClose, title, loading = false }) {

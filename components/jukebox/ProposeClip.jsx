@@ -40,7 +40,7 @@ export function ProposeClip({ track, send, onClose }) {
         </div>
         <p className="text-xs text-gray-500">
           Collez le lien YouTube du clip de ce titre. Il passera à la place de la version paroles pour ce titre-ci, puis sera vérifié avant de
-          resservir aux prochaines soirées.
+          resservir dans les autres jukebox.
         </p>
         <input autoFocus value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://youtu.be/…" inputMode="url" autoComplete="off"
           className="w-full border-2 border-gray-200 rounded-2xl px-4 py-2.5 focus:border-fuchsia-500 outline-none" />

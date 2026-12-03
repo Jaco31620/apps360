@@ -69,14 +69,14 @@ const CONFIDENCE = {
 /* Files « À traiter », de la plus urgente à la moins urgente. blind : revue
  * blind test (une décision par chanson) ; list : traitée dans la liste. */
 const QUEUES = [
-  { id: "reports", label: "🚩 Signalements", help: "Problèmes signalés par l'organisateur pendant une soirée (pas la bonne chanson, mauvaise version, temps mort…). Seulement les vidéos déjà validées : celles pas encore vérifiées restent dans « Versions à valider », avec le signalement affiché dans la revue. Corrigez (vidéo, rognage, texte…) puis ✓ Traité ou ✕ Pas d'accord." },
-  { id: "missing", label: "⚠️ Vidéos disparues", help: "Vidéos qui n'existent plus, ne sont plus lisibles, ou dont le propriétaire interdit la lecture hors de YouTube (erreur 101/150 en soirée) : choisissez-en une autre (Remplacer la vidéo) avant la prochaine soirée." },
-  { id: "changes", label: "🔄 Proposés en soirée", help: "« Mauvaise vidéo ? » utilisé en soirée sur des titres déjà vérifiés : la soirée a changé de vidéo, la mémoire non. Comparez puis adoptez la vidéo proposée (pour toutes les soirées) ou gardez l'actuelle." },
+  { id: "reports", label: "🚩 Signalements", help: "Problèmes signalés par un organisateur (pas la bonne chanson, mauvaise version, temps mort…). Seulement les vidéos déjà validées : celles pas encore vérifiées restent dans « Versions à valider », avec le signalement affiché dans la revue. Corrigez (vidéo, rognage, texte…) puis ✓ Traité ou ✕ Pas d'accord." },
+  { id: "missing", label: "⚠️ Vidéos disparues", help: "Vidéos qui n'existent plus, ne sont plus lisibles, ou dont le propriétaire interdit la lecture hors de YouTube (erreur 101/150 pendant la lecture) : choisissez-en une autre (Remplacer la vidéo) avant la prochaine soirée." },
+  { id: "changes", label: "🔄 Proposés par les organisateurs", help: "« Mauvaise vidéo ? » utilisé par un organisateur sur des titres déjà vérifiés : son jukebox a changé de vidéo, la mémoire non. Comparez puis adoptez la vidéo proposée (pour tous les jukebox) ou gardez l'actuelle." },
   { id: "notfound", label: "🔍 Clips introuvables", help: "Clips que la recherche automatique (nuit ou « Chercher ») n'a pas trouvés : ils ne sont plus cherchés. 🎬 Changer vidéo pour en choisir un (ou coller un lien YouTube), sinon 🚫 Pas de clip. En attendant, la version paroles passe en soirée clip." },
   { id: "todo", label: "🎬 Versions à valider", help: "Vidéos trouvées automatiquement, pas encore vérifiées : les suspectes d'abord (durée, titre absent, live, reprise…), puis les trouvailles les plus sûres. Validez, rognez ou changez la vidéo. Version clip : si aucune vidéo ne convient (même après « Changer la vidéo »), 🚫 Pas de clip — la version paroles passera en soirée clip (elle doit être validée)." },
-  { id: "links", label: "🔗 Ajoutés par lien", list: true, help: "Vidéos ajoutées par lien YouTube en soirée : hors mémoire (pas de fiche Deezer), elles ne profitent ni de la validation, ni du rognage, ni du blind test. Ajoutez-les à la mémoire en choisissant la chanson, ou ignorez-les (pas une chanson, sans intérêt)." },
+  { id: "links", label: "🔗 Ajoutés par lien", list: true, help: "Vidéos ajoutées par lien YouTube dans un jukebox : hors mémoire (pas de fiche Deezer), elles ne profitent ni de la validation, ni du rognage, ni du blind test. Ajoutez-les à la mémoire en choisissant la chanson, ou ignorez-les (pas une chanson, sans intérêt)." },
   { id: "dups", label: "👯 Doublons", list: true, help: "Chansons qui se ressemblent (même vidéo, même ISRC, ou interprète et titre proches). « Garder celui-ci » fusionne le groupe : écoutes, étiquettes, versions et fiches Deezer sont regroupées sur la chanson gardée." },
-  { id: "blindq", label: "🕵️ Blind test à décider", blind: true, help: "Chansons dont la place au blind test n'est pas encore décidée : pas au blind, oui, ou oui difficile. Les « oui » d'avant (déjà joués en soirée) d'abord, à confirmer. Une décision, et la chanson suivante." },
+  { id: "blindq", label: "🕵️ Blind test à décider", blind: true, help: "Chansons dont la place au blind test n'est pas encore décidée : pas au blind, oui, ou oui difficile. Les « oui » d'avant (déjà joués) d'abord, à confirmer. Une décision, et la chanson suivante." },
   { id: "rerank", label: "📊 Blind à reclasser", blind: true, help: "D'après les réponses des invités reçues depuis votre décision (au moins 8) : difficulté normale mais trouvé par moins d'1 joueur sur 4, ou difficile mais trouvé par 7 sur 10 ou plus. Reclassez, ou gardez : seules les réponses suivantes compteront." },
   { id: "yearq", label: "📅 Années à vérifier", list: true, help: "L'année trouvée vient parfois d'une réédition (remaster, compilation) : la vérification a trouvé une sortie plus ancienne. Acceptez-la (✓), gardez l'année actuelle (✕, plus reproposée), ou cliquez l'année pour en taper une autre." },
   { id: "meta", label: "📅 Année ou langue manquante", help: "Chansons enrichies sans année ou sans langue trouvée (filtres du blind test et du catalogue invités) : cliquez l'année ou la langue pour la renseigner. Année introuvable : cliquez-la puis ❓ Inconnue : la chanson sort de la file." },
@@ -655,7 +655,7 @@ export function SongMemory({ call, total, proposals = 0, focus, focusReview, onR
                           </button>
                           <BlindTag song={head} onLevel={(level) => run({ action: "blindDecide", key: head.key, level })} />
                           <BlindStat song={head} run={run} />
-                          {head.plays > 0 && <span className="text-[11px] font-bold text-gray-500" title="Joué jusqu'au bout en soirée">▶ joué {head.plays}×</span>}
+                          {head.plays > 0 && <span className="text-[11px] font-bold text-gray-500" title="Joué jusqu'au bout dans un jukebox">▶ joué {head.plays}×</span>}
                         </div>
                       </div>
                       {head.group != null && (
@@ -677,7 +677,7 @@ export function SongMemory({ call, total, proposals = 0, focus, focusReview, onR
                           <VideoTitle song={s} className="truncate" />
                           <div className="flex flex-wrap items-center gap-1.5 mt-1">
                             {s.noClip
-                              ? <span className="text-[11px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap bg-gray-200 text-gray-700" title="Décidé en revue : la version paroles passe en soirée clip (aucune vidéo retenue)">🚫 Pas de clip</span>
+                              ? <span className="text-[11px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap bg-gray-200 text-gray-700" title="Décidé en revue : la version paroles passe en mode clip (aucune vidéo retenue)">🚫 Pas de clip</span>
                               : s.missing
                               ? <span className="text-[11px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap bg-red-100 text-red-700" title="La vidéo n'existe plus ou n'est plus lisible : choisissez-en une autre">⚠️ Vidéo disparue · à remplacer</span>
                               : s.validated
@@ -695,7 +695,7 @@ export function SongMemory({ call, total, proposals = 0, focus, focusReview, onR
                               📝 Paroles{s.lyrics ? "" : " ?"}
                             </button>}
                             {(s.start > 0 || s.end != null) && (
-                              <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-fuchsia-100 text-fuchsia-700" title="Vidéo rognée : partie jouée en soirée">
+                              <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-fuchsia-100 text-fuchsia-700" title="Vidéo rognée : partie jouée">
                                 ✂️ {formatDuration(Math.floor(s.start || 0))} → {s.end != null ? formatDuration(Math.round(s.end)) : "fin"}
                               </span>
                             )}
@@ -728,7 +728,7 @@ export function SongMemory({ call, total, proposals = 0, focus, focusReview, onR
                             const can = !!paroles?.validated && !paroles.missing;
                             return (
                               <button onClick={() => can && run({ action: "noClip", key: s.key })} disabled={!can}
-                                title={can ? "Aucune vidéo convenable : la version paroles passera en soirée clip" : "Validez d'abord la version paroles"}
+                                title={can ? "Aucune vidéo convenable : la version paroles passera en mode clip" : "Validez d'abord la version paroles"}
                                 className="text-xs font-bold text-gray-700 bg-gray-200 px-3 py-1.5 rounded-full disabled:opacity-40">🚫 Pas de clip</button>
                             );
                           })()}
@@ -791,7 +791,7 @@ function VersionScan({ clips, call, onDone }) {
   const [report, setReport] = useState(null);
   const todo = (clips.paroles || 0) + (clips.clips || 0);
   const run = async () => {
-    if (!confirm(`Chercher ${n} version${n > 1 ? "s" : ""} maintenant ?\n\nJusqu'à ${n} recherche${n > 1 ? "s" : ""} YouTube sur le quota du jour (≈ 100 par jour, partagé avec les soirées).`)) return;
+    if (!confirm(`Chercher ${n} version${n > 1 ? "s" : ""} maintenant ?\n\nJusqu'à ${n} recherche${n > 1 ? "s" : ""} YouTube sur le quota du jour (≈ 100 par jour, partagé avec les jukebox).`)) return;
     setBusy(true);
     try {
       const d = await call("POST", { action: "scanVersions", max: n });
