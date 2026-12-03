@@ -291,7 +291,8 @@ export default function Presenter({ code }) {
         <div className="flex-1" />
         <button ref={qrBoxRef} onClick={() => setBigQr(true)} className="pointer-events-auto hidden sm:flex items-center gap-4 rounded-2xl p-3 shrink-0 text-left" style={{ background: t.panel }}>
           <div className="text-sm leading-snug">
-            <div style={{ color: t.sub }}>Rendez-vous sur</div>
+            <div className="font-bold">Scannez pour participer</div>
+            <div style={{ color: t.sub }}>ou rendez-vous sur</div>
             <div className="font-bold">{host}/nuage</div>
             <div className="mt-1" style={{ color: t.sub }}>avec le code</div>
             <div className="text-2xl font-black tracking-wider">{formatCode(code)}</div>
@@ -363,8 +364,9 @@ export default function Presenter({ code }) {
 
       {bigQr && (
         <div onClick={() => setBigQr(false)} className="fixed inset-0 z-40 flex flex-col items-center justify-center gap-6 bg-black/85 text-white cursor-pointer p-6 text-center">
+          <p className="text-3xl sm:text-4xl font-extrabold">Scannez pour participer</p>
           <div className="bg-white p-5 rounded-3xl"><QRCodeSVG value={joinUrl} size={320} /></div>
-          <p className="text-2xl">Rendez-vous sur <b>{host}/nuage</b></p>
+          <p className="text-2xl text-white/80">ou rendez-vous sur <b className="text-white">{host}/nuage</b> avec le code</p>
           <p className="text-6xl font-black tracking-widest">{formatCode(code)}</p>
         </div>
       )}
