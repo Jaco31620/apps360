@@ -1,5 +1,5 @@
-/* Enrichissement de nuit : quand relancer un tour, protection de la route,
- * relance sans attendre la fin du tour suivant. */
+/* Enrichissement de nuit : quand faire un tour (passages du cron), protection
+ * de la route, échéance des appels réseau. */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 const upsert = vi.fn(async () => ({}));
@@ -10,7 +10,7 @@ vi.mock("@/lib/supabaseAdmin", () => ({
 }));
 vi.mock("@/lib/jukeboxRate", () => ({ tooMany: async () => false }));
 
-import { nightStop, nightSkip, launchEnrichRound, MAX_ROUNDS, wikidataYear, DEADLINE } from "@/lib/jukeboxEnrich";
+import { nightStop, nextRound, MAX_ROUNDS, wikidataYear, DEADLINE } from "@/lib/jukeboxEnrich";
 import { GET } from "@/app/api/jukebox/enrich/route";
 
 beforeEach(() => { upsert.mockClear(); vi.stubEnv("CRON_SECRET", "s3cret"); });
@@ -27,44 +27,32 @@ describe("nightStop", () => {
   });
 });
 
-describe("nightSkip (cron de secours)", () => {
+describe("nextRound (un passage du cron toutes les 10 min)", () => {
   const now = Date.parse("2026-11-08T06:10:00Z");
   const at = (min) => new Date(now - min * 60e3).toISOString();
-  it("passe son tour si la nuit est finie ou en cours", () => {
-    expect(nightSkip({ at: at(40), stop: "done" }, now)).toBe(true);
-    expect(nightSkip({ at: at(2), stop: null }, now)).toBe(true);
+  it("commence une nouvelle nuit (et signale la précédente pas terminée)", () => {
+    expect(nextRound(null, now)).toEqual({ round: 1, cut: false, unfinished: false });
+    expect(nextRound({ started: at(24 * 60), stop: "done" }, now)).toEqual({ round: 1, cut: false, unfinished: false });
+    expect(nextRound({ started: at(24 * 60), stop: null }, now).unfinished).toBe(true);
+    expect(nextRound({ at: at(24 * 60), rounds: 1, stop: null }, now)).toEqual({ round: 1, cut: false, unfinished: true }); // ancien rapport
   });
-  it("tourne sinon : rien cette nuit, chaîne coupée ou inachevée", () => {
-    expect(nightSkip(null, now)).toBe(false);
-    expect(nightSkip({ at: at(24 * 60), stop: "done" }, now)).toBe(false);
-    expect(nightSkip({ at: at(30), stop: null }, now)).toBe(false);
-    expect(nightSkip({ at: at(30), stop: "rounds" }, now)).toBe(false);
-    expect(nightSkip({ at: at(30), stop: "relaunch" }, now)).toBe(false);
+  it("ne fait rien si la nuit est finie ou qu'un tour tourne", () => {
+    expect(nextRound({ started: at(40), stop: "done" }, now)).toEqual({ skip: "finished" });
+    expect(nextRound({ started: at(40), rounds: 2, running: at(3), stop: null }, now)).toEqual({ skip: "running" });
   });
-});
-
-describe("launchEnrichRound", () => {
-  it("transmet le secret et le numéro de tour ; la coupure à 4 s est normale", async () => {
-    const fetchMock = vi.fn(async () => { throw Object.assign(new Error("timeout"), { name: "TimeoutError" }); });
-    vi.stubGlobal("fetch", fetchMock);
-    await launchEnrichRound("https://x.test", 2);
-    expect(fetchMock.mock.calls[0][0]).toBe("https://x.test/api/jukebox/enrich?round=2");
-    expect(fetchMock.mock.calls[0][1].headers.authorization).toBe("Bearer s3cret");
-    expect(upsert).not.toHaveBeenCalled();
+  it("fait le tour suivant ; un tour resté « en cours » a été coupé", () => {
+    expect(nextRound({ started: at(40), rounds: 2, running: null, stop: null }, now)).toEqual({ round: 3, cut: false, cuts: 0 });
+    expect(nextRound({ started: at(40), rounds: 2, running: at(12), stop: null, cuts: 1 }, now)).toEqual({ round: 3, cut: true, cuts: 2 });
   });
-  it("note un refus dans le rapport", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 403 })));
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    await launchEnrichRound("https://x.test", 2);
-    const report = JSON.parse(upsert.mock.calls[0][0].value);
-    expect(report.stop).toBe("relaunch");
-    expect(report.error).toContain("403");
+  it("s'arrête après trop de tours coupés ou de tours", () => {
+    expect(nextRound({ started: at(40), rounds: 3, running: at(12), stop: null, cuts: 2 }, now).skip).toBe("cuts");
+    expect(nextRound({ started: at(40), rounds: MAX_ROUNDS, running: at(12), stop: null }, now).skip).toBe("rounds");
   });
 });
 
 describe("GET /api/jukebox/enrich", () => {
   it("refuse sans le secret", async () => {
-    const res = await GET(new Request("https://x.test/api/jukebox/enrich?round=1"));
+    const res = await GET(new Request("https://x.test/api/jukebox/enrich"));
     expect(res.status).toBe(401);
   });
 });

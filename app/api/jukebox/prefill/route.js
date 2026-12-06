@@ -4,13 +4,11 @@
  * avant la remise à zéro du quota YouTube : utilise le reste du quota du jour,
  * puis la recherche des versions manquantes (paroles, clips : lib/jukeboxClip.js).
  * Avant tout : les stats de la veille (lib/jukeboxStats.js).
- * Puis lance l'enrichissement de la mémoire, sur ses propres fonctions
- * (/api/jukebox/enrich), quoi qu'il soit arrivé ici.
+ * L'enrichissement de la mémoire a ses propres crons (/api/jukebox/enrich).
  * Même protection que /api/keep-alive (CRON_SECRET si défini).
  */
 import { tooMany } from "@/lib/jukeboxRate";
 import { runPrefill } from "@/lib/jukeboxPrefill";
-import { launchEnrichRound } from "@/lib/jukeboxEnrich";
 import { scanVersions } from "@/lib/jukeboxClip";
 import { noteJob, alertJobs } from "@/lib/jukeboxJobs";
 import { snapshotStats, checkStatusCounts } from "@/lib/jukeboxStats";
@@ -49,7 +47,5 @@ export async function GET(request) {
   } catch (e) {
     console.error("jukebox prefill:", e);
     return Response.json({ status: "error", reason: String(e?.message || e) }, { status: 500 });
-  } finally {
-    await launchEnrichRound(new URL(request.url).origin, 1);
   }
 }
