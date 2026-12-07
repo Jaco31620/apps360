@@ -70,7 +70,7 @@ export function Night({ jobs: initial }) {
               </li>
             );
           })}
-          <li className="text-[11px] text-gray-400 pt-1">Une tâche sans succès pendant plus de 2 nuits envoie aussi un e-mail à contact@apps360.fr (au plus un par jour).</li>
+          <li className="text-[11px] text-gray-400 pt-1">Une tâche sans succès pendant plus de 2 nuits envoie aussi un e-mail à contact@apps360.fr en fin de nuit, vers 7 h 50 (au plus un par jour).</li>
         </ul>
       )}
     </div>

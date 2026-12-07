@@ -10,7 +10,7 @@
 import { tooMany } from "@/lib/jukeboxRate";
 import { runPrefill } from "@/lib/jukeboxPrefill";
 import { scanVersions } from "@/lib/jukeboxClip";
-import { noteJob, alertJobs } from "@/lib/jukeboxJobs";
+import { noteJob } from "@/lib/jukeboxJobs";
 import { snapshotStats, checkStatusCounts } from "@/lib/jukeboxStats";
 import { findDuplicates } from "@/lib/jukeboxLibrary";
 
@@ -30,7 +30,6 @@ export async function GET(request) {
     return Response.json({ status: "error", reason: "too many" }, { status: 429 });
   try {
     const start = Date.now();
-    await alertJobs(); // tâches sans succès depuis 2 nuits : e-mail (la revérification et la sauvegarde de 4 h 30 sont passées)
     // stats de la veille (rapide, sans quota) : avant que des soirées soient supprimées
     await snapshotStats().then((r) => noteJob("stats", true, r), (e) => noteJob("stats", false, { error: String(e?.message || e) }));
     // doublons recalculés (nombre noté pour les compteurs) puis compteurs de la base contrôlés
