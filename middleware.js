@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 /*
  * Domaine perf360.fr (et www) : page vitrine de la marque Perf360 (formation,
- * ateliers, conseil — marque de COMDEV), servie ici en HTML autonome.
+ * ateliers, conseil, accompagnement — marque de COMDEV), servie ici en HTML autonome.
  * Ressources de la page : public/brand/perf360/. Toute autre adresse
  * perf360.fr/… renvoie vers la page (les anciens liens vers les applis ne sont
  * plus redirigés vers apps360.fr, choix du 08/12/2026).
@@ -24,17 +24,17 @@ function perf360Page() {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Perf360 — formation, ateliers, conseil</title>
-<meta name="description" content="Perf360 : formation, ateliers et conseil en prévention et santé au travail. Une marque COMDEV.">
+<title>Perf360 — formation, ateliers, conseil, accompagnement</title>
+<meta name="description" content="Perf360 : formation, ateliers, conseil et accompagnement — santé, prévention et performance, en entreprise, en club ou à titre individuel. Une marque COMDEV.">
 <meta name="theme-color" content="#14306B">
 <link rel="icon" href="${a}perf360-favicon.svg" type="image/svg+xml">
 <link rel="icon" href="${a}perf360-favicon-48.png" sizes="48x48" type="image/png">
 <link rel="apple-touch-icon" href="${a}perf360-icone-carree-180.png">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://perf360.fr/">
-<meta property="og:title" content="Perf360 — formation, ateliers, conseil">
-<meta property="og:description" content="Prévention et santé au travail. Une marque COMDEV.">
-<meta property="og:image" content="https://perf360.fr${a}perf360-partage-1200x630.png">
+<meta property="og:title" content="Perf360 — formation, ateliers, conseil, accompagnement">
+<meta property="og:description" content="Santé, prévention et performance — en entreprise, en club ou à titre individuel.">
+<meta property="og:image" content="https://perf360.fr${a}perf360-partage-1200x630.png?v=2">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
@@ -58,8 +58,8 @@ footer{padding:20px;text-align:center;font-size:13px;color:#6B6B73}
 <main>
   <div class="card">
     <h1 style="margin:0"><img class="logo" src="${a}perf360-logo.png" alt="Perf360" width="1200" height="309"></h1>
-    <p class="kick">Formation · Ateliers · Conseil</p>
-    <p class="lead">Prévention et santé au travail&nbsp;: ateliers TMS, automassage et mobilité.</p>
+    <p class="kick">Formation · Ateliers · Conseil · Accompagnement</p>
+    <p class="lead">Santé, prévention et performance — en entreprise, en club ou à titre individuel.</p>
     <a class="cta" href="mailto:${PERF360_CONTACT}">Nous contacter</a>
     <p class="mail">${PERF360_CONTACT}</p>
   </div>
