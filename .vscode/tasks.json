@@ -36,6 +36,7 @@
         "Respiration",
         "Timer",
         "Rappels",
+        "Avis",
         "Popi",
         "Divers"
       ],
@@ -150,6 +151,21 @@
       "label": "Rappels",
       "type": "shell",
       "command": "bash scripts/claude-session.sh \"Rappels\"",
+      "icon": {
+        "id": "sparkle"
+      },
+      "presentation": {
+        "reveal": "silent",
+        "panel": "dedicated",
+        "focus": false,
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Avis",
+      "type": "shell",
+      "command": "bash scripts/claude-session.sh \"Avis\"",
       "icon": {
         "id": "sparkle"
       },
