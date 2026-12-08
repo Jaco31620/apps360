@@ -16,6 +16,7 @@ const APPS = {
   clicclac: { label: "Clic-Clac", href: "/clic-clac/super" },
   ami: { label: "Ami Invisible", href: "/ami-invisible/super" },
   nuage: { label: "Nuage de mots", href: "/nuage/super" },
+  avis: { label: "Avis", href: "/avis/super" },
 };
 
 export default function SuperBanner({ app }) {

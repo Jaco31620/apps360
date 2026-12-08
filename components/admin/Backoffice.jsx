@@ -198,7 +198,7 @@ function AppCard({ app, origin, onQr, onState, site = false, open: openProp, onO
   const openSuper = async (e) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return;
     e.preventDefault();
-    await ensureApp(app.superAdmin.startsWith("/jukebox") ? "jukebox" : app.superAdmin.startsWith("/ami-invisible") ? "ami" : app.superAdmin.startsWith("/nuage") ? "nuage" : "clicclac");
+    await ensureApp(app.superAdmin.startsWith("/jukebox") ? "jukebox" : app.superAdmin.startsWith("/ami-invisible") ? "ami" : app.superAdmin.startsWith("/nuage") ? "nuage" : app.superAdmin.startsWith("/avis") ? "avis" : "clicclac");
     window.location.href = app.superAdmin;
   };
   return (
