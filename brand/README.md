@@ -17,6 +17,8 @@ Kit source du logo (novembre 2026) : de quoi régénérer tous les fichiers ou c
 | Bleu nuit | `#14306B` | blanc | 3e flèche, texte, fonds sombres |
 | Gris « .fr » | `#6B6B73` | `#AAB4CC` | « .fr » |
 
+**Famille COMDEV (décembre 2026).** apps360 est une marque de COMDEV, sœur de Perf360 (formation). Les bleus de COMDEV sont communs aux trois marques pour la mise en page, jamais dans le symbole : bleu moyen `#4C6CAE` (texte possible sur blanc), bleu clair `#8FAADC` (fonds, aplats ; pas de texte sur blanc), bleu très clair `#E8EEF8` (fonds de blocs). Sur l'orange et le turquoise, texte bleu nuit. Chartes sœurs : OneDrive `_COMDEV\Identite\` et `_Perf360\`.
+
 ## Fichiers
 
 - Site : `public/brand/` (logos, symboles, icônes, image de partage), `public/icon-apps360.svg`, `public/apple-touch-icon.png`, `public/favicon.ico` (dans public/ et non app/ : sinon Next.js l’ajoute d’office à toutes les pages, par-dessus les icônes propres des apps).
@@ -30,8 +32,10 @@ Prérequis : Python 3 avec `fonttools` et `uharfbuzz` (`pip install fonttools uh
 ```bash
 python3 brand/scripts/brand.py   # SVG (textes convertis en tracés) dans brand/out/
 node brand/scripts/raster.js     # PNG, favicon.ico, avatar, image de partage
-python3 brand/scripts/charte_pdf.py  # charte graphique PDF (pip install reportlab)
+python3 brand/scripts/charte_pdf.py  # charte v1 (nov. 2026, pip install reportlab) — remplacée par la v2 ci-dessous
 ```
+
+Charte v2 (décembre 2026, avec les bleus communs) : source HTML dans OneDrive `_Apps360\_source\charte\` (`charte_apps360.py` → `charte.html`), PDF imprimé avec Chrome (A4 paysage) → `_Apps360\apps360-charte-graphique.pdf`.
 
 Le site utilise les couleurs via Tailwind (`brand-orange`, `brand-teal`, `brand-navy`, `brand-cream`…, voir `tailwind.config.js`) et la police via `font-outfit` (chargée dans `app/layout.jsx`). Les pages « site » (accueil, connexion, soutien) suivent la charte ; les apps gardent leur propre identité. `components/BrandShell.jsx` = cadre des pages site.
 
