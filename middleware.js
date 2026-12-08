@@ -102,7 +102,7 @@ footer{padding:20px;text-align:center;font-size:13px;color:#6B6B73}
       <div class="f"><label for="message">Votre message</label><textarea id="message" name="message" maxlength="4000" required aria-describedby="message-err"></textarea><p class="err" id="message-err"></p></div>
       <div class="trap" aria-hidden="true"><label for="web">Ne pas remplir</label><input id="web" name="web" tabindex="-1" autocomplete="off"></div>
       <div class="send"><button class="cta" type="submit" id="go" style="margin-top:4px">Envoyer</button><p class="err" id="form-err" role="alert"></p>
-      <p class="note">Vos coordonnées servent uniquement à vous répondre. Elles ne sont ni conservées sur ce site ni transmises.</p></div>
+      <p class="note">Vos coordonnées servent uniquement à vous répondre. Elles ne sont ni conservées sur ce site ni transmises à des tiers.</p></div>
     </form>
     <p class="ok" id="done" hidden role="status">Merci, votre message est bien parti. Nous revenons vers vous dès que possible.</p>
   </div>
