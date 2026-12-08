@@ -68,6 +68,7 @@ fieldset.f{border:0;padding:0}
 .err{color:#B42318;font-size:14px;margin:4px 0 0;min-height:1em}
 .note{font-size:13px;color:#6B6B73;margin:10px 0 0;text-align:center}
 .send{text-align:center}
+.again{font-size:15px;color:#4C6CAE;text-decoration:underline}
 .ok{margin-top:28px;border-top:1px solid #E8EEF8;padding-top:24px;color:#14306B;font-size:17px}
 footer{padding:20px;text-align:center;font-size:13px;color:#6B6B73}
 @media (max-width:480px){.card{padding:40px 22px 36px}.kick,p.lead{font-size:16px}}
@@ -104,7 +105,7 @@ footer{padding:20px;text-align:center;font-size:13px;color:#6B6B73}
       <div class="send"><button class="cta" type="submit" id="go" style="margin-top:4px">Envoyer</button><p class="err" id="form-err" role="alert"></p>
       <p class="note">Vos coordonnées servent uniquement à vous répondre. Elles ne sont ni conservées sur ce site ni transmises à des tiers.</p></div>
     </form>
-    <p class="ok" id="done" hidden role="status">Merci, votre message est bien parti. Nous revenons vers vous dès que possible.</p>
+    <div class="ok" id="done" hidden><p role="status" style="margin:0">Merci, votre message est bien parti. Nous revenons vers vous dès que possible.</p><p style="margin:14px 0 0"><a href="#contact" id="again" class="again">Écrire un autre message</a></p></div>
   </div>
 </main>
 <footer>Perf360 est une marque de COMDEV</footer>
@@ -116,6 +117,11 @@ footer{padding:20px;text-align:center;font-size:13px;color:#6B6B73}
   var hints={demande:"Quel besoin, pour qui, combien de personnes, quelles dates envisagées ?",suite:"Quelle formation, à quelle date ? Votre question ou votre retour.",autre:""};
   f.querySelectorAll("input[name=topic]").forEach(function(r){r.addEventListener("change",function(){f.message.placeholder=hints[r.value]||"";});});
   if(location.hash==="#contact")show();
+  document.getElementById("again").addEventListener("click",function(e){
+    e.preventDefault();f.message.value="";f.message.placeholder="";
+    f.querySelectorAll("input[name=topic]").forEach(function(r){r.checked=false;});
+    document.getElementById("done").hidden=true;f.hidden=false;t0=Date.now();f.message.focus();
+  });
   function err(id,m){document.getElementById(id).textContent=m||"";}
   f.addEventListener("submit",function(e){
     e.preventDefault();err("email-err");err("message-err");err("form-err");
