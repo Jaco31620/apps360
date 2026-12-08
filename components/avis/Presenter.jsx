@@ -30,6 +30,17 @@ export default function Presenter({ code }) {
   const [viewOnly, setViewOnly] = useState(false);
   const [superMode, setSuperMode] = useState(false);
   const [bigQr, setBigQr] = useState(false);
+  // QR agrandi = une étape de l'historique : « Précédent » le ferme (comme un clic)
+  // au lieu de quitter la page. L'état de Next est gardé (…history.state).
+  const openQr = () => { history.pushState({ ...history.state, avisQr: 1 }, ""); setBigQr(true); };
+  const closeQr = () => { if (history.state?.avisQr) history.back(); else setBigQr(false); };
+  useEffect(() => {
+    // page rechargée pendant le QR agrandi : on retire la marque (sinon « Précédent » le rouvrirait)
+    if (history.state?.avisQr) { const { avisQr, ...rest } = history.state; history.replaceState(rest, ""); }
+    const onPop = () => setBigQr(!!history.state?.avisQr);
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
   const [settings, setSettings] = useState(false);
   const [comments, setComments] = useState(false);
   const [askCode, setAskCode] = useState(false);
@@ -201,7 +212,7 @@ export default function Presenter({ code }) {
           {s && !open && <p className="mt-2 text-base font-semibold text-[#4C6CAE]">🔒 Réponses fermées</p>}
         </div>
         {open && (
-          <button onClick={() => setBigQr(true)} className="hidden sm:flex items-center gap-4 rounded-3xl p-4 shrink-0 text-left bg-white shadow-md border border-[#8FAADC]/50">
+          <button onClick={openQr} className="hidden sm:flex items-center gap-4 rounded-3xl p-4 shrink-0 text-left bg-white shadow-md border border-[#8FAADC]/50">
             <div className="leading-snug">
               <div className="font-extrabold text-lg">Scannez pour donner votre avis</div>
               <div className="text-[#4C6CAE]">ou rendez-vous sur</div>
@@ -253,7 +264,7 @@ export default function Presenter({ code }) {
         )}
         {isAdmin && <button onClick={() => setComments((v) => !v)} className={btn}>{comments ? "🙈 Masquer les commentaires" : "💬 Afficher les commentaires"}</button>}
         {isAdmin && st?.count > 0 && <button onClick={exportCsv} className={btn} title="Fichier CSV pour Excel">⬇ Export CSV</button>}
-        {!viewOnly && open && <button onClick={() => setBigQr(true)} className={btn}>QR code</button>}
+        {!viewOnly && open && <button onClick={openQr} className={btn}>QR code</button>}
         <button onClick={toggleFullscreen} className={`${btn} ${viewOnly ? "opacity-40 hover:opacity-100" : ""}`} title="Plein écran">⛶</button>
         {isAdmin && <button onClick={() => setSettings(true)} className={btn} aria-label="Réglages">⚙️</button>}
       </footer>
@@ -268,11 +279,16 @@ export default function Presenter({ code }) {
       )}
 
       {bigQr && (
-        <div onClick={() => setBigQr(false)} className="fixed inset-0 z-40 flex flex-col items-center justify-center gap-6 bg-[#14306B] text-white cursor-pointer p-6 text-center">
+        <div onClick={closeQr} className="fixed inset-0 z-40 flex flex-col items-center justify-center gap-6 bg-[#14306B] text-white cursor-pointer p-6 text-center">
           <p className="text-3xl sm:text-5xl font-extrabold">Scannez pour donner votre avis</p>
           <div className="bg-white p-5 rounded-3xl"><QRCodeSVG value={joinUrl} size={340} fgColor={NAVY} /></div>
           <p className="text-2xl text-white/80">ou rendez-vous sur <b className="text-white">{host}/avis</b> avec le code</p>
           <p className="text-6xl font-black tracking-widest text-[#5CB531]">{formatCode(code)}</p>
+          {st && (
+            <p className="mt-2 text-3xl sm:text-4xl font-extrabold bg-white/10 rounded-full px-8 py-3">
+              <span className="tabular-nums text-[#5CB531]">{st.count}</span> réponse{st.count > 1 ? "s" : ""}
+            </p>
+          )}
         </div>
       )}
 
