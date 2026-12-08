@@ -44,6 +44,11 @@ export default function Presenter({ code }) {
   const [settings, setSettings] = useState(false);
   const [comments, setComments] = useState(false);
   const [askCode, setAskCode] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
+  const copyLink = async () => {
+    try { await navigator.clipboard.writeText(guestLink(window.location.origin, code)); setLinkCopied(true); setTimeout(() => setLinkCopied(false), 2000); }
+    catch (e) { prompt("Lien pour répondre :", guestLink(window.location.origin, code)); }
+  };
   const [joinErr, setJoinErr] = useState("");
   const token = useRef(null);
   const commentsRef = useRef(false);
@@ -264,6 +269,7 @@ export default function Presenter({ code }) {
         )}
         {isAdmin && <button onClick={() => setComments((v) => !v)} className={btn}>{comments ? "🙈 Masquer les commentaires" : "💬 Afficher les commentaires"}</button>}
         {isAdmin && st?.count > 0 && <button onClick={exportCsv} className={btn} title="Fichier CSV pour Excel">⬇ Export CSV</button>}
+        {isAdmin && <button onClick={copyLink} className={btn} title="Lien à coller dans un e-mail, un message, un chat…">{linkCopied ? "✓ Lien copié" : "🔗 Copier le lien pour répondre"}</button>}
         {!viewOnly && open && <button onClick={openQr} className={btn}>QR code</button>}
         <button onClick={toggleFullscreen} className={`${btn} ${viewOnly ? "opacity-40 hover:opacity-100" : ""}`} title="Plein écran">⛶</button>
         {isAdmin && <button onClick={() => setSettings(true)} className={btn} aria-label="Réglages">⚙️</button>}
