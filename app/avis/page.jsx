@@ -11,6 +11,7 @@ import { useRouter } from "next/navigation";
 import { mySessions, rememberSession, setAdminToken, forgetSession } from "@/components/avis/storage";
 import { MAX_TITLE_LEN, DEFAULT_FORM, formatCode, bilanLink } from "@/lib/avis";
 import SuperBanner from "@/components/admin/SuperBanner";
+import AppIcon from "@/components/AppIcon";
 
 export default function AvisHome() {
   const router = useRouter();
@@ -73,6 +74,7 @@ export default function AvisHome() {
       <div className="min-h-screen bg-[#14306B] px-4 py-10">
         <div className="max-w-3xl mx-auto">
           <div className="text-center text-white mb-10">
+            <AppIcon app="avis" className="w-20 h-20 mb-4" />
             <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight">Avis</h1>
             <p className="mt-3 text-white/85 text-lg">Les retours d'un atelier, d'une formation ou d'une conférence, en moins d'une minute, depuis le téléphone. Anonymes. Résultats en direct.</p>
           </div>

@@ -21,6 +21,7 @@ const APPS = [
   ["nuage", "Nuage de mots", "Vos réponses, en direct à l'écran", "#CFFAFE", "#EDE9FE"],
   ["clicclac", "Clic-Clac", "Le photo booth de votre événement", "#FFE4E6", "#FEF3C7"],
   ["jukebox", "Jukebox", "C'est vous qui choisissez la musique", "#FAE8FF", "#E0E7FF"],
+  ["avis", "Avis", "Votre avis en moins d'une minute", "#CCF4F0", "#E8EEF8"],
 ];
 const W = 1200, H = 630, S = 250;
 

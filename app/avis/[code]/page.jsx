@@ -1,3 +1,4 @@
+import { shareMeta } from "@/lib/appIcons";
 import SuperBanner from "@/components/admin/SuperBanner";
 import Participant from "@/components/avis/Participant";
 import { loadSession } from "@/lib/avisServer";
@@ -10,7 +11,7 @@ export async function generateMetadata({ params }) {
     const s = await loadSession(code);
     if (!s) return {};
     const title = `Votre avis — ${s.title}`;
-    if (s.brand !== "perf360") return { title, openGraph: { title }, twitter: { title } };
+    if (s.brand !== "perf360") return { title, ...shareMeta("avis", title, "Donnez votre avis en moins d'une minute, depuis votre téléphone. Réponses anonymes.") };
     const img = "/brand/perf360/perf360-partage-1200x630.png?v=2";
     return {
       title,
