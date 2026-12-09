@@ -21,6 +21,7 @@ const fmtDay = (iso) => new Date(iso).toLocaleDateString("fr-FR", { day: "numeri
 export default function Bilan() {
   const [items, setItems] = useState(null); // [{ code, session, form, responses, series, createdAt }]
   const [failed, setFailed] = useState([]); // codes sans accès
+  const [showNotes, setShowNotes] = useState(false); // notes de l'auteur sous chaque commentaire
   const [allComments, setAllComments] = useState(true); // décoché : verbatims à citation acceptée seulement (à envoyer au client)
 
   useEffect(() => {
@@ -92,6 +93,12 @@ export default function Bilan() {
             <input type="checkbox" checked={allComments} onChange={(e) => setAllComments(e.target.checked)} className="accent-[#14306B]" />
             Inclure tous les commentaires (usage interne) — décochez pour un document à transmettre
           </label>
+          {(form.sat.on || form.rec.on) && (
+            <label className="flex items-center gap-2 text-sm ml-2">
+              <input type="checkbox" checked={showNotes} onChange={(e) => setShowNotes(e.target.checked)} className="accent-[#14306B]" />
+              Notes de l'auteur sous chaque commentaire
+            </label>
+          )}
           <span className="text-xs text-[#4C6CAE] w-full">Pour un PDF : « Imprimer », puis la destination « Enregistrer au format PDF ».</span>
           {failed.length > 0 && <p className="text-sm text-amber-700 w-full">Sans accès depuis cet appareil : {failed.map(formatCode).join(", ")}.</p>}
         </div>
@@ -180,7 +187,7 @@ export default function Bilan() {
             <H2>{allComments ? "Commentaires" : "Verbatims"}<span className="font-normal text-[8.5pt] text-[#4C6CAE]">{allComments ? (form.quote ? " — tous (usage interne) ; « non citable » : l'auteur n'a pas accepté la citation" : " — tous (usage interne)") : " — réponses dont l'auteur a accepté la citation anonyme"}</span></H2>
             {texts.map((t) => {
               const list = responses.filter((r) => textOf(r, t) && (allComments || r.quoteOk)).slice().reverse();
-              return <Quotes key={t.key} label={t.label} list={list.map((r) => ({ text: textOf(r, t), r }))} mark={allComments && form.quote} />;
+              return <Quotes key={t.key} label={t.label} list={list.map((r) => ({ text: textOf(r, t), r }))} mark={allComments && form.quote} notes={showNotes} form={form} />;
             })}
           </section>
         )}
@@ -225,7 +232,7 @@ function Bars({ rows, total, wide = false }) {
 }
 
 /* Un bloc de verbatims : réparti sur 1 à 3 colonnes selon la longueur moyenne. */
-function Quotes({ label, list, mark }) {
+function Quotes({ label, list, mark, notes, form }) {
   const avg = list.length ? list.reduce((a, x) => a + x.text.length, 0) / list.length : 0;
   const cols = list.length < 3 ? 1 : avg < 70 ? 3 : avg < 260 ? 2 : 1;
   return (
@@ -236,6 +243,13 @@ function Quotes({ label, list, mark }) {
         {list.map(({ text, r }, i) => (
           <li key={i} className={`break-inside-avoid mb-1.5 pl-2 border-l-2 text-[8.5pt] text-gray-800 ${mark && !r.quoteOk ? "border-gray-300" : "border-[var(--av-mark)]"}`}>
             <p className="whitespace-pre-line break-words">« {text} »{mark && !r.quoteOk && <span className="ml-1.5 text-[7pt] text-gray-500 whitespace-nowrap">non citable</span>}</p>
+            {notes && (form.sat.on && r.satisfaction != null || form.rec.on && r.recommend != null) && (
+              <p className="text-[7pt] text-[#4C6CAE]">
+                {form.sat.on && r.satisfaction != null && <>{FACES[r.satisfaction - 1].emoji} {r.satisfaction}/5</>}
+                {form.sat.on && r.satisfaction != null && form.rec.on && r.recommend != null && " · "}
+                {form.rec.on && r.recommend != null && <>recommandation {r.recommend}/10</>}
+              </p>
+            )}
           </li>
         ))}
       </ul>
