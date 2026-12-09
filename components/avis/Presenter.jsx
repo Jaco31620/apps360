@@ -1,20 +1,28 @@
 "use client";
 /*
- * Avis — écran organisateur (à projeter, fond clair, charte Perf360).
+ * Avis — écran organisateur (à projeter, fond clair). Habillage apps360 par
+ * défaut, ou la marque réglée par le super-admin (logo en tête).
  * En direct : nombre de réponses, satisfaction moyenne /5 (avec la répartition),
- * recommandation moyenne /10. Relecture toutes les 3 s (15 s envois fermés),
- * rien si l'onglet est caché ; veille après 2 h sans nouvelle réponse ni action
- * (15 s), arrêt après 24 h de veille (un clic relance). ?veille=test : 30 s / 1 min.
+ * recommandation moyenne /10, résultats des questions ajoutées (notes, choix,
+ * oui/non). Relecture toutes les 3 s (15 s réponses fermées), rien si l'onglet
+ * est caché ; veille après 2 h sans nouvelle réponse ni action (15 s), arrêt
+ * après 24 h de veille (un clic relance). ?veille=test : 30 s / 1 min.
  * Organisateur (jeton de l'appareil, obtenu par le code : #p=… ou « 🔑 Organisateur ») :
- * commentaires (jamais affichés par défaut), export CSV, ouvrir/fermer, réglages.
- * ?affichage : écran sans aucun réglage ni commentaire. ?super : jeton du super-admin.
+ * commentaires (jamais affichés par défaut), export CSV, bilan imprimable,
+ * questionnaire, ouvrir/fermer, réglages. ?affichage : écran sans réglage ni
+ * commentaire. ?super : jeton du super-admin (habillage réglable).
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { QRCodeSVG } from "qrcode.react";
 import { getAdminToken, setAdminToken, rememberSession, forgetSession } from "./storage";
-import { FACES, MAX_TITLE_LEN, faceOf, fmtNum, formatCode, fmtPresenterCode, guestLink, viewLink, presenterLink, toCsv } from "@/lib/avis";
+import FormEditor from "./FormEditor";
+import { Distribution, CustomResults, Comments, Tile } from "./Results";
+import {
+  MAX_TITLE_LEN, BRANDS, brandOf, normalizeForm, labelOf, faceOf, fmtNum, formatCode, fmtPresenterCode,
+  guestLink, viewLink, presenterLink, bilanLink, toCsv, downloadCsv,
+} from "@/lib/avis";
 import { appToken } from "@/components/admin/session";
 import { backdropClose } from "@/lib/backdrop";
 import { useWakeLock } from "@/components/jukebox/useWakeLock";
@@ -42,6 +50,7 @@ export default function Presenter({ code }) {
     return () => window.removeEventListener("popstate", onPop);
   }, []);
   const [settings, setSettings] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [comments, setComments] = useState(false);
   const [askCode, setAskCode] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
@@ -72,8 +81,9 @@ export default function Presenter({ code }) {
       if (d.token) { token.current = d.token; setAdminToken(code, d.token); }
       const changed = countRef.current != null && countRef.current !== d.stats?.count; // nouvelle réponse
       countRef.current = d.stats?.count ?? null;
+      d.session.form = normalizeForm(d.session.form);
       setData(d);
-      if (d.admin && !superRef.current) rememberSession(code, d.session.title);
+      if (d.admin && !superRef.current) rememberSession(code, d.session.title, d.series);
       return changed;
     } catch (e) { setDown(true); return false; }
   }, [code]);
@@ -154,7 +164,9 @@ export default function Presenter({ code }) {
   // commentaires affichés : relecture complète tout de suite
   useEffect(() => { if (comments) kick.current(); }, [comments]);
 
-  const act = async (action, extra = {}) => {
+  /* Action organisateur ; renvoie la réponse, ou false (erreur : message
+   * affiché, ou renvoyé si quiet). */
+  const act = async (action, extra = {}, quiet = false) => {
     try {
       const res = await fetch(`/api/avis/${code}/admin`, {
         method: "POST",
@@ -162,12 +174,22 @@ export default function Presenter({ code }) {
         body: JSON.stringify({ action, ...extra }),
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { alert(d.error || "Action impossible."); return false; }
-      if (d.token) { token.current = d.token; setAdminToken(code, d.token); }
+      if (!res.ok) { if (quiet) return { error: d.error || "Action impossible." }; alert(d.error || "Action impossible."); return false; }
+      if (d.token && action !== "duplicate") { token.current = d.token; setAdminToken(code, d.token); }
       activity();
-      if (action !== "delete") await refresh();
+      if (action !== "delete" && action !== "duplicate") await refresh();
       return d;
-    } catch (e) { alert("Connexion impossible, réessayez."); return false; }
+    } catch (e) { if (quiet) return { error: "Connexion impossible, réessayez." }; alert("Connexion impossible, réessayez."); return false; }
+  };
+
+  const duplicate = async () => {
+    if (!confirm("Créer une nouvelle session avec le même questionnaire (sans les réponses) ?")) return;
+    const d = await act("duplicate");
+    if (!d) return;
+    if (superMode) { window.location.href = `/avis/${d.code}/presenter?super`; return; }
+    setAdminToken(d.code, d.token);
+    rememberSession(d.code, data.session.title, data.series);
+    window.location.href = `/avis/${d.code}/presenter`; // page neuve (état remis à zéro)
   };
 
   const exportCsv = async () => {
@@ -175,13 +197,8 @@ export default function Presenter({ code }) {
       const res = await fetch(`/api/avis/${code}?adm=1&full=1`, { cache: "no-store", headers: { "x-avis-admin": token.current || "" } });
       const d = await res.json();
       if (!res.ok || !d.responses) throw new Error();
-      const blob = new Blob([toCsv(d.session, d.responses)], { type: "text/csv;charset=utf-8" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
       const day = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
-      a.download = `avis-${code}-${day}.csv`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      downloadCsv(`avis-${code}-${day}.csv`, toCsv([{ session: d.session, form: normalizeForm(d.session.form), responses: d.responses }]));
     } catch (e) { alert("Export impossible, réessayez."); }
   };
 
@@ -200,19 +217,23 @@ export default function Presenter({ code }) {
   }
 
   const s = data?.session;
+  const f = s?.form;
   const st = data?.stats;
+  const brand = brandOf(s?.brand);
   const isAdmin = !!data?.admin && !viewOnly;
   const open = s?.status === "open";
   const joinUrl = guestLink(origin, code);
   const host = origin.replace(/^https?:\/\//, "");
   const btn = "px-3.5 py-2 rounded-full text-sm font-semibold bg-white border border-[#8FAADC] text-[#14306B] hover:bg-[#E8EEF8] transition-colors";
+  const tiles = f ? 1 + (f.sat.on ? 1 : 0) + (f.rec.on ? 1 : 0) : 3;
+  const grid = { 1: "", 2: "lg:grid-cols-[1fr_1.6fr]", 3: "lg:grid-cols-[1fr_1.6fr_1fr]" }[tiles];
 
   return (
-    <div className="min-h-[100dvh] flex flex-col bg-[#F4F7FC] text-[#14306B]">
-      {/* En-tête : logo + titre, comment répondre */}
+    <div className="min-h-[100dvh] flex flex-col bg-[#F4F7FC] text-[#14306B]" style={brand.vars}>
+      {/* En-tête : logo (si marque) + titre, comment répondre */}
       <header className="flex flex-wrap items-start gap-6 px-6 sm:px-10 pt-6">
         <div className="min-w-0 flex-1">
-          <img src="/brand/perf360/perf360-logo.png" alt="Perf360" className="h-10 sm:h-12 w-auto mb-3" />
+          {brand.logo && <img src={brand.logo} alt={brand.label} className="h-10 sm:h-12 w-auto mb-3" />}
           <h1 className="text-3xl sm:text-5xl font-extrabold leading-tight">{s?.title || "…"}</h1>
           {s && !open && <p className="mt-2 text-base font-semibold text-[#4C6CAE]">🔒 Réponses fermées</p>}
         </div>
@@ -235,27 +256,31 @@ export default function Presenter({ code }) {
         {down && !data && <p className="text-center text-xl pt-20 text-[#4C6CAE]">Service momentanément indisponible… nouvel essai automatique.</p>}
         {!down && !data && <p className="text-center text-xl pt-20 text-[#4C6CAE]">Chargement…</p>}
         {st && (
-          <div className="grid gap-5 lg:grid-cols-[1fr_1.6fr_1fr]">
+          <div className={`grid gap-5 ${grid}`}>
             <Tile label="Réponses">
               <p className="text-7xl sm:text-8xl font-black tabular-nums">{st.count}</p>
               {st.count === 0 && <p className="text-[#4C6CAE] mt-2">{open ? "En attente des premières réponses…" : "Aucune réponse"}</p>}
             </Tile>
-            <Tile label="Satisfaction">
-              <div className="flex items-center justify-center gap-4">
-                {st.count > 0 && <span className="text-6xl sm:text-7xl">{faceOf(st.satisfaction).emoji}</span>}
-                <p className="text-7xl sm:text-8xl font-black tabular-nums">{fmtNum(st.satisfaction)}<span className="text-3xl sm:text-4xl font-bold text-[#4C6CAE]"> /5</span></p>
-              </div>
-              {st.count > 0 && <Distribution dist={st.dist} count={st.count} />}
-            </Tile>
-            <Tile label="Recommandation">
-              <p className="text-7xl sm:text-8xl font-black tabular-nums">{fmtNum(st.recommend)}<span className="text-3xl sm:text-4xl font-bold text-[#4C6CAE]"> /10</span></p>
-              {isAdmin && st.nps != null && (
-                <p className="mt-3 text-sm text-[#4C6CAE]" title="NPS : % de 9-10 moins % de 0-6">NPS {st.nps > 0 ? "+" : ""}{st.nps}</p>
-              )}
-            </Tile>
+            {f.sat.on && (
+              <Tile label="Satisfaction" title={labelOf(f, "sat")}>
+                <div className="flex items-center justify-center gap-4">
+                  {st.satN > 0 && <span className="text-6xl sm:text-7xl">{faceOf(st.satisfaction).emoji}</span>}
+                  <p className="text-7xl sm:text-8xl font-black tabular-nums">{fmtNum(st.satisfaction)}<span className="text-3xl sm:text-4xl font-bold text-[#4C6CAE]"> /5</span></p>
+                </div>
+                {st.satN > 0 && <Distribution dist={st.dist} count={st.satN} />}
+              </Tile>
+            )}
+            {f.rec.on && (
+              <Tile label="Recommandation" title={labelOf(f, "rec")}>
+                <p className="text-7xl sm:text-8xl font-black tabular-nums">{fmtNum(st.recommend)}<span className="text-3xl sm:text-4xl font-bold text-[#4C6CAE]"> /10</span></p>
+                {isAdmin && st.nps != null && <p className="mt-3 text-sm text-[#4C6CAE]" title="NPS : % de 9-10 moins % de 0-6">NPS {st.nps > 0 ? "+" : ""}{st.nps}</p>}
+              </Tile>
+            )}
           </div>
         )}
-        {isAdmin && comments && <Comments responses={data.responses} />}
+        {st && <CustomResults form={f} stats={st} />}
+        {isAdmin && comments && <Comments form={f} responses={data.responses} />}
+        {brand.footLogo && <img src={brand.footLogo} alt="apps360" className="h-6 w-auto mt-8 opacity-60" />}
       </main>
 
       {/* Barre du bas */}
@@ -264,12 +289,11 @@ export default function Presenter({ code }) {
         <div className="flex-1" />
         {superMode && data && !data.admin && <Link href="/avis/super" className={btn}>🛡️ Session expirée</Link>}
         {data && !data.admin && !viewOnly && !superMode && <button onClick={() => setAskCode(true)} className={btn}>🔑 Organisateur</button>}
-        {isAdmin && s && (
-          <button onClick={() => act(open ? "close" : "open")} className={btn}>{open ? "⏸ Fermer les réponses" : "▶ Ouvrir les réponses"}</button>
-        )}
+        {isAdmin && s && <button onClick={() => act(open ? "close" : "open")} className={btn}>{open ? "⏸ Fermer les réponses" : "▶ Ouvrir les réponses"}</button>}
         {isAdmin && <button onClick={() => setComments((v) => !v)} className={btn}>{comments ? "🙈 Masquer les commentaires" : "💬 Afficher les commentaires"}</button>}
-        {isAdmin && st?.count > 0 && <button onClick={exportCsv} className={btn} title="Fichier CSV pour Excel">⬇ Export CSV</button>}
         {isAdmin && <button onClick={copyLink} className={btn} title="Lien à coller dans un e-mail, un message, un chat…">{linkCopied ? "✓ Lien copié" : "🔗 Copier le lien pour répondre"}</button>}
+        {isAdmin && st?.count > 0 && <button onClick={exportCsv} className={btn} title="Fichier CSV pour Excel">⬇ CSV</button>}
+        {isAdmin && st?.count > 0 && <a href={bilanLink("", [code], superMode)} target="_blank" rel="noopener" className={btn} title="Synthèse d'une page, à imprimer ou enregistrer en PDF">📄 Bilan</a>}
         {!viewOnly && open && <button onClick={openQr} className={btn}>QR code</button>}
         <button onClick={toggleFullscreen} className={`${btn} ${viewOnly ? "opacity-40 hover:opacity-100" : ""}`} title="Plein écran">⛶</button>
         {isAdmin && <button onClick={() => setSettings(true)} className={btn} aria-label="Réglages">⚙️</button>}
@@ -289,10 +313,10 @@ export default function Presenter({ code }) {
           <p className="text-3xl sm:text-5xl font-extrabold">Scannez pour donner votre avis</p>
           <div className="bg-white p-5 rounded-3xl"><QRCodeSVG value={joinUrl} size={340} fgColor={NAVY} /></div>
           <p className="text-2xl text-white/80">ou rendez-vous sur <b className="text-white">{host}/avis</b> avec le code</p>
-          <p className="text-6xl font-black tracking-widest text-[#5CB531]">{formatCode(code)}</p>
+          <p className="text-6xl font-black tracking-widest text-[var(--av-accent)]">{formatCode(code)}</p>
           {st && (
             <p className="mt-2 text-3xl sm:text-4xl font-extrabold bg-white/10 rounded-full px-8 py-3">
-              <span className="tabular-nums text-[#5CB531]">{st.count}</span> réponse{st.count > 1 ? "s" : ""}
+              <span className="tabular-nums text-[var(--av-accent)]">{st.count}</span> réponse{st.count > 1 ? "s" : ""}
             </p>
           )}
         </div>
@@ -303,75 +327,17 @@ export default function Presenter({ code }) {
           onSubmit={async (pin) => { const e = await join(pin); setJoinErr(e || ""); if (!e) setAskCode(false); }} />
       )}
 
+      {editing && isAdmin && f && (
+        <FormEditor form={f} answered={st?.count || 0} previewUrl={joinUrl} onClose={() => setEditing(false)}
+          onSave={async (form) => { const r = await act("form", { form }, true); return r?.error || null; }} />
+      )}
+
       {settings && isAdmin && s && (
-        <Settings session={s} code={code} origin={origin} presenterCode={data.presenterCode} superMode={superMode} act={act}
-          onClose={() => setSettings(false)}
+        <Settings session={s} series={data.series || ""} code={code} origin={origin} presenterCode={data.presenterCode} superMode={superMode} act={act}
+          onClose={() => setSettings(false)} onEditForm={() => { setSettings(false); setEditing(true); }} onDuplicate={duplicate}
           onLeave={() => { forgetSession(code); token.current = null; router.push("/avis"); }}
           onDeleted={() => { forgetSession(code); router.push(superMode ? "/avis/super" : "/avis"); }} />
       )}
-    </div>
-  );
-}
-
-function Tile({ label, children }) {
-  return (
-    <section className="bg-white rounded-3xl shadow-md border border-[#8FAADC]/40 p-6 text-center flex flex-col justify-center">
-      <h2 className="text-lg sm:text-xl font-bold uppercase tracking-wider text-[#2E8534] mb-2">{label}</h2>
-      {children}
-    </section>
-  );
-}
-
-/* Répartition des notes 1 → 5 (barres horizontales). */
-function Distribution({ dist, count }) {
-  const max = Math.max(...dist, 1);
-  return (
-    <div className="mt-5 space-y-1.5 max-w-md mx-auto w-full">
-      {[...FACES].reverse().map((f) => {
-        const n = dist[f.v - 1];
-        return (
-          <div key={f.v} className="flex items-center gap-3" title={`${f.label} : ${n}`}>
-            <span className="text-2xl w-8">{f.emoji}</span>
-            <div className="flex-1 h-5 bg-[#E8EEF8] rounded-full overflow-hidden">
-              <div className="h-full rounded-full bg-[#5CB531] transition-all duration-500" style={{ width: `${(n / max) * 100}%` }} />
-            </div>
-            <span className="w-16 text-right font-bold tabular-nums">{n} <span className="text-xs font-normal text-[#4C6CAE]">({Math.round((n / count) * 100)} %)</span></span>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-/* Commentaires (organisateur seulement) : deux colonnes. */
-function Comments({ responses }) {
-  if (!responses) return <p className="text-center text-[#4C6CAE] mt-8">Chargement des commentaires…</p>;
-  const cols = [
-    { key: "liked", title: "👍 Ce que vous avez préféré / allez refaire" },
-    { key: "improve", title: "💡 Ce qui pourrait être amélioré" },
-  ];
-  return (
-    <div className="grid gap-5 md:grid-cols-2 mt-6">
-      {cols.map((c) => {
-        const list = responses.filter((r) => r[c.key]).slice().reverse();
-        return (
-          <section key={c.key} className="bg-white rounded-3xl shadow-md border border-[#8FAADC]/40 p-5">
-            <h2 className="font-extrabold text-lg mb-3">{c.title} <span className="text-sm font-semibold text-[#4C6CAE]">({list.length})</span></h2>
-            {list.length === 0 && <p className="text-[#4C6CAE]">Aucun commentaire.</p>}
-            <ul className="space-y-2.5">
-              {list.map((r, i) => (
-                <li key={i} className="bg-[#F4F7FC] rounded-2xl px-4 py-3">
-                  <p className="whitespace-pre-line break-words text-gray-800">{r[c.key]}</p>
-                  <p className="text-xs mt-1.5 text-[#4C6CAE]">
-                    {FACES[r.satisfaction - 1].emoji} {r.satisfaction}/5 · {r.recommend}/10
-                    {r.quoteOk && <span className="ml-2 inline-block bg-[#2E8534] text-white font-semibold rounded-full px-2 py-0.5">citation acceptée</span>}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          </section>
-        );
-      })}
     </div>
   );
 }
@@ -397,8 +363,9 @@ function CodeDialog({ error, onClose, onSubmit }) {
   );
 }
 
-function Settings({ session, code, origin, presenterCode, superMode, act, onClose, onLeave, onDeleted }) {
+function Settings({ session, series, code, origin, presenterCode, superMode, act, onClose, onEditForm, onDuplicate, onLeave, onDeleted }) {
   const [title, setTitle] = useState(session.title);
+  const [prog, setProg] = useState(series);
   const [copied, setCopied] = useState("");
   const [show, setShow] = useState(false);
   const copy = async (text, which) => {
@@ -406,6 +373,8 @@ function Settings({ session, code, origin, presenterCode, superMode, act, onClos
   };
   const line = "w-full border-2 border-gray-200 rounded-full py-2 text-sm font-semibold hover:bg-gray-50";
   const h3 = "text-sm font-semibold text-gray-600";
+  const field = "w-full border-2 border-gray-200 rounded-xl px-3 py-2 focus:border-[#4C6CAE] outline-none";
+  const save = "bg-[#14306B] disabled:opacity-40 text-white text-sm font-bold px-4 py-2 rounded-full";
   return (
     <div className="fixed inset-0 z-50 bg-black/50 flex justify-end" {...backdropClose(onClose)}>
       <div className="w-full max-w-sm h-full bg-white text-gray-900 overflow-y-auto p-6 space-y-6" onClick={(e) => e.stopPropagation()}>
@@ -415,12 +384,32 @@ function Settings({ session, code, origin, presenterCode, superMode, act, onClos
         </div>
 
         <section className="space-y-2">
-          <label className={h3} htmlFor="avis-title">Titre de l'atelier</label>
-          <textarea id="avis-title" rows={2} maxLength={MAX_TITLE_LEN} value={title} onChange={(e) => setTitle(e.target.value)}
-            className="w-full border-2 border-gray-200 rounded-xl px-3 py-2 focus:border-[#4C6CAE] outline-none resize-none" />
-          <button disabled={!title.trim() || title === session.title} onClick={() => act("title", { title })}
-            className="bg-[#14306B] disabled:opacity-40 text-white text-sm font-bold px-4 py-2 rounded-full">Enregistrer</button>
+          <label className={h3} htmlFor="avis-title">Titre</label>
+          <textarea id="avis-title" rows={2} maxLength={MAX_TITLE_LEN} value={title} onChange={(e) => setTitle(e.target.value)} className={`${field} resize-none`} />
+          <button disabled={!title.trim() || title === session.title} onClick={() => act("title", { title })} className={save}>Enregistrer</button>
         </section>
+
+        <section className="space-y-2">
+          <h3 className={h3}>📝 Questionnaire</h3>
+          <button onClick={onEditForm} className="w-full bg-[#14306B] text-white rounded-full py-2 text-sm font-bold">Modifier les questions</button>
+          <p className="text-xs text-gray-400">Type de session, questions, ajout de questions, message de remerciement.</p>
+        </section>
+
+        <section className="space-y-2">
+          <label className={h3} htmlFor="avis-series">Programme <span className="font-normal text-gray-400">(facultatif)</span></label>
+          <input id="avis-series" maxLength={80} value={prog} onChange={(e) => setProg(e.target.value)} placeholder="Ex. : Client X — cycle 2027" className={field} />
+          <button disabled={prog.trim() === series} onClick={() => act("series", { series: prog })} className={save}>Enregistrer</button>
+          <p className="text-xs text-gray-400">Les sessions d'un même programme ont un bilan commun (page d'accueil Avis, « Mes sessions »).</p>
+        </section>
+
+        {superMode && (
+          <section className="space-y-2">
+            <h3 className={h3}>🛡️ Habillage (administrateur)</h3>
+            <select value={session.brand || ""} onChange={(e) => act("brand", { brand: e.target.value })} className={field}>
+              {Object.entries(BRANDS).map(([k, b]) => <option key={k} value={k === "apps360" ? "" : k}>{b.label}</option>)}
+            </select>
+          </section>
+        )}
 
         <section className="space-y-2">
           <h3 className={h3}>📱 Participants</h3>
@@ -447,6 +436,7 @@ function Settings({ session, code, origin, presenterCode, superMode, act, onClos
         </section>
 
         <section className="space-y-2 pt-4 border-t border-gray-100">
+          <button onClick={onDuplicate} className={line}>Dupliquer (même questionnaire, sans les réponses)</button>
           <button onClick={() => confirm("Effacer toutes les réponses ?\nLes participants pourront répondre à nouveau seulement depuis un autre appareil.") && act("reset")}
             className="w-full border-2 border-orange-200 text-orange-600 rounded-full py-2 text-sm font-semibold hover:bg-orange-50">Réinitialiser les réponses</button>
           <button onClick={async () => confirm("Supprimer définitivement cette session et ses réponses ?") && (await act("delete")) && onDeleted()}

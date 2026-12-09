@@ -1,10 +1,10 @@
 "use client";
 /*
  * Avis — super-admin (/avis/super), modèle validé de Nuage de mots : ligne
- * repliée (titre, note, code, réponses, moyennes, « Organiser ↗ » en nouvel
+ * repliée (titre, note, programme, habillage, code, réponses, moyennes, « Organiser ↗ » en nouvel
  * onglet) ; dépliée : une ligne par destinataire (Organisateur / Participants /
- * Écran d'affichage : Ouvrir · Copier le lien · Envoyer), réglages repliés,
- * dates et suppression. Connexion commune du backoffice (session.js, clé
+ * Écran d'affichage : Ouvrir · Copier le lien · Envoyer), réglages repliés
+ * (titre, note, programme, habillage), bilan, duplication, suppression. Connexion commune du backoffice (session.js, clé
  * avis_super). Une lecture à l'ouverture, puis seulement sur « Actualiser ».
  */
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -14,7 +14,7 @@ import AdminBar from "@/components/admin/AdminBar";
 import { appToken, dropApp, ensureApp, login, logout } from "@/components/admin/session";
 import PasswordInput from "@/components/PasswordInput";
 import ShareActions from "@/components/jukebox/ShareActions";
-import { MAX_TITLE_LEN, avisMessage, guestLink, presenterLink, viewLink, fmtPresenterCode, formatCode, fmtNum } from "@/lib/avis";
+import { MAX_TITLE_LEN, BRANDS, WORDS, avisMessage, guestLink, presenterLink, viewLink, bilanLink, fmtPresenterCode, formatCode, fmtNum } from "@/lib/avis";
 
 async function api(body) {
   const res = await fetch("/api/avis/super", {
@@ -103,6 +103,17 @@ export default function SuperApp() {
     const r = await call({ action: "newcode", code: s.code }, setRowErr);
     if (r) patch(s.code, { presenterCode: r.presenterCode });
   };
+  const added = (s, after = {}) => {
+    setData((d) => ({ total: d.total + 1, sessions: [s, ...d.sessions] }));
+    setQ(""); setFilter("all");
+    show(s.code);
+    setStart({ code: s.code, ...after });
+  };
+  const duplicate = async (s) => {
+    if (!canLeave()) return;
+    const r = await call({ action: "duplicate", code: s.code }, setRowErr);
+    if (r) added(r.session, { ok: "✓ Copie créée (même questionnaire, sans les réponses)" });
+  };
   const remove = async (s) => {
     if (!confirm(`Supprimer définitivement « ${s.title} » (${plural(s.stats.count, "réponse")}) ?`)) return;
     if (await call({ action: "delete", code: s.code }, setRowErr)) {
@@ -128,14 +139,14 @@ export default function SuperApp() {
   const all = data?.sessions || [];
   const needle = q.trim().toLowerCase();
   const digits = needle.replace(/\s/g, "");
-  const matches = (s) => !needle || [s.title, s.note].some((x) => x.toLowerCase().includes(needle)) || (digits && s.code.includes(digits));
+  const matches = (s) => !needle || [s.title, s.note, s.series].some((x) => x.toLowerCase().includes(needle)) || (digits && s.code.includes(digits));
   const shown = all.filter((s) => (s.code === openCode && dirty) || (keep[filter](s) && matches(s)));
   return (
     <Page>
       <div className="flex flex-wrap items-end justify-between gap-3 mb-5">
         <div>
           <p className="text-xs font-bold uppercase tracking-wider text-[#2E8534]">Super-admin</p>
-          <h1 className="text-3xl font-black text-[#14306B]">Avis — retours d'atelier</h1>
+          <h1 className="text-3xl font-black text-[#14306B]">Avis</h1>
           {data && <p className="text-sm text-gray-500">{plural(data.total, "session")}{data.total > all.length ? ` (${all.length} affichées)` : ""} · {plural(all.reduce((t, s) => t + s.stats.count, 0), "réponse")}</p>}
         </div>
         <div className="flex items-center gap-3">
@@ -146,16 +157,10 @@ export default function SuperApp() {
       </div>
       {err && <p className="text-red-600 text-sm mb-3">{err}</p>}
       {creating && <Create call={call} busy={busy} canLeave={canLeave} onCancel={() => setCreating(false)}
-        onCreated={(s, after) => {
-          setCreating(false);
-          setData((d) => ({ total: d.total + 1, sessions: [s, ...d.sessions] }));
-          setQ(""); setFilter("all");
-          show(s.code);
-          setStart({ code: s.code, ...after });
-        }} />}
+        onCreated={(s, after) => { setCreating(false); added(s, after); }} />}
       {all.length > 0 && (
         <div className="space-y-3 mb-4">
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher (titre, code, note)" className={`${input} bg-white`} />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher (titre, code, note, programme)" className={`${input} bg-white`} />
           <div className="flex flex-wrap gap-2">
             {FILTERS.map(([k, label]) => (
               <button key={k} onClick={() => setFilter(k)} aria-pressed={filter === k}
@@ -163,6 +168,9 @@ export default function SuperApp() {
                 {label} ({all.filter(keep[k]).length})
               </button>
             ))}
+            {shown.length > 1 && shown.length <= 60 && (needle || filter !== "all") && (
+              <a href={bilanLink("", shown.map((x) => x.code), true)} target="_blank" rel="noopener" className="text-xs font-bold px-3 py-1.5 rounded-full bg-white border border-[#14306B] text-[#14306B]">📄 Bilan des {shown.length} sessions affichées ↗</a>
+            )}
           </div>
         </div>
       )}
@@ -176,9 +184,11 @@ export default function SuperApp() {
                 <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${s.status === "open" ? "bg-green-500" : "bg-gray-300"}`} title={s.status === "open" ? "Réponses ouvertes" : "Réponses fermées"} />
                 <span className="min-w-0">
                   <span className="block font-bold text-gray-900 truncate">{s.title}</span>
-                  {s.note && <span className="block text-xs text-[#4C6CAE] truncate">📝 {s.note}</span>}
+                  {(s.note || s.series) && <span className="block text-xs text-[#4C6CAE] truncate">{s.series && `📁 ${s.series}`}{s.series && s.note && " · "}{s.note && `📝 ${s.note}`}</span>}
                   <span className="block text-xs text-gray-500">
                     <span className="font-mono font-bold text-[#2E8534]">{formatCode(s.code)}</span>
+                    {s.brand && <span className="font-semibold text-[#2E8534]"> · {BRANDS[s.brand]?.label || s.brand}</span>}
+                    {s.word !== "atelier" && ` · ${WORDS[s.word]?.label}`}
                     {s.status !== "open" && " · 🔒 fermée"} · {plural(s.stats.count, "réponse")}
                     {s.stats.count > 0 && ` · ${fmtNum(s.stats.satisfaction)}/5 · ${fmtNum(s.stats.recommend)}/10`} · actif {ago(s.activeAt)}
                   </span>
@@ -199,6 +209,8 @@ export default function SuperApp() {
                 </details>
                 <div className="flex flex-wrap items-center gap-2 border-t border-gray-100 pt-4">
                   <p className="text-xs text-gray-500 mr-auto">Créée le {fmtDay(s.createdAt)} · suppression automatique le {fmtDay(s.purgeAt)} sans nouvelle activité</p>
+                  {s.stats.count > 0 && <a href={bilanLink("", [s.code], true)} target="_blank" rel="noopener" className={small}>📄 Bilan ↗</a>}
+                  <button onClick={() => duplicate(s)} disabled={busy} className={small}>Dupliquer</button>
                   <button onClick={() => remove(s)} disabled={busy} className="text-xs text-red-500 underline disabled:opacity-40">Supprimer</button>
                 </div>
               </div>
@@ -216,7 +228,7 @@ function Page({ children }) {
       <AdminBar current="avis" />
       <div className="max-w-5xl mx-auto px-4 py-6">
         <Link href="/avis" className="inline-flex items-center gap-2 text-sm font-bold text-gray-500 mb-4">
-          <img src="/brand/perf360/perf360-favicon.svg" alt="" className="w-5 h-5 rounded" /> Avis (Perf360)
+          <img src="/icon-apps360.svg" alt="" className="w-5 h-5 rounded" /> Avis
         </Link>
         {children}
       </div>
@@ -231,19 +243,27 @@ const Optional = () => <span className="font-normal text-gray-400">(facultatif)<
 function Fields({ v, set }) {
   return (
     <>
-      <Field label="Titre de l'atelier"><input maxLength={MAX_TITLE_LEN} value={v.title} onChange={(e) => set({ title: e.target.value })} className={input} /></Field>
+      <Field label="Titre"><input maxLength={MAX_TITLE_LEN} value={v.title} onChange={(e) => set({ title: e.target.value })} className={input} /></Field>
+      <div className="grid sm:grid-cols-2 gap-3">
+        <Field label={<>Programme <Optional /></>}><input value={v.series} maxLength={80} onChange={(e) => set({ series: e.target.value })} placeholder="Regroupe les sessions pour un bilan" className={input} /></Field>
+        <Field label="Habillage">
+          <select value={v.brand} onChange={(e) => set({ brand: e.target.value })} className={input}>
+            {Object.entries(BRANDS).map(([k, b]) => <option key={k} value={k === "apps360" ? "" : k}>{b.label}</option>)}
+          </select>
+        </Field>
+      </div>
       <Field label={<>Note interne <Optional /></>}><input value={v.note} maxLength={300} onChange={(e) => set({ note: e.target.value })} placeholder="Client, lieu, intervenant…" className={input} /></Field>
     </>
   );
 }
 
 function Edit({ s, call, busy, onDirty, onSaved }) {
-  const pick = (x) => ({ title: x.title, note: x.note });
+  const pick = (x) => ({ title: x.title, note: x.note, series: x.series, brand: x.brand });
   const [base, setBase] = useState(() => pick(s));
   const [v, setV] = useState(base);
   const [saved, setSaved] = useState(false);
   const [err, setErr] = useState("");
-  const dirty = v.title !== base.title || v.note !== base.note;
+  const dirty = ["title", "note", "series", "brand"].some((k) => v[k] !== base[k]);
   useEffect(() => { onDirty(dirty); }, [dirty, onDirty]);
   const set = (p) => { setV({ ...v, ...p }); setSaved(false); };
   const submit = async (e) => {
@@ -262,14 +282,14 @@ function Edit({ s, call, busy, onDirty, onSaved }) {
         {dirty && <button type="button" onClick={() => setV(base)} className={small}>Annuler</button>}
         {saved && !dirty && <span className="font-semibold text-green-600">✓ Enregistré</span>}
         {err && <span className="text-red-600">{err}</span>}
-        <span className="text-xs text-gray-400">Commentaires, export et réinitialisation : bouton Organiser.</span>
+        <span className="text-xs text-gray-400">Questions, commentaires, export et réinitialisation : bouton Organiser.</span>
       </div>
     </form>
   );
 }
 
 function Create({ call, busy, canLeave, onCreated, onCancel }) {
-  const [v, setV] = useState({ title: "", note: "", open: true });
+  const [v, setV] = useState({ title: "", note: "", series: "", brand: "", open: true });
   const [to, setTo] = useState("");
   const [err, setErr] = useState("");
   const set = (p) => setV({ ...v, ...p });

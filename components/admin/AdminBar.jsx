@@ -13,7 +13,7 @@ const ITEMS = [
   { key: "clicclac", label: "Clic-Clac", icon: "/icon-clicclac.svg", href: "/clic-clac/super" },
   { key: "ami", label: "Ami Invisible", icon: "/icon-ami-invisible.svg", href: "/ami-invisible/super" },
   { key: "nuage", label: "Nuage de mots", icon: "/icons/nuage-192.png", href: "/nuage/super" },
-  { key: "avis", label: "Avis", icon: "/brand/perf360/perf360-favicon.svg", href: "/avis/super" },
+  { key: "avis", label: "Avis", icon: "/icon-apps360.svg", href: "/avis/super" },
 ];
 
 export default function AdminBar({ current }) {

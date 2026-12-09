@@ -36,3 +36,17 @@ alter table public.avis_responses enable row level security;
 -- nouvelles tables du schéma public : droits explicites (service_role seul)
 revoke all on public.avis_sessions, public.avis_responses from anon, authenticated;
 grant all on public.avis_sessions, public.avis_responses to service_role;
+
+-- ── v2 (09/12/2026) : questionnaire administrable, habillage, programmes ──
+-- Habillage : null = apps360 (défaut), 'perf360' = réglé par le super-admin.
+-- Les sessions existantes (créées avant la v2) passent en Perf360 : la colonne
+-- est créée avec 'perf360' par défaut, puis le défaut est retiré.
+alter table public.avis_sessions add column if not exists brand text default 'perf360';
+alter table public.avis_sessions alter column brand drop default;
+alter table public.avis_sessions add column if not exists form jsonb not null default '{}'::jsonb;
+alter table public.avis_sessions add column if not exists series text not null default '';
+
+-- questions désactivables : notes facultatives ; réponses aux questions ajoutées
+alter table public.avis_responses alter column satisfaction drop not null;
+alter table public.avis_responses alter column recommend drop not null;
+alter table public.avis_responses add column if not exists answers jsonb not null default '{}'::jsonb;

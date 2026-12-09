@@ -1,19 +1,19 @@
 /*
  * Route PUBLIQUE d'une session Avis.
- * - GET : session + statistiques (nombre de réponses, moyennes, répartition).
+ * - GET : session (titre, statut, questionnaire, habillage) + statistiques
+ *         (nombre de réponses, moyennes, répartitions ; jamais de texte).
  *         ?lite=1 : session seule (page participant).
  *         Sans en-tête x-avis-admin ni ?adm, la réponse est la même pour tous
  *         → gardée 2 s par le CDN Vercel.
- *         Avec x-avis-admin valide (+ ?adm=1) : code organisateur ; ?full=1 en
- *         plus : réponses complètes (textes, accord de citation), jamais
- *         l'identifiant de l'appareil.
+ *         Avec x-avis-admin valide (+ ?adm=1) : code organisateur, programme,
+ *         date ; ?full=1 en plus : réponses complètes (textes, accord de
+ *         citation), jamais l'identifiant de l'appareil.
  * - POST : envoi d'une réponse { participantId, satisfaction, recommend, liked,
- *          improve, quoteOk } — une seule par appareil (409 sinon).
+ *          improve, answers, quoteOk } — une seule par appareil (409 sinon).
  */
-import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
-import { loadSession, publicSession, canManage, renewToken, responsesOf, fullResponse, statsOf, touch } from "@/lib/avisServer";
+import { loadSession, publicSession, canManage, isSuperToken, renewToken, responsesOf, fullResponse, statsOf, touch, insertResponse } from "@/lib/avisServer";
 import { tooMany, clientIp } from "@/lib/jukeboxRate";
-import { cleanText } from "@/lib/avis";
+import { cleanText, cleanAnswers, hasText } from "@/lib/avis";
 import { metered } from "@/lib/usageMeter";
 
 export const runtime = "nodejs";
@@ -37,10 +37,13 @@ async function GET_(req, { params }) {
     const admin = wantsAdmin && canManage(tok, s);
     const full = admin && url.searchParams.has("full");
     const rows = await responsesOf(s, full);
-    const out = { session: publicSession(s), stats: statsOf(rows) };
+    const out = { session: publicSession(s), stats: statsOf(rows, s.form) };
     if (admin) {
       out.admin = true;
+      out.super = isSuperToken(tok);
       out.presenterCode = s.presenter_code;
+      out.series = s.series;
+      out.createdAt = s.created_at;
       const fresh = renewToken(tok, s);
       if (fresh) out.token = fresh;
       if (full) out.responses = rows.map(fullResponse);
@@ -57,21 +60,26 @@ async function POST_(req, { params }) {
   let body;
   try { body = await req.json(); } catch (e) { return Response.json({ error: "Requête invalide." }, { status: 400 }); }
   const pid = body?.participantId;
-  const satisfaction = int(body?.satisfaction, 1, 5);
-  const recommend = int(body?.recommend, 0, 10);
   if (!validPid(pid)) return Response.json({ error: "Appareil non reconnu : rechargez la page." }, { status: 400 });
-  if (satisfaction == null) return Response.json({ error: "Merci d'indiquer votre satisfaction." }, { status: 400 });
-  if (recommend == null) return Response.json({ error: "Merci d'indiquer si vous recommanderiez l'atelier." }, { status: 400 });
   try {
     const s = await loadSession(code);
     if (!s) return Response.json({ error: "Session introuvable." }, { status: 404 });
-    if (s.status !== "open") return Response.json({ error: "Les réponses sont fermées pour cet atelier." }, { status: 403 });
+    if (s.status !== "open") return Response.json({ error: "Les réponses sont fermées." }, { status: 403 });
+    const f = s.form;
+    const satisfaction = f.sat.on ? int(body?.satisfaction, 1, 5) : null;
+    const recommend = f.rec.on ? int(body?.recommend, 0, 10) : null;
+    if (f.sat.on && satisfaction == null) return Response.json({ error: "Merci d'indiquer votre satisfaction." }, { status: 400 });
+    if (f.rec.on && recommend == null) return Response.json({ error: "Merci d'indiquer si vous recommanderiez." }, { status: 400 });
+    const { answers, error: bad } = cleanAnswers(f, body?.answers);
+    if (bad) return Response.json({ error: bad }, { status: 400 });
+
     // large : toute une salle partage souvent la même adresse
     if (await tooMany(`avis:r:${s.id}:${clientIp(req)}`, 300, 60))
       return Response.json({ error: "Trop d'envois d'un coup : réessayez dans une minute." }, { status: 429 });
-    const { error } = await getSupabaseAdmin().from("avis_responses").insert({
+    const error = await insertResponse({
       session_id: s.id, participant_id: pid, satisfaction, recommend,
-      liked: cleanText(body?.liked), improve: cleanText(body?.improve), quote_ok: body?.quoteOk === true,
+      liked: f.liked.on ? cleanText(body?.liked) : "", improve: f.improve.on ? cleanText(body?.improve) : "",
+      answers, quote_ok: f.quote && hasText(f) && body?.quoteOk === true,
     });
     if (error?.code === "23505") return Response.json({ error: "Vous avez déjà répondu.", done: true }, { status: 409 });
     if (error) throw error;

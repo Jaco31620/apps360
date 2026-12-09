@@ -1,12 +1,14 @@
 "use client";
 /*
  * Avis — stockage local : identifiant de l'appareil, réponse déjà donnée,
- * jetons organisateur et liste « Mes sessions ». Tout est protégé par try/catch
- * (navigation privée, stockage bloqué…).
+ * jetons organisateur, « Mes sessions » (avec leur programme) et « Mes
+ * modèles » de questionnaire. Tout est protégé par try/catch (navigation
+ * privée, stockage bloqué…).
  */
 const get = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const set = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* ignoré */ } };
 const del = (k) => { try { localStorage.removeItem(k); } catch (e) { /* ignoré */ } };
+const list = (k) => { try { const v = JSON.parse(get(k) || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
 
 export function participantId() {
   let pid = get("avis_pid");
@@ -23,17 +25,27 @@ export const markDone = (code) => set(`avis_done_${code}`, "1");
 export const getAdminToken = (code) => get(`avis_admin_${code}`);
 export const setAdminToken = (code, token) => set(`avis_admin_${code}`, token);
 
-export function mySessions() {
-  try { return JSON.parse(get("avis_mine") || "[]"); } catch (e) { return []; }
-}
-export function rememberSession(code, title) {
-  const list = mySessions();
-  const old = list.find((c) => c.code === code);
-  const rest = list.filter((c) => c.code !== code);
-  rest.unshift({ code, title, createdAt: old?.createdAt || new Date().toISOString() });
-  set("avis_mine", JSON.stringify(rest.slice(0, 50)));
+/* Mes sessions : { code, title, series, createdAt } */
+export const mySessions = () => list("avis_mine");
+export function rememberSession(code, title, series) {
+  const all = mySessions();
+  const old = all.find((c) => c.code === code);
+  const next = { code, title, series: series ?? old?.series ?? "", createdAt: old?.createdAt || new Date().toISOString() };
+  if (old && old.title === next.title && old.series === next.series) return;
+  set("avis_mine", JSON.stringify([next, ...all.filter((c) => c.code !== code)].slice(0, 100)));
 }
 export function forgetSession(code) {
   set("avis_mine", JSON.stringify(mySessions().filter((c) => c.code !== code)));
   del(`avis_admin_${code}`);
+}
+
+/* Mes modèles de questionnaire : { name, form } */
+export const myModels = () => list("avis_models");
+export function saveModel(name, form) {
+  const n = String(name || "").trim().slice(0, 60);
+  if (!n) return;
+  set("avis_models", JSON.stringify([{ name: n, form }, ...myModels().filter((m) => m.name !== n)].slice(0, 30)));
+}
+export function deleteModel(name) {
+  set("avis_models", JSON.stringify(myModels().filter((m) => m.name !== name)));
 }
