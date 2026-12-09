@@ -7,7 +7,7 @@
  *   prepare : étape qui suit la création (session « en préparation ») — titre,
  *             modèle de questionnaire, programme, puis « C'est prêt » (ouvre
  *             les réponses et affiche le QR) ou « Enregistrer pour plus tard ».
- *   sinon   : ⚙️ › Modifier les questions (Enregistrer / Annuler).
+ *   sinon   : ⚙️ › Modifier les questions (titre et questionnaire ; Enregistrer / Annuler).
  * Éditeur : type de session, questions standard activables et libellés
  * modifiables, questions ajoutées (jusqu'à 5), case de citation, message de
  * remerciement + lien, enregistrement comme modèle (sur l'appareil). Une fois
@@ -88,7 +88,7 @@ export default function FormEditor({ session, form, series = "", answered = 0, p
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-[#F4F7FC] text-gray-900">
       <header className="flex items-center gap-3 px-4 sm:px-8 py-3 bg-white border-b border-[#8FAADC]/40">
-        <h2 className="flex-1 min-w-0 text-lg sm:text-xl font-extrabold text-[#14306B] truncate">{prepare ? "📝 Préparer le questionnaire" : "📝 Questionnaire"}</h2>
+        <h2 className="flex-1 min-w-0 text-lg sm:text-xl font-extrabold text-[#14306B] truncate">{prepare ? "📝 Préparer le questionnaire" : "📝 Titre et questionnaire"}</h2>
         <button onClick={close} className="text-gray-400 hover:text-gray-700 text-xl" aria-label="Fermer">✕</button>
       </header>
       <div className="lg:hidden flex gap-1 mx-4 mt-3 p-1 bg-white rounded-full border border-[#8FAADC]/40">{tabBtn("edit", "✏️ Modifier")}{tabBtn("preview", "👁 Aperçu")}</div>
@@ -107,12 +107,10 @@ export default function FormEditor({ session, form, series = "", answered = 0, p
           <p className="text-xs text-gray-400">Accorde les phrases : « Votre avis sur {WORDS[f.word].the} », « Recommanderiez-vous {WORDS[f.word].this}… ».</p>
         </section>
 
-          {prepare && (
-            <section className="space-y-2">
-              <label className="text-sm font-semibold text-gray-600" htmlFor="avis-ptitle">Titre</label>
-              <input id="avis-ptitle" name="avis-session-title" autoComplete="off" data-1p-ignore data-lpignore="true" maxLength={MAX_TITLE_LEN} value={title} onChange={(e) => { setTitle(e.target.value); setDirty(true); }} className={input} />
-            </section>
-          )}
+          <section className="space-y-2">
+            <label className="text-sm font-semibold text-gray-600" htmlFor="avis-ptitle">Titre</label>
+            <input id="avis-ptitle" name="avis-session-title" autoComplete="off" data-1p-ignore data-lpignore="true" maxLength={MAX_TITLE_LEN} value={title} onChange={(e) => { setTitle(e.target.value); setDirty(true); }} className={input} />
+          </section>
           {prepare && models.length > 0 && (
             <section className="space-y-2">
               <label className="text-sm font-semibold text-gray-600" htmlFor="avis-model">Partir d'un de mes modèles <span className="font-normal text-gray-400">(facultatif)</span></label>

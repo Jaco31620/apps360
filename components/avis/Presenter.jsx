@@ -20,7 +20,7 @@ import { getAdminToken, setAdminToken, rememberSession, forgetSession } from "./
 import FormEditor, { PhonePreview } from "./FormEditor";
 import { Distribution, CustomResults, Comments, Tile } from "./Results";
 import {
-  MAX_TITLE_LEN, BRANDS, brandOf, normalizeForm, labelOf, faceOf, fmtNum, formatCode, fmtPresenterCode,
+  BRANDS, brandOf, normalizeForm, labelOf, faceOf, fmtNum, formatCode, fmtPresenterCode,
   guestLink, viewLink, presenterLink, bilanLink, toCsv, downloadCsv,
 } from "@/lib/avis";
 import { appToken } from "@/components/admin/session";
@@ -388,7 +388,6 @@ function CodeDialog({ error, onClose, onSubmit }) {
 }
 
 function Settings({ session, series, code, origin, presenterCode, superMode, act, onClose, onEditForm, onDuplicate, onLeave, onDeleted }) {
-  const [title, setTitle] = useState(session.title);
   const [prog, setProg] = useState(series);
   const [copied, setCopied] = useState("");
   const [show, setShow] = useState(false);
@@ -408,15 +407,9 @@ function Settings({ session, series, code, origin, presenterCode, superMode, act
         </div>
 
         <section className="space-y-2">
-          <label className={h3} htmlFor="avis-title">Titre</label>
-          <textarea id="avis-title" rows={2} maxLength={MAX_TITLE_LEN} value={title} onChange={(e) => setTitle(e.target.value)} className={`${field} resize-none`} />
-          <button disabled={!title.trim() || title === session.title} onClick={() => act("title", { title })} className={save}>Enregistrer</button>
-        </section>
-
-        <section className="space-y-2">
           <h3 className={h3}>📝 Questionnaire</h3>
-          <button onClick={onEditForm} className="w-full bg-[#14306B] text-white rounded-full py-2 text-sm font-bold">Modifier les questions</button>
-          <p className="text-xs text-gray-400">Type de session, questions, ajout de questions, message de remerciement.</p>
+          <button onClick={onEditForm} className="w-full bg-[#14306B] text-white rounded-full py-2 text-sm font-bold">Modifier le titre et les questions</button>
+          <p className="text-xs text-gray-400">Avec l'aperçu du téléphone : type de session, titre, questions, message de remerciement.</p>
         </section>
 
         <section className="space-y-2">
