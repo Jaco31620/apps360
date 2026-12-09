@@ -50,3 +50,10 @@ alter table public.avis_sessions add column if not exists series text not null d
 alter table public.avis_responses alter column satisfaction drop not null;
 alter table public.avis_responses alter column recommend drop not null;
 alter table public.avis_responses add column if not exists answers jsonb not null default '{}'::jsonb;
+
+-- ── v3 (09/12/2026) : statut « en préparation » (draft) ────────────────────
+-- Une nouvelle session est en préparation (questionnaire à vérifier) : personne
+-- ne peut répondre avant « C'est prêt ». Tant que ce SQL manque, l'app crée
+-- les sessions ouvertes, comme avant.
+alter table public.avis_sessions drop constraint if exists avis_sessions_status_check;
+alter table public.avis_sessions add constraint avis_sessions_status_check check (status in ('draft', 'open', 'closed'));

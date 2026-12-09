@@ -17,7 +17,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { QRCodeSVG } from "qrcode.react";
 import { getAdminToken, setAdminToken, rememberSession, forgetSession } from "./storage";
-import FormEditor from "./FormEditor";
+import FormEditor, { PhonePreview } from "./FormEditor";
 import { Distribution, CustomResults, Comments, Tile } from "./Results";
 import {
   MAX_TITLE_LEN, BRANDS, brandOf, normalizeForm, labelOf, faceOf, fmtNum, formatCode, fmtPresenterCode,
@@ -50,7 +50,9 @@ export default function Presenter({ code }) {
     return () => window.removeEventListener("popstate", onPop);
   }, []);
   const [settings, setSettings] = useState(false);
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(false); // false | "edit" | "prepare"
+  const [peek, setPeek] = useState(false); // aperçu du formulaire
+  const prepShown = useRef(false); // étape de préparation ouverte d'office une seule fois
   const [comments, setComments] = useState(false);
   const [askCode, setAskCode] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
@@ -84,6 +86,8 @@ export default function Presenter({ code }) {
       d.session.form = normalizeForm(d.session.form);
       setData(d);
       if (d.admin && !superRef.current) rememberSession(code, d.session.title, d.series);
+      // session en préparation : l'organisateur arrive sur la préparation du questionnaire
+      if (d.admin && d.session.status === "draft" && !prepShown.current && !new URLSearchParams(window.location.search).has("affichage")) { prepShown.current = true; setEditing("prepare"); }
       return changed;
     } catch (e) { setDown(true); return false; }
   }, [code]);
@@ -222,6 +226,7 @@ export default function Presenter({ code }) {
   const brand = brandOf(s?.brand);
   const isAdmin = !!data?.admin && !viewOnly;
   const open = s?.status === "open";
+  const draft = s?.status === "draft";
   const joinUrl = guestLink(origin, code);
   const host = origin.replace(/^https?:\/\//, "");
   const btn = "px-3.5 py-2 rounded-full text-sm font-semibold bg-white border border-[#8FAADC] text-[#14306B] hover:bg-[#E8EEF8] transition-colors";
@@ -235,7 +240,7 @@ export default function Presenter({ code }) {
         <div className="min-w-0 flex-1">
           {brand.logo && <img src={brand.logo} alt={brand.label} className="h-10 sm:h-12 w-auto mb-3" />}
           <h1 className="text-3xl sm:text-5xl font-extrabold leading-tight">{s?.title || "…"}</h1>
-          {s && !open && <p className="mt-2 text-base font-semibold text-[#4C6CAE]">🔒 Réponses fermées</p>}
+          {s && !open && <p className="mt-2 text-base font-semibold text-[#4C6CAE]">{draft ? "📝 En préparation : les réponses ne sont pas encore ouvertes" : "🔒 Réponses fermées"}</p>}
         </div>
         {open && (
           <button onClick={openQr} className="hidden sm:flex items-center gap-4 rounded-3xl p-4 shrink-0 text-left bg-white shadow-md border border-[#8FAADC]/50">
@@ -259,7 +264,7 @@ export default function Presenter({ code }) {
           <div className={`grid gap-5 ${grid}`}>
             <Tile label="Réponses">
               <p className="text-7xl sm:text-8xl font-black tabular-nums">{st.count}</p>
-              {st.count === 0 && <p className="text-[#4C6CAE] mt-2">{open ? "En attente des premières réponses…" : "Aucune réponse"}</p>}
+              {st.count === 0 && <p className="text-[#4C6CAE] mt-2">{open ? "En attente des premières réponses…" : draft ? "Pas encore ouvert" : "Aucune réponse"}</p>}
             </Tile>
             {f.sat.on && (
               <Tile label="Satisfaction" title={labelOf(f, "sat")}>
@@ -289,7 +294,9 @@ export default function Presenter({ code }) {
         <div className="flex-1" />
         {superMode && data && !data.admin && <Link href="/avis/super" className={btn}>🛡️ Session expirée</Link>}
         {data && !data.admin && !viewOnly && !superMode && <button onClick={() => setAskCode(true)} className={btn}>🔑 Organisateur</button>}
+        {isAdmin && draft && <button onClick={() => setEditing("prepare")} className={`${btn} !bg-[var(--av-accent)] !text-[var(--av-accent-ink)] !border-transparent`}>📝 Préparer le questionnaire</button>}
         {isAdmin && s && <button onClick={() => act(open ? "close" : "open")} className={btn}>{open ? "⏸ Fermer les réponses" : "▶ Ouvrir les réponses"}</button>}
+        {isAdmin && f && <button onClick={() => setPeek(true)} className={btn} title="Voir le formulaire comme un participant">👁 Aperçu</button>}
         {isAdmin && <button onClick={() => setComments((v) => !v)} className={btn}>{comments ? "🙈 Masquer les commentaires" : "💬 Afficher les commentaires"}</button>}
         {isAdmin && <button onClick={copyLink} className={btn} title="Lien à coller dans un e-mail, un message, un chat…">{linkCopied ? "✓ Lien copié" : "🔗 Copier le lien pour répondre"}</button>}
         {isAdmin && st?.count > 0 && <button onClick={exportCsv} className={btn} title="Fichier CSV pour Excel">⬇ CSV</button>}
@@ -328,8 +335,25 @@ export default function Presenter({ code }) {
       )}
 
       {editing && isAdmin && f && (
-        <FormEditor form={f} answered={st?.count || 0} previewUrl={joinUrl} onClose={() => setEditing(false)}
-          onSave={async (form) => { const r = await act("form", { form }, true); return r?.error || null; }} />
+        <FormEditor session={s} form={f} series={data.series || ""} answered={st?.count || 0} prepare={editing === "prepare"}
+          onClose={() => setEditing(false)}
+          onSave={async ({ form, title, series }) => {
+            if (title && title !== s.title) { const r = await act("title", { title }, true); if (r?.error) return r.error; }
+            if (editing === "prepare" && series !== (data.series || "")) { const r = await act("series", { series }, true); if (r?.error) return r.error; }
+            const r = await act("form", { form }, true);
+            return r?.error || null;
+          }}
+          onLaunch={async () => { const r = await act("open"); if (r) openQr(); }} />
+      )}
+
+      {peek && f && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex flex-col items-center p-4 gap-3" {...backdropClose(() => setPeek(false))}>
+          <div className="w-full max-w-[400px] flex items-center justify-between text-white" onClick={(e) => e.stopPropagation()}>
+            <span className="font-semibold">👁 Aperçu : rien n'est envoyé</span>
+            <button onClick={() => setPeek(false)} className="text-2xl" aria-label="Fermer">✕</button>
+          </div>
+          <div className="flex-1 min-h-0 w-full max-w-[400px] flex flex-col" onClick={(e) => e.stopPropagation()}><PhonePreview session={s} /></div>
+        </div>
       )}
 
       {settings && isAdmin && s && (

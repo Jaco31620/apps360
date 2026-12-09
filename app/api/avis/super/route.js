@@ -55,7 +55,7 @@ async function POST_(req) {
     if (body?.action === "create") {
       const f = fields();
       if (!f.title) return json({ error: "Merci d'indiquer un titre." }, 400);
-      const s = await createSession({ ...f, status: body.open === false ? "closed" : "open" });
+      const s = await createSession(f); // en préparation : « Organiser ↗ » ouvre l'étape de préparation
       return json({ session: await one(s.id) });
     }
 

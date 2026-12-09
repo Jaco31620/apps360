@@ -1,35 +1,26 @@
 "use client";
 /*
- * Avis — accueil : répondre avec un code ; créer une session (titre, type,
- * modèle de questionnaire, programme) — le créateur devient organisateur sur
- * cet appareil ; « Mes sessions » regroupées par programme, avec bilans.
+ * Avis — accueil : répondre avec un code ; créer une session (titre seul ;
+ * questionnaire, type, modèle et programme se règlent à l'étape suivante,
+ * « Préparer le questionnaire ») — le créateur devient organisateur sur cet
+ * appareil ; « Mes sessions » regroupées par programme, avec bilans.
  */
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { mySessions, rememberSession, setAdminToken, forgetSession, myModels, deleteModel } from "@/components/avis/storage";
-import { MAX_TITLE_LEN, WORDS, DEFAULT_FORM, formatCode, bilanLink } from "@/lib/avis";
+import { mySessions, rememberSession, setAdminToken, forgetSession } from "@/components/avis/storage";
+import { MAX_TITLE_LEN, DEFAULT_FORM, formatCode, bilanLink } from "@/lib/avis";
 import SuperBanner from "@/components/admin/SuperBanner";
 
 export default function AvisHome() {
   const router = useRouter();
   const [code, setCode] = useState("");
   const [title, setTitle] = useState("");
-  const [word, setWord] = useState("atelier");
-  const [model, setModel] = useState(""); // nom du modèle ("" = questionnaire standard)
-  const [series, setSeries] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [mine, setMine] = useState([]);
-  const [models, setModels] = useState([]);
 
-  useEffect(() => { setMine(mySessions()); setModels(myModels()); }, []);
-
-  const pickModel = (name) => {
-    setModel(name);
-    const m = models.find((x) => x.name === name);
-    if (m?.form?.word && WORDS[m.form.word]) setWord(m.form.word);
-  };
+  useEffect(() => { setMine(mySessions()); }, []);
 
   const join = (e) => {
     e.preventDefault();
@@ -43,15 +34,14 @@ export default function AvisHome() {
     setBusy(true);
     setError("");
     try {
-      const base = models.find((x) => x.name === model)?.form || DEFAULT_FORM;
       const res = await fetch("/api/avis", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title, series, form: { ...base, word } }),
+        body: JSON.stringify({ title, form: DEFAULT_FORM }),
       });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(d.error || "Création impossible.");
       setAdminToken(d.code, d.token);
-      rememberSession(d.code, title.trim(), series.trim());
+      rememberSession(d.code, title.trim(), "");
       router.push(`/avis/${d.code}/presenter`);
     } catch (err) {
       setError(err.message);
@@ -74,7 +64,6 @@ export default function AvisHome() {
     g.list.push(s);
   }
   groups.sort((a, b) => (!a.name) - (!b.name));
-  const allSeries = groups.map((g) => g.name).filter(Boolean);
 
   const field = "w-full border-2 border-gray-200 rounded-2xl px-4 py-3 focus:border-[#4C6CAE] outline-none";
   const label = "text-sm font-semibold text-gray-600";
@@ -105,29 +94,10 @@ export default function AvisHome() {
                 <span className={label}>Titre</span>
                 <input maxLength={MAX_TITLE_LEN} placeholder="Ex. : Gestes et postures — 10 décembre" value={title} onChange={(e) => setTitle(e.target.value)} className={field} />
               </label>
-              <label className="block space-y-1">
-                <span className={label}>Type</span>
-                <select value={word} onChange={(e) => setWord(e.target.value)} className={field}>
-                  {Object.entries(WORDS).map(([k, w]) => <option key={k} value={k}>{w.label}</option>)}
-                </select>
-              </label>
-              <label className="block space-y-1">
-                <span className={label}>Questionnaire</span>
-                <select value={model} onChange={(e) => pickModel(e.target.value)} className={field}>
-                  <option value="">Standard (satisfaction, recommandation, 2 textes)</option>
-                  {models.map((m) => <option key={m.name} value={m.name}>Mon modèle : {m.name}</option>)}
-                </select>
-                {model && <button type="button" onClick={() => { if (confirm(`Supprimer le modèle « ${model} » de cet appareil ?`)) { deleteModel(model); setModels(myModels()); setModel(""); } }} className="text-xs text-gray-400 underline">Supprimer ce modèle</button>}
-                <span className="block text-xs text-gray-400">Questions modifiables ensuite (⚙️ › Modifier les questions), et enregistrables comme modèle.</span>
-              </label>
-              <label className="block space-y-1">
-                <span className={label}>Programme <span className="font-normal text-gray-400">(facultatif)</span></span>
-                <input list="avis-series" maxLength={80} placeholder="Pour un bilan commun à plusieurs sessions" value={series} onChange={(e) => setSeries(e.target.value)} className={field} />
-                <datalist id="avis-series">{allSeries.map((s) => <option key={s} value={s} />)}</datalist>
-              </label>
+              <p className="text-xs text-gray-400">Étape suivante : le questionnaire, à vérifier ou adapter avec l'aperçu du téléphone (type de session, questions, programme, modèles).</p>
               {error && <p className="text-sm text-red-600">{error}</p>}
               <button disabled={busy || !title.trim()} className="w-full bg-[#14306B] disabled:opacity-40 text-white font-bold py-3 rounded-full">
-                {busy ? "Création…" : "Créer et afficher le QR code"}
+                {busy ? "Création…" : "Créer et préparer le questionnaire"}
               </button>
             </form>
           </div>

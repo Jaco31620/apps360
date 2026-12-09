@@ -181,7 +181,7 @@ export default function SuperApp() {
           <div key={s.code} className="bg-white rounded-2xl border border-[#8FAADC]/50 overflow-hidden">
             <div className="flex items-center gap-3 px-4 py-3">
               <button onClick={() => flip(s)} className="flex-1 min-w-0 flex items-center gap-3 text-left" aria-expanded={openCode === s.code}>
-                <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${s.status === "open" ? "bg-green-500" : "bg-gray-300"}`} title={s.status === "open" ? "Réponses ouvertes" : "Réponses fermées"} />
+                <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${s.status === "open" ? "bg-green-500" : "bg-gray-300"}`} title={s.status === "open" ? "Réponses ouvertes" : s.status === "draft" ? "En préparation" : "Réponses fermées"} />
                 <span className="min-w-0">
                   <span className="block font-bold text-gray-900 truncate">{s.title}</span>
                   {(s.note || s.series) && <span className="block text-xs text-[#4C6CAE] truncate">{s.series && `📁 ${s.series}`}{s.series && s.note && " · "}{s.note && `📝 ${s.note}`}</span>}
@@ -189,7 +189,7 @@ export default function SuperApp() {
                     <span className="font-mono font-bold text-[#2E8534]">{formatCode(s.code)}</span>
                     {s.brand && <span className="font-semibold text-[#2E8534]"> · {BRANDS[s.brand]?.label || s.brand}</span>}
                     {s.word !== "atelier" && ` · ${WORDS[s.word]?.label}`}
-                    {s.status !== "open" && " · 🔒 fermée"} · {plural(s.stats.count, "réponse")}
+                    {s.status === "draft" ? " · 📝 en préparation" : s.status !== "open" && " · 🔒 fermée"} · {plural(s.stats.count, "réponse")}
                     {s.stats.count > 0 && ` · ${fmtNum(s.stats.satisfaction)}/5 · ${fmtNum(s.stats.recommend)}/10`} · actif {ago(s.activeAt)}
                   </span>
                 </span>
@@ -289,7 +289,7 @@ function Edit({ s, call, busy, onDirty, onSaved }) {
 }
 
 function Create({ call, busy, canLeave, onCreated, onCancel }) {
-  const [v, setV] = useState({ title: "", note: "", series: "", brand: "", open: true });
+  const [v, setV] = useState({ title: "", note: "", series: "", brand: "" });
   const [to, setTo] = useState("");
   const [err, setErr] = useState("");
   const set = (p) => setV({ ...v, ...p });
@@ -308,7 +308,7 @@ function Create({ call, busy, canLeave, onCreated, onCancel }) {
     <form onSubmit={submit} className="bg-white rounded-2xl border border-[#2E8534]/40 p-4 space-y-3 mb-4">
       <h2 className="font-bold">Nouvelle session</h2>
       <Fields v={v} set={set} />
-      <label className="flex items-center gap-2 text-sm text-gray-600"><input type="checkbox" checked={v.open} onChange={(e) => set({ open: e.target.checked })} className="w-4 h-4 accent-[#2E8534]" /> Réponses ouvertes</label>
+      <p className="text-xs text-gray-500">La session commence « en préparation » : l'organisateur vérifie le questionnaire (Organiser ↗) puis ouvre les réponses.</p>
       <Field label={<>Envoyer l'accès organisateur à <Optional /></>}>
         <input type="email" value={to} onChange={(e) => setTo(e.target.value)} placeholder="adresse@exemple.fr (non gardée)" className={input} />
       </Field>
@@ -339,7 +339,7 @@ function Access({ s, call, busy, dirty, start, onToggle, onNewCode }) {
     <section className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="font-bold text-gray-900 mr-auto">Accès</h3>
-        <span className="text-xs text-gray-600">{open ? "🟢 Réponses ouvertes" : "🔒 Réponses fermées"}</span>
+        <span className="text-xs text-gray-600">{open ? "🟢 Réponses ouvertes" : s.status === "draft" ? "📝 En préparation" : "🔒 Réponses fermées"}</span>
         <button onClick={onToggle} disabled={busy} className={`${small} font-bold`}>{open ? "Fermer" : "Ouvrir"}</button>
       </div>
       {start?.ok && <p className="font-semibold text-green-600">{start.ok}</p>}
@@ -405,7 +405,7 @@ function Send({ s, kind, call, busy, dirty, start }) {
   return (
     <div className="bg-gray-50 border rounded-xl p-3 space-y-3">
       <pre className="whitespace-pre-wrap break-words font-sans text-sm">{m.text}</pre>
-      {kind === "guest" && s.status !== "open" && <p className="text-xs text-amber-700">Les réponses sont fermées : les participants ne pourront pas répondre pour l'instant.</p>}
+      {kind === "guest" && s.status !== "open" && <p className="text-xs text-amber-700">{s.status === "draft" ? "Session en préparation" : "Les réponses sont fermées"} : les participants ne pourront pas répondre pour l'instant.</p>}
       <ShareActions subject={m.subject} message={m.text} />
       <form onSubmit={send} className="flex flex-wrap items-center gap-2">
         <input type="email" required value={to} onChange={(e) => setTo(e.target.value)} aria-label="Adresse e-mail" placeholder="adresse@exemple.fr (non gardée)" className={`${input} bg-white flex-1 min-w-48`} />

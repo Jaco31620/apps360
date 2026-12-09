@@ -15,15 +15,6 @@ export default function Participant({ code }) {
   const [session, setSession] = useState(undefined); // undefined = chargement, null = introuvable
   const [loadErr, setLoadErr] = useState(false);
   const [done, setDone] = useState(false);
-  const [sat, setSat] = useState(null);
-  const [rec, setRec] = useState(null);
-  const [liked, setLiked] = useState("");
-  const [improve, setImprove] = useState("");
-  const [answers, setAnswers] = useState({});
-  const [quoteOk, setQuoteOk] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [tried, setTried] = useState(false);
   const pid = useRef(null);
 
   const load = useCallback(async () => {
@@ -43,42 +34,25 @@ export default function Participant({ code }) {
     load();
   }, [code, load]);
 
-  // réponses fermées : on relit de temps en temps (réouverture), page visible seulement
+  // réponses fermées (ou en préparation) : on relit de temps en temps, page visible seulement
   useEffect(() => {
     if (!session || session.status === "open" || done) return;
     const t = setInterval(() => { if (!document.hidden) load(); }, 15000);
     return () => clearInterval(t);
   }, [session, done, load]);
 
-  const f = session?.form;
-  const missingRequired = () => {
-    if (!f) return true;
-    if (f.sat.on && sat == null) return true;
-    if (f.rec.on && rec == null) return true;
-    return f.custom.some((c) => c.required && (answers[c.id] == null || answers[c.id] === ""));
-  };
-
-  const submit = async (e) => {
-    e.preventDefault();
-    setTried(true);
-    if (missingRequired() || busy) return;
-    setBusy(true);
-    setError("");
+  const send = async (body) => {
     try {
       const res = await fetch(`/api/avis/${code}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ participantId: pid.current, satisfaction: sat, recommend: rec, liked, improve, answers, quoteOk }),
+        body: JSON.stringify({ participantId: pid.current, ...body }),
       });
       const d = await res.json().catch(() => ({}));
-      if (res.ok || d.done) { markDone(code); setDone(true); window.scrollTo({ top: 0 }); return; }
+      if (res.ok || d.done) { markDone(code); setDone(true); window.scrollTo({ top: 0 }); return null; }
       if (res.status === 403 || res.status === 400) await load(); // fermé, ou questionnaire modifié entre-temps
-      throw new Error(d.error || "Envoi impossible, réessayez.");
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setBusy(false);
-    }
+      return d.error || "Envoi impossible, réessayez.";
+    } catch (err) { return "Envoi impossible, réessayez."; }
   };
 
   const brand = brandOf(session?.brand);
@@ -99,30 +73,10 @@ export default function Participant({ code }) {
     );
   }
 
-  const head = (
-    <>
-      <p className="text-xs font-semibold uppercase tracking-wider text-[#4C6CAE] mb-1">Votre avis sur {wordOf(f).the}</p>
-      <h1 className="text-2xl font-extrabold leading-tight mb-5 text-[#14306B]">{session.title}</h1>
-    </>
-  );
-
   if (done) {
     return (
       <Shell brand={brand}>
-        <Card>
-          {head}
-          <div className="text-center bg-[#E8EEF8] rounded-2xl px-4 py-7">
-            <p className="text-5xl mb-3">🙏</p>
-            <p className="text-xl font-extrabold text-[#14306B]">Merci pour votre réponse !</p>
-            <p className="text-gray-600 mt-2 whitespace-pre-line">{thanksText(f)}</p>
-            {f.thanks.url && (
-              <a href={f.thanks.url} target="_blank" rel="noopener noreferrer"
-                className="inline-block mt-5 bg-[var(--av-accent)] text-[var(--av-accent-ink)] font-bold px-6 py-3 rounded-full break-all">
-                {f.thanks.label || "Ouvrir le lien"} ↗
-              </a>
-            )}
-          </div>
-        </Card>
+        <ThanksCard session={session} />
         <Footer brand={brand} />
       </Shell>
     );
@@ -132,12 +86,95 @@ export default function Participant({ code }) {
     return (
       <Shell brand={brand}>
         <Card>
-          {head}
-          <p className="text-center bg-[#E8EEF8] text-[#14306B] rounded-2xl py-5 px-4 font-semibold">🔒 Les réponses ne sont pas ouvertes pour le moment.</p>
+          <Head session={session} />
+          <p className="text-center bg-[#E8EEF8] text-[#14306B] rounded-2xl py-5 px-4 font-semibold">
+            {session.status === "draft" ? "📝 Le questionnaire n'est pas encore ouvert." : "🔒 Les réponses ne sont pas ouvertes pour le moment."}
+          </p>
           <p className="text-center text-sm text-gray-500 mt-3">Cette page se mettra à jour dès leur ouverture.</p>
         </Card>
         <Footer brand={brand} />
       </Shell>
+    );
+  }
+
+  return (
+    <Shell brand={brand}>
+      <AvisForm session={session} onSend={send} />
+      <Footer brand={brand} />
+    </Shell>
+  );
+}
+
+function Head({ session }) {
+  return (
+    <>
+      <p className="text-xs font-semibold uppercase tracking-wider text-[#4C6CAE] mb-1">Votre avis sur {wordOf(session.form).the}</p>
+      <h1 className="text-2xl font-extrabold leading-tight mb-5 text-[#14306B] break-words">{session.title}</h1>
+    </>
+  );
+}
+
+/* Écran de remerciement (après l'envoi ; aussi montré dans l'aperçu). */
+export function ThanksCard({ session, preview }) {
+  const f = session.form;
+  return (
+    <Card>
+      <Head session={session} />
+      <div className="text-center bg-[#E8EEF8] rounded-2xl px-4 py-7">
+        <p className="text-5xl mb-3">🙏</p>
+        <p className="text-xl font-extrabold text-[#14306B]">Merci pour votre réponse !</p>
+        <p className="text-gray-600 mt-2 whitespace-pre-line">{thanksText(f)}</p>
+        {f.thanks.url && (
+          <a href={f.thanks.url} target="_blank" rel="noopener noreferrer" tabIndex={preview ? -1 : undefined}
+            className="inline-block mt-5 bg-[var(--av-accent)] text-[var(--av-accent-ink)] font-bold px-6 py-3 rounded-full break-all">
+            {f.thanks.label || "Ouvrir le lien"} ↗
+          </a>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+/* Le questionnaire lui-même. onSend(body) → message d'erreur ou null.
+ * preview : aperçu de l'organisateur (on peut cliquer, rien n'est envoyé ;
+ * « Envoyer » montre l'écran de remerciement). */
+export function AvisForm({ session, onSend, preview = false }) {
+  const f = session.form;
+  const [sat, setSat] = useState(null);
+  const [rec, setRec] = useState(null);
+  const [liked, setLiked] = useState("");
+  const [improve, setImprove] = useState("");
+  const [answers, setAnswers] = useState({});
+  const [quoteOk, setQuoteOk] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [tried, setTried] = useState(false);
+  const [thanked, setThanked] = useState(false);
+
+  const missingRequired = () => {
+    if (f.sat.on && sat == null) return true;
+    if (f.rec.on && rec == null) return true;
+    return f.custom.some((c) => c.required && (answers[c.id] == null || answers[c.id] === ""));
+  };
+
+  const submit = async (e) => {
+    e.preventDefault();
+    if (preview) { setThanked(true); return; }
+    setTried(true);
+    if (missingRequired() || busy) return;
+    setBusy(true);
+    setError("");
+    const err = await onSend({ satisfaction: sat, recommend: rec, liked, improve, answers, quoteOk });
+    setBusy(false);
+    if (err) setError(err);
+  };
+
+  if (preview && thanked) {
+    return (
+      <div className="space-y-4">
+        <ThanksCard session={session} preview />
+        <button type="button" onClick={() => setThanked(false)} className="w-full text-white/80 underline text-sm">← Revenir au questionnaire</button>
+      </div>
     );
   }
 
@@ -146,75 +183,73 @@ export default function Participant({ code }) {
   const setA = (id, v) => setAnswers((a) => ({ ...a, [id]: v }));
   const missing = (v) => tried && (v == null || v === "");
   return (
-    <Shell brand={brand}>
-      <form onSubmit={submit} className="space-y-4">
+    <form onSubmit={submit} className="space-y-4">
+      <Card>
+        <Head session={session} />
+        {f.sat.on && (
+          <Question n={num()} label={labelOf(f, "sat")} error={missing(sat)}>
+            <Faces value={sat} onChange={setSat} />
+          </Question>
+        )}
+        {!f.sat.on && <p className="text-sm text-gray-500">Quelques questions, moins d'une minute. Réponses anonymes.</p>}
+      </Card>
+
+      {f.rec.on && (
         <Card>
-          {head}
-          {f.sat.on && (
-            <Question n={num()} label={labelOf(f, "sat")} error={missing(sat)}>
-              <Faces value={sat} onChange={setSat} />
-            </Question>
-          )}
-          {!f.sat.on && <p className="text-sm text-gray-500">Quelques questions, moins d'une minute. Réponses anonymes.</p>}
+          <Question n={num()} label={labelOf(f, "rec")} error={missing(rec)}>
+            <div className={`grid grid-cols-6 gap-1.5 ${preview ? "" : "sm:grid-cols-11"}`} role="radiogroup" aria-label="Note de 0 à 10">
+              {Array.from({ length: 11 }, (_, i) => (
+                <button key={i} type="button" role="radio" aria-checked={rec === i} onClick={() => setRec(i)}
+                  className={`h-12 rounded-xl text-lg font-extrabold border-2 transition-colors ${rec === i ? "bg-[#14306B] border-[#14306B] text-white" : "bg-white border-gray-200 text-[#14306B]"}`}>
+                  {i}
+                </button>
+              ))}
+            </div>
+            <div className="flex justify-between text-xs text-gray-500 mt-1.5 px-0.5"><span>0 = pas du tout</span><span>10 = sans hésiter</span></div>
+          </Question>
         </Card>
+      )}
 
-        {f.rec.on && (
-          <Card>
-            <Question n={num()} label={labelOf(f, "rec")} error={missing(rec)}>
-              <div className="grid grid-cols-6 sm:grid-cols-11 gap-1.5" role="radiogroup" aria-label="Note de 0 à 10">
-                {Array.from({ length: 11 }, (_, i) => (
-                  <button key={i} type="button" role="radio" aria-checked={rec === i} onClick={() => setRec(i)}
-                    className={`h-12 rounded-xl text-lg font-extrabold border-2 transition-colors ${rec === i ? "bg-[#14306B] border-[#14306B] text-white" : "bg-white border-gray-200 text-[#14306B]"}`}>
-                    {i}
-                  </button>
-                ))}
-              </div>
-              <div className="flex justify-between text-xs text-gray-500 mt-1.5 px-0.5"><span>0 = pas du tout</span><span>10 = sans hésiter</span></div>
-            </Question>
-          </Card>
-        )}
+      {f.custom.filter((c) => c.type !== "text").length > 0 && (
+        <Card>
+          <div className="space-y-6">
+            {f.custom.filter((c) => c.type !== "text").map((c) => (
+              <Question key={c.id} n={num()} label={c.label || (preview ? "(intitulé à saisir)" : "")} optional={!c.required} error={c.required && missing(answers[c.id])}>
+                <CustomInput q={c} value={answers[c.id]} onChange={(v) => setA(c.id, v)} />
+              </Question>
+            ))}
+          </div>
+        </Card>
+      )}
 
-        {f.custom.filter((c) => c.type !== "text").length > 0 && (
-          <Card>
-            <div className="space-y-6">
-              {f.custom.filter((c) => c.type !== "text").map((c) => (
-                <Question key={c.id} n={num()} label={c.label} optional={!c.required} error={c.required && missing(answers[c.id])}>
-                  <CustomInput q={c} value={answers[c.id]} onChange={(v) => setA(c.id, v)} />
-                </Question>
-              ))}
-            </div>
-          </Card>
-        )}
+      {hasText(f) && (
+        <Card>
+          <div className="space-y-5">
+            {f.liked.on && <Question n={num()} label={labelOf(f, "liked")} optional><TextArea value={liked} onChange={setLiked} /></Question>}
+            {f.improve.on && <Question n={num()} label={labelOf(f, "improve")} optional><TextArea value={improve} onChange={setImprove} /></Question>}
+            {f.custom.filter((c) => c.type === "text").map((c) => (
+              <Question key={c.id} n={num()} label={c.label || (preview ? "(intitulé à saisir)" : "")} optional={!c.required} error={c.required && missing(answers[c.id])}>
+                <TextArea value={answers[c.id] || ""} onChange={(v) => setA(c.id, v)} />
+              </Question>
+            ))}
+          </div>
+          {f.quote && (
+            <label className="flex items-start gap-3 mt-5 text-[15px] text-gray-700 cursor-pointer">
+              <input type="checkbox" checked={quoteOk} onChange={(e) => setQuoteOk(e.target.checked)} className="mt-0.5 w-6 h-6 shrink-0 accent-[#14306B]" />
+              <span>J'accepte que mon commentaire soit cité de façon anonyme.</span>
+            </label>
+          )}
+        </Card>
+      )}
 
-        {hasText(f) && (
-          <Card>
-            <div className="space-y-5">
-              {f.liked.on && <Question n={num()} label={labelOf(f, "liked")} optional><TextArea value={liked} onChange={setLiked} /></Question>}
-              {f.improve.on && <Question n={num()} label={labelOf(f, "improve")} optional><TextArea value={improve} onChange={setImprove} /></Question>}
-              {f.custom.filter((c) => c.type === "text").map((c) => (
-                <Question key={c.id} n={num()} label={c.label} optional={!c.required} error={c.required && missing(answers[c.id])}>
-                  <TextArea value={answers[c.id] || ""} onChange={(v) => setA(c.id, v)} />
-                </Question>
-              ))}
-            </div>
-            {f.quote && (
-              <label className="flex items-start gap-3 mt-5 text-[15px] text-gray-700 cursor-pointer">
-                <input type="checkbox" checked={quoteOk} onChange={(e) => setQuoteOk(e.target.checked)} className="mt-0.5 w-6 h-6 shrink-0 accent-[#14306B]" />
-                <span>J'accepte que mon commentaire soit cité de façon anonyme.</span>
-              </label>
-            )}
-          </Card>
-        )}
-
-        {error && <p className="text-center text-white font-semibold bg-red-600/90 rounded-2xl px-4 py-3">{error}</p>}
-        {tried && missingRequired() && <p className="text-center text-white font-semibold">Merci de répondre aux questions obligatoires.</p>}
-        <button disabled={busy}
-          className="w-full bg-[var(--av-accent)] hover:brightness-95 disabled:opacity-50 text-[var(--av-accent-ink)] text-xl font-extrabold py-4 rounded-full shadow-lg transition">
-          {busy ? "Envoi…" : "Envoyer mon avis"}
-        </button>
-      </form>
-      <Footer brand={brand} />
-    </Shell>
+      {error && <p className="text-center text-white font-semibold bg-red-600/90 rounded-2xl px-4 py-3">{error}</p>}
+      {tried && missingRequired() && <p className="text-center text-white font-semibold">Merci de répondre aux questions obligatoires.</p>}
+      <button disabled={busy}
+        className="w-full bg-[var(--av-accent)] hover:brightness-95 disabled:opacity-50 text-[var(--av-accent-ink)] text-xl font-extrabold py-4 rounded-full shadow-lg transition">
+        {busy ? "Envoi…" : "Envoyer mon avis"}
+      </button>
+      {preview && <p className="text-center text-xs text-white/70">Aperçu : rien n'est envoyé.</p>}
+    </form>
   );
 }
 
@@ -281,7 +316,7 @@ function Card({ children }) {
   return <div className="bg-white rounded-3xl p-5 sm:p-6 shadow-xl">{children}</div>;
 }
 
-function Footer({ brand }) {
+export function Footer({ brand }) {
   return (
     <div className="text-center text-xs text-white/75 mt-6 leading-relaxed space-y-3">
       <p>
@@ -293,7 +328,7 @@ function Footer({ brand }) {
   );
 }
 
-function Shell({ brand, children }) {
+export function Shell({ brand, children }) {
   return (
     <div className="min-h-screen bg-[#14306B] px-4 pt-6 pb-10" style={brand.vars}>
       <div className="max-w-lg mx-auto">
