@@ -8,7 +8,7 @@ import { FACES, fmtNum, pct, textQuestions, textOf } from "@/lib/avis";
 
 export function Tile({ label, title, children, className = "" }) {
   return (
-    <section className={`bg-white rounded-3xl shadow-md border border-[#8FAADC]/40 p-6 text-center flex flex-col justify-center break-inside-avoid ${className}`}>
+    <section className={`bg-white rounded-3xl shadow-md border border-[#8FAADC]/40 p-6 print:p-4 print:shadow-none text-center flex flex-col justify-center break-inside-avoid ${className}`}>
       <h2 className="text-lg sm:text-xl font-bold uppercase tracking-wider text-[var(--av-mark)] mb-2" title={title}>{label}</h2>
       {children}
     </section>
@@ -46,12 +46,12 @@ export function CustomResults({ form, stats }) {
   const qs = form.custom.filter((c) => c.type !== "text");
   if (!qs.length) return null;
   return (
-    <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3 mt-5">
+    <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3 mt-5 print:grid-cols-3 print:gap-3 print:mt-3">
       {qs.map((c) => {
         const r = stats.custom?.[c.id] || { n: 0 };
         return (
-          <section key={c.id} className="bg-white rounded-3xl shadow-md border border-[#8FAADC]/40 p-5 break-inside-avoid">
-            <h2 className="font-extrabold text-lg leading-snug">{c.label}</h2>
+          <section key={c.id} className="bg-white rounded-3xl shadow-md border border-[#8FAADC]/40 p-5 print:p-4 print:shadow-none break-inside-avoid">
+            <h2 className="font-extrabold text-lg leading-snug break-after-avoid">{c.label}</h2>
             <p className="text-xs text-[#4C6CAE] mb-2">{r.n} réponse{r.n > 1 ? "s" : ""}</p>
             {c.type === "rating" && (
               <>
@@ -97,16 +97,16 @@ export function Comments({ form, responses, onlyQuotable = false, meta = true })
   const cols = textQuestions(form);
   if (!cols.length) return <p className="text-center text-[#4C6CAE] mt-8">Ce questionnaire n'a pas de question texte.</p>;
   return (
-    <div className="grid gap-5 md:grid-cols-2 mt-6 print:block print:space-y-4">
+    <div className="grid gap-5 md:grid-cols-2 mt-6 print:grid-cols-2 print:gap-3 print:mt-3 print:items-start">
       {cols.map((c) => {
         const list = responses.filter((r) => textOf(r, c) && (!onlyQuotable || r.quoteOk)).slice().reverse();
         return (
-          <section key={c.key} className="bg-white rounded-3xl shadow-md border border-[#8FAADC]/40 p-5 print:shadow-none">
-            <h2 className="font-extrabold text-lg mb-3">{c.icon} {c.label} <span className="text-sm font-semibold text-[#4C6CAE]">({list.length})</span></h2>
+          <section key={c.key} className="bg-white rounded-3xl shadow-md border border-[#8FAADC]/40 p-5 print:p-0 print:border-0 print:rounded-none print:shadow-none">
+            <h2 className="font-extrabold text-lg mb-3 print:mb-2 break-after-avoid">{c.icon} {c.label} <span className="text-sm font-semibold text-[#4C6CAE]">({list.length})</span></h2>
             {list.length === 0 && <p className="text-[#4C6CAE]">Aucun commentaire.</p>}
-            <ul className="space-y-2.5">
+            <ul className="space-y-2.5 print:space-y-2">
               {list.map((r, i) => (
-                <li key={i} className="bg-[#F4F7FC] rounded-2xl px-4 py-3 break-inside-avoid">
+                <li key={i} className="bg-[#F4F7FC] rounded-2xl px-4 py-3 print:px-3 print:py-2 print:[print-color-adjust:exact] break-inside-avoid">
                   <p className="whitespace-pre-line break-words text-gray-800">{onlyQuotable ? `« ${textOf(r, c)} »` : textOf(r, c)}</p>
                   {meta && (
                     <p className="text-xs mt-1.5 text-[#4C6CAE]">
