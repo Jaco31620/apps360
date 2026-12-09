@@ -5,12 +5,15 @@
  * session gardé sur l'appareil, ou jeton du super-admin (?super). Résultats
  * cumulés, détail par session, commentaires (par défaut seulement ceux dont
  * la citation est acceptée), impression / PDF par le navigateur, export CSV.
+ * Mis en page comme un DOCUMENT A4 (lecture de près, pas de projection) :
+ * tailles en points, synthèse compacte, verbatims enchaînés à la suite, un
+ * bloc par question texte, réparti sur 1 à 3 colonnes selon la longueur des
+ * réponses ; à l'impression, titre en tête et « Page n / total » en pied.
  */
 import { useEffect, useState } from "react";
 import { getAdminToken } from "./storage";
 import { appToken } from "@/components/admin/session";
-import { Tile, Distribution, CustomResults, Comments } from "./Results";
-import { brandOf, normalizeForm, mergeForms, statsOf, labelOf, faceOf, fmtNum, formatCode, isValidCode, toCsv, downloadCsv, wordOf, textQuestions, textOf } from "@/lib/avis";
+import { brandOf, normalizeForm, mergeForms, statsOf, labelOf, faceOf, fmtNum, pct, FACES, formatCode, isValidCode, toCsv, downloadCsv, wordOf, textQuestions, textOf } from "@/lib/avis";
 
 const fmtDay = (iso) => new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Paris" });
 
@@ -65,24 +68,23 @@ export default function Bilan() {
     const day = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
     downloadCsv(`avis-bilan-${single ? items[0].code : `${items.length}-sessions`}-${day}.csv`, toCsv(items));
   };
-  // Impression A4 : marges, en-tête (titre) et pied (page n / total) sur chaque page,
-  // texte resserré (rem à 12 px) pour que la synthèse tienne en page 1.
-  // verbatims en page 2 seulement s'il y en a (sinon la mention tient en page 1)
-  const shownComments = textQuestions(form).some((c) => responses.some((r) => textOf(r, c) && (allComments || r.quoteOk)));
   const cssText = (t) => `"${String(t).replace(/[\\"]/g, "\\$&").replace(/\s+/g, " ").slice(0, 90)}"`;
-  const pageCss = `@page { size: A4; margin: 15mm 13mm 16mm;
-    @top-left { content: ${cssText(heading)}; font: 600 8pt Outfit, sans-serif; color: #4C6CAE; }
-    @top-right { content: "Bilan des avis"; font: 600 8pt Outfit, sans-serif; color: #4C6CAE; }
-    @bottom-left { content: "Avis — apps360.fr"; font: 8pt Outfit, sans-serif; color: #4C6CAE; }
-    @bottom-right { content: "Page " counter(page) " / " counter(pages); font: 8pt Outfit, sans-serif; color: #4C6CAE; } }
-  @media print { html { font-size: 12px; } html, body { background: #fff !important; min-height: 0 !important; } }`;
+  const pageCss = `@page { size: A4; margin: 14mm 14mm 15mm;
+    @top-left { content: ${cssText(heading)}; font: 600 7.5pt Outfit, sans-serif; color: #4C6CAE; }
+    @top-right { content: "Bilan des avis"; font: 600 7.5pt Outfit, sans-serif; color: #4C6CAE; }
+    @bottom-left { content: "Avis — apps360.fr"; font: 7.5pt Outfit, sans-serif; color: #4C6CAE; }
+    @bottom-right { content: "Page " counter(page) " / " counter(pages); font: 7.5pt Outfit, sans-serif; color: #4C6CAE; } }
+  @media print { html, body { background: #fff !important; min-height: 0 !important; } }`;
   const btn = "px-4 py-2 rounded-full text-sm font-semibold bg-white border border-[#8FAADC] text-[#14306B] hover:bg-[#E8EEF8]";
+  const kpis = 1 + (form.sat.on ? 1 : 0) + (form.rec.on ? 1 : 0);
+  const customs = form.custom.filter((c) => c.type !== "text");
+  const texts = textQuestions(form);
 
   return (
-    <div className="min-h-screen print:min-h-0 bg-[#F4F7FC] text-[#14306B] print:bg-white" style={brand.vars}>
+    <div className="min-h-screen print:min-h-0 bg-[#E8EEF8] text-[#14306B] print:bg-white" style={{ ...brand.vars, printColorAdjust: "exact", WebkitPrintColorAdjust: "exact" }}>
       <style>{pageCss}</style>
-      <div className="max-w-5xl mx-auto px-6 py-8 print:p-0 print:max-w-none">
-        <div className="print:hidden flex flex-wrap items-center gap-2 mb-6 bg-white rounded-2xl border border-[#8FAADC]/50 p-3">
+      <div className="print:hidden sticky top-0 z-10 bg-white border-b border-[#8FAADC]/50">
+        <div className="max-w-[210mm] mx-auto flex flex-wrap items-center gap-2 px-4 py-3">
           <button onClick={() => window.print()} className="bg-[#14306B] text-white font-bold px-4 py-2 rounded-full text-sm">🖨 Imprimer / PDF</button>
           <button onClick={csv} className={btn}>⬇ CSV</button>
           <label className="flex items-center gap-2 text-sm ml-2">
@@ -92,45 +94,74 @@ export default function Bilan() {
           <span className="text-xs text-[#4C6CAE] w-full">Pour un PDF : « Imprimer », puis la destination « Enregistrer au format PDF ».</span>
           {failed.length > 0 && <p className="text-sm text-amber-700 w-full">Sans accès depuis cet appareil : {failed.map(formatCode).join(", ")}.</p>}
         </div>
+      </div>
 
-        <header className="mb-6 print:mb-4">
-          {brand.logo && <img src={brand.logo} alt={brand.label} className="h-10 w-auto mb-3" />}
-          <p className="text-sm font-semibold uppercase tracking-wider text-[#4C6CAE]">Bilan des avis{single ? ` — ${wordOf(items[0].form).label.toLowerCase()}` : ""}</p>
-          <h1 className="text-3xl sm:text-4xl font-extrabold leading-tight">{heading}</h1>
-          <p className="text-[#4C6CAE] mt-1">
-            {period}{period && " · "}{st.count} réponse{st.count > 1 ? "s" : ""}{!single && ` · ${items.length} sessions`} · édité le {fmtDay(new Date().toISOString())}
-          </p>
+      {/* La feuille : A4 à l'écran, pleine page (marges @page) à l'impression */}
+      <article className="bg-white max-w-[210mm] mx-auto my-6 px-[14mm] py-[12mm] shadow-lg print:shadow-none print:m-0 print:p-0 print:max-w-none text-[9.5pt] leading-snug">
+        <header className="flex items-start gap-4 pb-3 border-b-2 border-[var(--av-mark)]">
+          <div className="flex-1 min-w-0">
+            <p className="text-[7.5pt] font-bold uppercase tracking-wider text-[#4C6CAE]">Bilan des avis{single ? ` — ${wordOf(items[0].form).label.toLowerCase()}` : ""}</p>
+            <h1 className="text-[16pt] font-extrabold leading-tight mt-0.5">{heading}</h1>
+            <p className="text-[8.5pt] text-[#4C6CAE] mt-1">
+              {period}{period && " · "}{st.count} réponse{st.count > 1 ? "s" : ""}{!single && ` · ${items.length} sessions`} · édité le {fmtDay(new Date().toISOString())}
+            </p>
+          </div>
+          {brand.logo && <img src={brand.logo} alt={brand.label} className="h-[9mm] w-auto shrink-0" />}
         </header>
 
-        <div className={`grid gap-4 print:gap-3 ${form.sat.on && form.rec.on ? "md:grid-cols-[1fr_1.6fr_1fr] print:grid-cols-[1fr_1.6fr_1fr]" : "md:grid-cols-2 print:grid-cols-2"}`}>
-          <Tile label="Réponses"><p className="text-6xl font-black tabular-nums">{st.count}</p></Tile>
+        {/* Chiffres clés */}
+        <div className={`grid gap-2.5 mt-4 ${kpis === 3 ? "grid-cols-[0.7fr_1.3fr_1fr]" : kpis === 2 ? "grid-cols-2" : "grid-cols-1"}`}>
+          <Box label="Réponses">
+            <p className="text-[22pt] font-black tabular-nums leading-none">{st.count}</p>
+          </Box>
           {form.sat.on && (
-            <Tile label="Satisfaction" title={labelOf(form, "sat")}>
-              <p className="text-6xl font-black tabular-nums">{st.satN > 0 && <span className="mr-2">{faceOf(st.satisfaction).emoji}</span>}{fmtNum(st.satisfaction)}<span className="text-2xl font-bold text-[#4C6CAE]"> /5</span></p>
-              {st.satN > 0 && <Distribution dist={st.dist} count={st.satN} small />}
-            </Tile>
+            <Box label="Satisfaction" title={labelOf(form, "sat")}>
+              <p className="text-[22pt] font-black tabular-nums leading-none">{fmtNum(st.satisfaction)}<span className="text-[11pt] font-bold text-[#4C6CAE]"> /5</span>{st.satN > 0 && <span className="ml-2 text-[16pt]">{faceOf(st.satisfaction).emoji}</span>}</p>
+              {st.satN > 0 && <Bars rows={[...FACES].reverse().map((f) => [f.emoji, st.dist[f.v - 1], f.label])} total={st.satN} />}
+            </Box>
           )}
           {form.rec.on && (
-            <Tile label="Recommandation" title={labelOf(form, "rec")}>
-              <p className="text-6xl font-black tabular-nums">{fmtNum(st.recommend)}<span className="text-2xl font-bold text-[#4C6CAE]"> /10</span></p>
-              {st.nps != null && <p className="mt-2 text-sm text-[#4C6CAE]">NPS {st.nps > 0 ? "+" : ""}{st.nps} <span className="text-xs">(% de 9-10 moins % de 0-6)</span></p>}
-            </Tile>
+            <Box label="Recommandation" title={labelOf(form, "rec")}>
+              <p className="text-[22pt] font-black tabular-nums leading-none">{fmtNum(st.recommend)}<span className="text-[11pt] font-bold text-[#4C6CAE]"> /10</span></p>
+              {st.nps != null && <p className="mt-1.5 text-[8.5pt] text-[#4C6CAE]"><b className="text-[#14306B]">NPS {st.nps > 0 ? "+" : ""}{st.nps}</b> (% de 9-10 moins % de 0-6)</p>}
+              {st.recN > 0 && <p className="text-[8pt] text-[#4C6CAE]">{st.recN} note{st.recN > 1 ? "s" : ""}</p>}
+            </Box>
           )}
         </div>
-        <CustomResults form={form} stats={st} />
+
+        {/* Questions ajoutées */}
+        {customs.length > 0 && (
+          <div className={`grid gap-2.5 mt-2.5 ${customs.length === 1 ? "grid-cols-1" : customs.length % 3 === 0 || customs.length > 4 ? "grid-cols-3" : "grid-cols-2"}`}>
+            {customs.map((c) => {
+              const r = st.custom?.[c.id] || { n: 0 };
+              return (
+                <Box key={c.id} label={c.label} plain sub={`${r.n} réponse${r.n > 1 ? "s" : ""}`}>
+                  {c.type === "rating" && (
+                    <>
+                      <p className="text-[14pt] font-black tabular-nums leading-none">{fmtNum(r.avg)}<span className="text-[9pt] font-bold text-[#4C6CAE]"> /5</span></p>
+                      {r.n > 0 && <Bars rows={[...FACES].reverse().map((f) => [f.emoji, r.dist[f.v - 1], f.label])} total={r.n} />}
+                    </>
+                  )}
+                  {c.type === "yesno" && <Bars rows={[["Oui", r.yes || 0], ["Non", (r.n || 0) - (r.yes || 0)]]} total={r.n} wide />}
+                  {c.type === "choice" && <Bars rows={c.options.map((o) => [o, r.counts?.[o] || 0])} total={r.n} wide />}
+                </Box>
+              );
+            })}
+          </div>
+        )}
 
         {!single && (
-          <section className="mt-6 print:mt-4 bg-white rounded-3xl border border-[#8FAADC]/40 p-5 print:p-4">
-            <h2 className="font-extrabold text-lg mb-3 break-after-avoid">Détail par session</h2>
-            <table className="w-full text-sm">
-              <thead><tr className="text-left text-[#4C6CAE]"><th className="py-1 pr-2">Date</th><th className="pr-2">Titre</th><th className="text-right pr-2">Réponses</th>{form.sat.on && <th className="text-right pr-2">/5</th>}{form.rec.on && <th className="text-right">/10</th>}</tr></thead>
+          <section className="mt-4">
+            <H2>Détail par session</H2>
+            <table className="w-full text-[8.5pt]">
+              <thead><tr className="text-left text-[#4C6CAE] border-b border-[#8FAADC]"><th className="py-1 pr-2 font-semibold">Date</th><th className="pr-2 font-semibold">Titre</th><th className="text-right pr-2 font-semibold">Réponses</th>{form.sat.on && <th className="text-right pr-2 font-semibold">/5</th>}{form.rec.on && <th className="text-right font-semibold">/10</th>}</tr></thead>
               <tbody>
                 {items.map((i) => {
                   const s = statsOf(i.responses, i.form);
                   return (
-                    <tr key={i.code} className="border-t border-gray-100 break-inside-avoid">
-                      <td className="py-1.5 pr-2 whitespace-nowrap">{i.createdAt ? fmtDay(i.createdAt) : ""}</td>
-                      <td className="pr-2">{i.session.title} <span className="text-xs text-[#4C6CAE]">({formatCode(i.code)})</span></td>
+                    <tr key={i.code} className="border-b border-gray-100 break-inside-avoid">
+                      <td className="py-1 pr-2 whitespace-nowrap">{i.createdAt ? fmtDay(i.createdAt) : ""}</td>
+                      <td className="pr-2">{i.session.title} <span className="text-[7.5pt] text-[#4C6CAE]">({formatCode(i.code)})</span></td>
                       <td className="text-right pr-2 tabular-nums">{s.count}</td>
                       {form.sat.on && <td className="text-right pr-2 tabular-nums">{fmtNum(s.satisfaction)}</td>}
                       {form.rec.on && <td className="text-right tabular-nums">{fmtNum(s.recommend)}</td>}
@@ -142,16 +173,79 @@ export default function Bilan() {
           </section>
         )}
 
-        <section className={`mt-6 ${shownComments ? "print:mt-0 print:break-before-page" : ""}`}>
-          <h2 className="font-extrabold text-xl break-after-avoid">{allComments ? "Commentaires (tous, usage interne)" : "Verbatims (citation anonyme acceptée)"}</h2>
-          <Comments form={form} responses={responses} onlyQuotable={!allComments} meta={allComments} />
-        </section>
+        {/* Verbatims : à la suite, un bloc par question texte */}
+        {texts.length > 0 && (
+          <section className="mt-5">
+            <H2>{allComments ? "Commentaires (tous, usage interne)" : "Verbatims"}{!allComments && <span className="font-normal text-[8.5pt] text-[#4C6CAE]"> — réponses dont l'auteur a accepté la citation anonyme</span>}</H2>
+            {texts.map((t) => {
+              const list = responses.filter((r) => textOf(r, t) && (allComments || r.quoteOk)).slice().reverse();
+              return <Quotes key={t.key} label={t.label} list={list.map((r) => ({ text: textOf(r, t), r }))} meta={allComments} quote={!allComments} form={form} />;
+            })}
+          </section>
+        )}
 
-        <footer className="mt-8 flex items-center gap-3 text-xs text-[#4C6CAE] break-inside-avoid">
-          {brand.footLogo && <img src={brand.footLogo} alt="apps360" className="h-5 w-auto opacity-70" />}
+        <footer className="mt-6 pt-2 border-t border-gray-200 flex items-center gap-2 text-[7.5pt] text-[#4C6CAE] break-inside-avoid">
+          {brand.footLogo && <img src={brand.footLogo} alt="apps360" className="h-3.5 w-auto opacity-70" />}
           <span>Réponses anonymes recueillies avec Avis{brand.footLogo ? "" : " — apps360.fr"}.</span>
         </footer>
-      </div>
+      </article>
+    </div>
+  );
+}
+
+function H2({ children }) {
+  return <h2 className="text-[11pt] font-extrabold mb-1.5 break-after-avoid">{children}</h2>;
+}
+
+/* Encadré compact (chiffre clé ou question ajoutée). */
+function Box({ label, title, sub, plain = false, children }) {
+  return (
+    <section className="rounded-lg border border-[#8FAADC]/60 px-3 py-2.5 break-inside-avoid" title={title}>
+      <h3 className={plain ? "text-[9pt] font-bold leading-snug" : "text-[7.5pt] font-bold uppercase tracking-wider text-[var(--av-mark)]"}>{label}</h3>
+      {sub && <p className="text-[7.5pt] text-[#4C6CAE]">{sub}</p>}
+      <div className="mt-1.5">{children}</div>
+    </section>
+  );
+}
+
+/* Barres horizontales fines : [libellé, nombre, info-bulle?] en part du total. */
+function Bars({ rows, total, wide = false }) {
+  return (
+    <div className="mt-1.5 space-y-[3px]">
+      {rows.map(([l, n, tip]) => (
+        <div key={l} className="flex items-center gap-1.5 text-[8pt]" title={tip}>
+          <span className={wide ? "w-[38%] truncate" : "w-4 text-center"}>{l}</span>
+          <span className="flex-1 h-[6px] bg-[#E8EEF8] rounded-full overflow-hidden"><span className="block h-full bg-[var(--av-bar)] rounded-full" style={{ width: `${total ? (n / total) * 100 : 0}%` }} /></span>
+          <span className="w-14 text-right tabular-nums"><b>{pct(n, total)} %</b> <span className="text-[#4C6CAE]">({n})</span></span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/* Un bloc de verbatims : réparti sur 1 à 3 colonnes selon la longueur moyenne. */
+function Quotes({ label, list, meta, quote, form }) {
+  const avg = list.length ? list.reduce((a, x) => a + x.text.length, 0) / list.length : 0;
+  const cols = list.length < 3 ? 1 : avg < 70 ? 3 : avg < 260 ? 2 : 1;
+  return (
+    <div className="mt-3">
+      <h3 className="text-[9.5pt] font-bold break-after-avoid border-b border-[#8FAADC]/50 pb-0.5 mb-1.5">{label} <span className="font-normal text-[#4C6CAE]">({list.length})</span></h3>
+      {list.length === 0 && <p className="text-[8.5pt] text-[#4C6CAE]">Aucun commentaire.</p>}
+      <ul className="gap-x-4" style={{ columnCount: cols }}>
+        {list.map(({ text, r }, i) => (
+          <li key={i} className="break-inside-avoid mb-1.5 pl-2 border-l-2 border-[var(--av-mark)] text-[8.5pt] text-gray-800">
+            <p className="whitespace-pre-line break-words">{quote ? `« ${text} »` : text}</p>
+            {meta && (
+              <p className="text-[7pt] text-[#4C6CAE]">
+                {r.satisfaction != null && <>{FACES[r.satisfaction - 1].emoji} {r.satisfaction}/5</>}
+                {r.satisfaction != null && r.recommend != null && " · "}
+                {r.recommend != null && <>{r.recommend}/10</>}
+                {r.quoteOk && form.quote && " · citation acceptée"}
+              </p>
+            )}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
