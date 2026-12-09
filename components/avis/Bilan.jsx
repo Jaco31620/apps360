@@ -3,8 +3,9 @@
  * Avis — bilan imprimable (/avis/bilan?codes=123456,654321[&super]) : une ou
  * plusieurs sessions (un programme). Accès : jeton organisateur de chaque
  * session gardé sur l'appareil, ou jeton du super-admin (?super). Résultats
- * cumulés, détail par session, commentaires (par défaut seulement ceux dont
- * la citation est acceptée), impression / PDF par le navigateur, export CSV.
+ * cumulés, détail par session, commentaires (tous par défaut, ceux sans accord
+ * de citation marqués « non citable » ; case décochée : seulement les verbatims
+ * à citation acceptée, pour un document à transmettre), impression / PDF par le navigateur, export CSV.
  * Mis en page comme un DOCUMENT A4 (lecture de près, pas de projection) :
  * tailles en points, synthèse compacte, verbatims enchaînés à la suite, un
  * bloc par question texte, réparti sur 1 à 3 colonnes selon la longueur des
@@ -20,7 +21,7 @@ const fmtDay = (iso) => new Date(iso).toLocaleDateString("fr-FR", { day: "numeri
 export default function Bilan() {
   const [items, setItems] = useState(null); // [{ code, session, form, responses, series, createdAt }]
   const [failed, setFailed] = useState([]); // codes sans accès
-  const [allComments, setAllComments] = useState(false);
+  const [allComments, setAllComments] = useState(true); // décoché : verbatims à citation acceptée seulement (à envoyer au client)
 
   useEffect(() => {
     const sp = new URLSearchParams(window.location.search);
@@ -89,7 +90,7 @@ export default function Bilan() {
           <button onClick={csv} className={btn}>⬇ CSV</button>
           <label className="flex items-center gap-2 text-sm ml-2">
             <input type="checkbox" checked={allComments} onChange={(e) => setAllComments(e.target.checked)} className="accent-[#14306B]" />
-            Inclure tous les commentaires (usage interne)
+            Inclure tous les commentaires (usage interne) — décochez pour un document à transmettre
           </label>
           <span className="text-xs text-[#4C6CAE] w-full">Pour un PDF : « Imprimer », puis la destination « Enregistrer au format PDF ».</span>
           {failed.length > 0 && <p className="text-sm text-amber-700 w-full">Sans accès depuis cet appareil : {failed.map(formatCode).join(", ")}.</p>}
@@ -176,10 +177,10 @@ export default function Bilan() {
         {/* Verbatims : à la suite, un bloc par question texte */}
         {texts.length > 0 && (
           <section className="mt-5">
-            <H2>{allComments ? "Commentaires (tous, usage interne)" : "Verbatims"}{!allComments && <span className="font-normal text-[8.5pt] text-[#4C6CAE]"> — réponses dont l'auteur a accepté la citation anonyme</span>}</H2>
+            <H2>{allComments ? "Commentaires" : "Verbatims"}<span className="font-normal text-[8.5pt] text-[#4C6CAE]">{allComments ? (form.quote ? " — tous (usage interne) ; « non citable » : l'auteur n'a pas accepté la citation" : " — tous (usage interne)") : " — réponses dont l'auteur a accepté la citation anonyme"}</span></H2>
             {texts.map((t) => {
               const list = responses.filter((r) => textOf(r, t) && (allComments || r.quoteOk)).slice().reverse();
-              return <Quotes key={t.key} label={t.label} list={list.map((r) => ({ text: textOf(r, t), r }))} meta={allComments} quote={!allComments} form={form} />;
+              return <Quotes key={t.key} label={t.label} list={list.map((r) => ({ text: textOf(r, t), r }))} mark={allComments && form.quote} />;
             })}
           </section>
         )}
@@ -224,7 +225,7 @@ function Bars({ rows, total, wide = false }) {
 }
 
 /* Un bloc de verbatims : réparti sur 1 à 3 colonnes selon la longueur moyenne. */
-function Quotes({ label, list, meta, quote, form }) {
+function Quotes({ label, list, mark }) {
   const avg = list.length ? list.reduce((a, x) => a + x.text.length, 0) / list.length : 0;
   const cols = list.length < 3 ? 1 : avg < 70 ? 3 : avg < 260 ? 2 : 1;
   return (
@@ -233,16 +234,8 @@ function Quotes({ label, list, meta, quote, form }) {
       {list.length === 0 && <p className="text-[8.5pt] text-[#4C6CAE]">Aucun commentaire.</p>}
       <ul className="gap-x-4" style={{ columnCount: cols }}>
         {list.map(({ text, r }, i) => (
-          <li key={i} className="break-inside-avoid mb-1.5 pl-2 border-l-2 border-[var(--av-mark)] text-[8.5pt] text-gray-800">
-            <p className="whitespace-pre-line break-words">{quote ? `« ${text} »` : text}</p>
-            {meta && (
-              <p className="text-[7pt] text-[#4C6CAE]">
-                {r.satisfaction != null && <>{FACES[r.satisfaction - 1].emoji} {r.satisfaction}/5</>}
-                {r.satisfaction != null && r.recommend != null && " · "}
-                {r.recommend != null && <>{r.recommend}/10</>}
-                {r.quoteOk && form.quote && " · citation acceptée"}
-              </p>
-            )}
+          <li key={i} className={`break-inside-avoid mb-1.5 pl-2 border-l-2 text-[8.5pt] text-gray-800 ${mark && !r.quoteOk ? "border-gray-300" : "border-[var(--av-mark)]"}`}>
+            <p className="whitespace-pre-line break-words">« {text} »{mark && !r.quoteOk && <span className="ml-1.5 text-[7pt] text-gray-500 whitespace-nowrap">non citable</span>}</p>
           </li>
         ))}
       </ul>
