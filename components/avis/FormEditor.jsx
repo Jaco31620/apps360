@@ -102,7 +102,7 @@ export default function FormEditor({ session, form, series = "", answered = 0, p
           {prepare && (
             <section className="space-y-2">
               <label className="text-sm font-semibold text-gray-600" htmlFor="avis-ptitle">Titre</label>
-              <input id="avis-ptitle" maxLength={MAX_TITLE_LEN} value={title} onChange={(e) => { setTitle(e.target.value); setDirty(true); }} className={input} />
+              <input id="avis-ptitle" name="avis-session-title" autoComplete="off" data-1p-ignore data-lpignore="true" maxLength={MAX_TITLE_LEN} value={title} onChange={(e) => { setTitle(e.target.value); setDirty(true); }} className={input} />
             </section>
           )}
           {prepare && models.length > 0 && (

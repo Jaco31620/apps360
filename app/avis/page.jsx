@@ -88,11 +88,11 @@ export default function AvisHome() {
                 className="w-full bg-[#FF7A1A] disabled:opacity-40 text-[#14306B] font-extrabold py-3 rounded-full">Continuer</button>
             </form>
 
-            <form onSubmit={create} className="bg-white rounded-3xl p-7 shadow-xl space-y-4">
+            <form onSubmit={create} autoComplete="off" className="bg-white rounded-3xl p-7 shadow-xl space-y-4">
               <h2 className="text-xl font-extrabold text-[#14306B]">Créer une session</h2>
               <label className="block space-y-1">
                 <span className={label}>Titre</span>
-                <input maxLength={MAX_TITLE_LEN} placeholder="Ex. : Gestes et postures — 10 décembre" value={title} onChange={(e) => setTitle(e.target.value)} className={field} />
+                <input name="avis-session-title" autoComplete="off" data-1p-ignore data-lpignore="true" maxLength={MAX_TITLE_LEN} placeholder="Ex. : Gestes et postures — 10 décembre" value={title} onChange={(e) => setTitle(e.target.value)} className={field} />
               </label>
               <p className="text-xs text-gray-400">Étape suivante : le questionnaire, à vérifier ou adapter avec l'aperçu du téléphone (type de session, questions, programme, modèles).</p>
               {error && <p className="text-sm text-red-600">{error}</p>}

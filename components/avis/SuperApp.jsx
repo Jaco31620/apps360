@@ -243,7 +243,7 @@ const Optional = () => <span className="font-normal text-gray-400">(facultatif)<
 function Fields({ v, set }) {
   return (
     <>
-      <Field label="Titre"><input maxLength={MAX_TITLE_LEN} value={v.title} onChange={(e) => set({ title: e.target.value })} className={input} /></Field>
+      <Field label="Titre"><input name="avis-session-title" autoComplete="off" data-1p-ignore data-lpignore="true" maxLength={MAX_TITLE_LEN} value={v.title} onChange={(e) => set({ title: e.target.value })} className={input} /></Field>
       <div className="grid sm:grid-cols-2 gap-3">
         <Field label={<>Programme <Optional /></>}><input value={v.series} maxLength={80} onChange={(e) => set({ series: e.target.value })} placeholder="Regroupe les sessions pour un bilan" className={input} /></Field>
         <Field label="Habillage">
