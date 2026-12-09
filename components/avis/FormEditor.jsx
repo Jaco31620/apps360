@@ -99,6 +99,14 @@ export default function FormEditor({ session, form, series = "", answered = 0, p
           {prepare && <p className="text-sm bg-[#E8EEF8] text-[#14306B] rounded-xl px-3 py-2">Vérifiez le questionnaire et adaptez-le si besoin : personne ne peut répondre avant « C'est prêt ».</p>}
           {answered > 0 && <p className="text-sm bg-amber-50 text-amber-800 rounded-xl px-3 py-2">{answered} réponse{answered > 1 ? "s" : ""} déjà reçue{answered > 1 ? "s" : ""} : les modifications valent pour les prochaines. Pour un questionnaire très différent, dupliquez plutôt la session (⚙️ › Dupliquer).</p>}
 
+        <section className="space-y-2">
+          <label className="text-sm font-semibold text-gray-600" htmlFor="avis-word">Type de session</label>
+          <select id="avis-word" value={f.word} onChange={(e) => set({ word: e.target.value })} className={input}>
+            {Object.entries(WORDS).map(([k, w]) => <option key={k} value={k}>{w.label}</option>)}
+          </select>
+          <p className="text-xs text-gray-400">Accorde les phrases : « Votre avis sur {WORDS[f.word].the} », « Recommanderiez-vous {WORDS[f.word].this}… ».</p>
+        </section>
+
           {prepare && (
             <section className="space-y-2">
               <label className="text-sm font-semibold text-gray-600" htmlFor="avis-ptitle">Titre</label>
@@ -126,13 +134,6 @@ export default function FormEditor({ session, form, series = "", answered = 0, p
             </section>
           )}
 
-        <section className="space-y-2">
-          <label className="text-sm font-semibold text-gray-600" htmlFor="avis-word">Type de session</label>
-          <select id="avis-word" value={f.word} onChange={(e) => set({ word: e.target.value })} className={input}>
-            {Object.entries(WORDS).map(([k, w]) => <option key={k} value={k}>{w.label}</option>)}
-          </select>
-          <p className="text-xs text-gray-400">Accorde les phrases : « Votre avis sur {WORDS[f.word].the} », « Recommanderiez-vous {WORDS[f.word].this}… ».</p>
-        </section>
 
         <section className="space-y-3">
           <h3 className="text-sm font-semibold text-gray-600">Questions standard</h3>
