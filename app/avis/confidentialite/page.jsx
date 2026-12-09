@@ -25,7 +25,7 @@ export default function AvisPrivacy() {
         <H>Durée</H>
         <p>Une session et ses réponses sont supprimées automatiquement {KEEP_MONTHS} mois après sa dernière activité. L'organisateur peut les supprimer à tout moment.</p>
         <H>Contact</H>
-        <p>Pour toute question ou pour faire supprimer une réponse : <a className="underline" href="mailto:contact@apps360.fr">contact@apps360.fr</a> ou <ContactLink>notre formulaire</ContactLink>.</p>
+        <p>Pour toute question ou pour faire supprimer une réponse : <a className="underline" href="mailto:contact@apps360.fr">contact@apps360.fr</a> ou <ContactLink app="avis">notre formulaire</ContactLink>.</p>
       </div>
     </div>
   );

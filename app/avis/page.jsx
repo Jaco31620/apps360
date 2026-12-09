@@ -12,6 +12,7 @@ import { mySessions, rememberSession, setAdminToken, forgetSession } from "@/com
 import { MAX_TITLE_LEN, DEFAULT_FORM, formatCode, bilanLink } from "@/lib/avis";
 import SuperBanner from "@/components/admin/SuperBanner";
 import AppIcon from "@/components/AppIcon";
+import ContactLink from "@/components/ContactLink";
 
 export default function AvisHome() {
   const router = useRouter();
@@ -132,7 +133,7 @@ export default function AvisHome() {
           )}
 
           <div className="mt-8 text-center text-sm text-white/70 space-y-4">
-            <p><Link href="/avis/confidentialite" className="underline">Vos données</Link></p>
+            <p><Link href="/avis/confidentialite" className="underline">Vos données</Link>{" · "}<ContactLink app="avis" /></p>
             <a href="/" className="inline-block opacity-80 hover:opacity-100"><img src="/brand/apps360-logo-fond-sombre.svg" alt="apps360" className="h-6 w-auto" /></a>
           </div>
         </div>
