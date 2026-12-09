@@ -1,0 +1,18 @@
+{
+  "id": "/avis",
+  "name": "Avis",
+  "short_name": "Avis",
+  "description": "Les retours d'un atelier, d'une formation ou d'une conférence, en moins d'une minute, depuis le téléphone.",
+  "start_url": "/avis",
+  "scope": "/avis",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#ffffff",
+  "theme_color": "#14306B",
+  "icons": [
+    { "src": "/icons/avis-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/avis-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/avis-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icon-avis.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

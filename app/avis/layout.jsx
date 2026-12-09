@@ -10,7 +10,14 @@ export const metadata = {
   robots: { index: false, follow: false },
   openGraph: { type: "website", siteName: "apps360", locale: "fr_FR", title: TITLE, description: DESC, images: [{ url: IMG, width: 1200, height: 630, alt: "apps360" }] },
   twitter: { card: "summary_large_image", title: TITLE, description: DESC, images: [IMG] },
-  icons: { icon: [{ url: "/icon-apps360.svg", type: "image/svg+xml" }], apple: "/apple-touch-icon.png" },
+  icons: {
+    icon: [
+      { url: "/icon-avis-favicon.svg", type: "image/svg+xml" },
+      { url: "/icons/avis-favicon-32.png", sizes: "32x32", type: "image/png" },
+    ],
+    apple: "/icons/avis-180.png",
+  },
+  manifest: "/manifest-avis.json",
 };
 
 export const viewport = { themeColor: "#14306B" };

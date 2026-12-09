@@ -228,7 +228,7 @@ function Page({ children }) {
       <AdminBar current="avis" />
       <div className="max-w-5xl mx-auto px-4 py-6">
         <Link href="/avis" className="inline-flex items-center gap-2 text-sm font-bold text-gray-500 mb-4">
-          <img src="/icon-apps360.svg" alt="" className="w-5 h-5 rounded" /> Avis
+          <img src="/icon-avis.svg" alt="" className="w-5 h-5 rounded" /> Avis
         </Link>
         {children}
       </div>
