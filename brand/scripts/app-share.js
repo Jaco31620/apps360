@@ -12,7 +12,7 @@ const sharp = require(path.join(__dirname, "..", "..", "node_modules", "sharp"))
 const PUB = path.join(__dirname, "..", "..", "public");
 const OUT = path.join(PUB, "brand", "partage");
 
-// [app, nom, accroche, fond clair (deux teintes pâles de l'icône)]
+// [image, nom, accroche, fond clair (deux teintes pâles de l'icône), icône si autre que l'image]
 const APPS = [
   ["ami-invisible", "Ami Invisible", "Le tirage au sort de vos cadeaux", "#FEE2E2", "#FFEDD5"],
   ["respiration", "Respiration", "Guidez votre souffle", "#E0E7FF", "#FCE7F3"],
@@ -21,7 +21,9 @@ const APPS = [
   ["nuage", "Nuage de mots", "Vos réponses, en direct à l'écran", "#CFFAFE", "#EDE9FE"],
   ["clicclac", "Clic-Clac", "Le photo booth de votre événement", "#FFE4E6", "#FEF3C7"],
   ["jukebox", "Jukebox", "C'est vous qui choisissez la musique", "#FAE8FF", "#E0E7FF"],
-  ["avis", "Avis", "Votre avis en moins d'une minute", "#CCF4F0", "#E8EEF8"],
+  ["avis", "Avis", "Recueillez des avis en direct", "#CCF4F0", "#E8EEF8"],
+  // lien d'une session, envoyé aux participants (app/avis/[code]/page.jsx)
+  ["avis-session", "Avis", "Votre avis en moins d'une minute", "#CCF4F0", "#E8EEF8", "avis"],
 ];
 const W = 1200, H = 630, S = 250;
 
@@ -29,8 +31,8 @@ const W = 1200, H = 630, S = 250;
   fs.mkdirSync(OUT, { recursive: true });
   const logo = await sharp(path.join(PUB, "brand/apps360-logo.svg"), { density: 300 }).resize({ height: 46 }).png().toBuffer({ resolveWithObject: true });
   const mask = Buffer.from(`<svg width="${S}" height="${S}"><rect width="${S}" height="${S}" rx="${S * 0.225}"/></svg>`);
-  for (const [app, name, tag, a, b] of APPS) {
-    const icon = await sharp(path.join(PUB, "icons", `${app}-512.png`)).resize(S, S).ensureAlpha().composite([{ input: mask, blend: "dest-in" }]).png().toBuffer();
+  for (const [app, name, tag, a, b, iconApp = app] of APPS) {
+    const icon = await sharp(path.join(PUB, "icons", `${iconApp}-512.png`)).resize(S, S).ensureAlpha().composite([{ input: mask, blend: "dest-in" }]).png().toBuffer();
     const bg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">
       <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs>
       <rect width="${W}" height="${H}" fill="url(#g)"/>
