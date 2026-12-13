@@ -647,12 +647,22 @@ export function VideoChooser({ title, subtitle, initial, load, choose: save, onC
   const [link, setLink] = useState("");
   const [preview, setPreview] = useState(null); // vidéo en aperçu
   const [searches, setSearches] = useState(null); // diagnostic des recherches YouTube (super-admin)
+  const [canRefresh, setCanRefresh] = useState(false); // super-admin : « Nouvelle recherche YouTube » (cache ignoré)
+  const [refreshing, setRefreshing] = useState(false);
 
+  const fill = (d) => { setList(d.candidates || []); setCurrent(d.current); setSearches(d.searches || null); setCanRefresh(!!d.refresh); };
   useEffect(() => {
     load()
-      .then((d) => { setList(d.candidates || []); setCurrent(d.current); setSearches(d.searches || null); })
+      .then(fill)
       .catch((e) => { setList([]); setError(e.message); });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const refresh = async () => {
+    setRefreshing(true);
+    setError("");
+    try { fill(await load({ fresh: true })); } catch (e) { setError(e.message); }
+    setRefreshing(false);
+  };
 
   const choose = async (videoId) => {
     setBusy(videoId);
@@ -714,6 +724,13 @@ export function VideoChooser({ title, subtitle, initial, load, choose: save, onC
             {searches && <li className="text-[11px] text-white/40 space-y-0.5 pt-1">{searches.map((x, k) => (
               <p key={k}>{x.note ? <span className="text-amber-300">⚠️ {x.note}</span> : <>🔎 « {x.query || "?"} » : {x.error ? `erreur (${x.error})` : x.cached ? `${x.kept} (cache)` : `${x.found ?? 0} renvoyée${x.found > 1 ? "s" : ""} par YouTube, ${x.kept ?? 0} gardée${x.kept > 1 ? "s" : ""}${Object.keys(x.rejected || {}).length ? ` (écartées : ${Object.entries(x.rejected).map(([r, n]) => `${n} ${REJECT_LABELS[r] || r}`).join(", ")})` : ""}${x.total != null ? ` [YouTube annonce ${x.total}]` : ""}`}</>}</p>
             ))}</li>}
+            {canRefresh && <li className="pt-1">
+              <button onClick={refresh} disabled={refreshing || !!busy}
+                className="w-full bg-white/10 hover:bg-white/20 disabled:opacity-40 text-sm font-bold px-3 py-2 rounded-xl">
+                {refreshing ? "Recherche sur YouTube…" : "🔄 Nouvelle recherche YouTube (~1 % du quota)"}
+              </button>
+              <p className="text-[11px] text-white/40 mt-1 text-center">Si la liste ne convient pas : relance la recherche (50 résultats) au lieu du cache, qu'elle remplace.</p>
+            </li>}
           </ul>
         )}
 

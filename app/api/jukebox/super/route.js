@@ -26,7 +26,7 @@
  *     validity { code, days|null } → durée d'utilisation depuis la création (null : sans limite)
  *     delete { code }  → supprimer une soirée
  *     forgetSong { key } → oublier une correspondance de la mémoire
- *     songVideos { key } → autres vidéos possibles pour un titre mémorisé
+ *     songVideos { key, fresh? } → autres vidéos possibles pour un titre mémorisé (fresh : cache ignoré, ~101 unités)
  *     replaceSong { key, videoId } → changer la vidéo retenue (repasse « à vérifier »)
  *     deezerSearch { q } / retargetSong { key, deezerId } → rattacher la ligne au bon titre Deezer
  *     manualSong { key, artist, title } → chanson absente de Deezer : texte saisi, fiches Deezer retirées
@@ -194,7 +194,7 @@ export async function POST(req) {
         await saveConfig(body);
         return Response.json({ ok: true });
       case "songVideos": {
-        const d = await songCandidates(body.key, { reserve: await adminReserveHit() });
+        const d = await songCandidates(body.key, { reserve: await adminReserveHit(), fresh: !!body.fresh });
         if (!d) return Response.json({ error: "Titre introuvable." }, { status: 404 });
         return Response.json({ ok: true, ...d });
       }

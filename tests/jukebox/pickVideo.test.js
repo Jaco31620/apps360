@@ -1,7 +1,7 @@
 // Choix de la vidéo : clip officiel (mode clip), paroles / karaoké
 import { describe, it, expect, vi } from "vitest";
 vi.mock("@/lib/supabaseAdmin", () => ({ getSupabaseAdmin: () => ({}) }));
-const { pickVideo } = await import("@/lib/jukeboxServer");
+const { pickVideo, byTitleMatch } = await import("@/lib/jukeboxServer");
 
 const song = { channel: "Daft Punk", title: "One More Time", duration: 320 };
 const v = (id, title, channel, duration, extra = {}) => ({ id, title, channel, duration, ...extra });
@@ -77,5 +77,17 @@ describe("pickVideo — paroles / karaoké", () => {
   it("karaoké : version karaoké d'abord", () => {
     const { video } = pickVideo([v("orig0000001", "One More Time", "Daft Punk", 320), v("kara0000001", "One More Time (Karaoke Version)", "Sing King", 318)], song, "karaoke");
     expect(video.id).toBe("kara0000001");
+  });
+});
+
+describe("byTitleMatch — 50 résultats, titre de la chanson d'abord", () => {
+  it("la bonne vidéo classée loin par l'API remonte et est choisie (Santana – Black Magic Woman)", () => {
+    const santana = { channel: "Santana", title: "Black Magic Woman", duration: 197 };
+    const noise = Array.from({ length: 20 }, (_, i) => v(`noise${String(i).padStart(6, "0")}`, `Santana - Maria Maria ${i}`, "SantanaVEVO", 300));
+    const good = v("7clouds0001", "Santana - Black Magic Woman (Lyrics)", "7clouds Rock", 197);
+    const ranked = byTitleMatch([...noise, good], santana.title);
+    expect(ranked[0].id).toBe("7clouds0001");
+    expect(ranked).toHaveLength(21); // rien n'est masqué
+    expect(pickVideo([...noise, good], santana, "normal").video.id).toBe("7clouds0001");
   });
 });

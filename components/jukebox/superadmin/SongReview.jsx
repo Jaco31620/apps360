@@ -15,7 +15,7 @@ export function SongVideoChooser({ song, call, onClose, onDone }) {
     <VideoChooser title={song.label || song.key} subtitle={`Mode ${modeLabel(song.mode)}`} initial={song.videoId}
       heading="Changer la vidéo" help="La vidéo choisie remplace celle de ce titre dans tous les jukebox. Cliquez une miniature pour l'écouter."
       onClose={onClose} onDone={onDone}
-      load={() => call("POST", { action: "songVideos", key: song.key })}
+      load={(o) => call("POST", { action: "songVideos", key: song.key, ...(o?.fresh ? { fresh: true } : {}) })}
       choose={(videoId) => call("POST", { action: "replaceSong", key: song.key, videoId })} />
   );
 }
