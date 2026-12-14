@@ -83,28 +83,12 @@ export default function TrimPlayer({ song, previewStart = 0, onSave, suggest, bu
     onSave({ videoId: song.videoId, start: s, end: e, source });
   };
   const pos = () => player.current?.getCurrentTime?.() || 0;
-  const seekTry = useRef(0);
   const play = (t, until = null) => {
     const p = player.current;
     if (!p) return;
-    t = Math.max(0, t);
-    p.seekTo(t, true);
+    p.seekTo(Math.max(0, t), true);
     p.playVideo();
     stopAt.current = until;
-    // saut parfois ignoré par YouTube (vidéo pas encore chargée, publicité, fin de vidéo atteinte
-    // puis relancée du début) : position vérifiée, un second essai si la lecture est ailleurs
-    const tryId = ++seekTry.current;
-    setTimeout(() => {
-      if (tryId !== seekTry.current || player.current !== p) return;
-      try { if (Math.abs((p.getCurrentTime?.() || 0) - t) > 3) { p.seekTo(t, true); p.playVideo(); } } catch (e) { /* lecteur détruit */ }
-    }, 1200);
-  };
-  // fin réelle de la vidéo : durée donnée par le lecteur (celle mémorisée peut être fausse ou absente ;
-  // un saut au-delà de la fin termine la vidéo, et la relance repart du début)
-  const listenEnd = () => {
-    const real = player.current?.getDuration?.() || 0;
-    const last = real ? Math.min(keptEnd || real, real) : keptEnd;
-    play(last - 6, end == null ? null : end);
   };
   // barre de l'app : position du pointeur → temps de la vidéo
   const [hover, setHover] = useState(null);
@@ -169,7 +153,7 @@ export default function TrimPlayer({ song, previewStart = 0, onSave, suggest, bu
           {end != null && <button onClick={() => save(start, end + 1)} className={nudge} aria-label="Fin +1 s">+1</button>}
         </span>
         <button onClick={setEndHere} disabled={!ready} className={btn} title="Le jukebox passera au titre suivant ici">Fin ici ⏭</button>
-        <button onClick={listenEnd} disabled={!ready} className={btn} title="Écouter les 6 dernières secondes gardées">▶ Écouter fin</button>
+        <button onClick={() => play(keptEnd - 6, end == null ? null : end)} disabled={!ready} className={btn} title="Écouter les 6 dernières secondes gardées">▶ Écouter fin</button>
         <span className="text-[11px] text-gray-400 ml-auto tabular-nums">{fmt(r1(now))}</span>
       </div>
       {trimmed && (
