@@ -1,6 +1,7 @@
 import "./globals.css";
 import { Outfit } from "next/font/google";
 import { AuthProvider } from "@/components/AuthProvider";
+import { RECHARGE_AUTO } from "@/components/rechargeAuto";
 
 // police de la charte apps360 : exposée en variable CSS (--font-outfit), utilisée
 // seulement là où on la demande (font-outfit) — les apps ne changent pas
@@ -45,6 +46,10 @@ export const viewport = {
 export default function RootLayout({ children }) {
   return (
     <html lang="fr" className={outfit.variable}>
+      <head>
+        {/* onglet resté ouvert pendant une mise à jour : recharge la page (avant tout autre script) */}
+        <script dangerouslySetInnerHTML={{ __html: RECHARGE_AUTO }} />
+      </head>
       <body className="bg-gray-50 min-h-screen">
         <AuthProvider>{children}</AuthProvider>
       </body>
