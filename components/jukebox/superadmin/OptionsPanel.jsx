@@ -67,11 +67,11 @@ export default function OptionsPanel({ features, options, onFeatures, onOptions 
       <div className="grid gap-3 lg:grid-cols-2 items-start">
         <div className="space-y-3">
           <Card title="🎬 Musique">
-            <Row label="Titres proposés" hint={f.search ? "Tous les titres, et les liens YouTube." : "Seulement les titres validés, pour l'organisateur aussi."}>
-              <Seg value={!!f.search} onChange={() => feat("search")} choices={[[false, "📚 Catalogue"], [true, "🔎 Recherche libre"]]} />
+            <Row label="Titres proposés" hint={f.search ? "Le catalogue, plus les titres cherchés ailleurs et les liens YouTube." : "Seulement les titres validés, pour l'organisateur aussi."}>
+              <Seg value={!!f.search} onChange={() => feat("search")} choices={[[false, "Catalogue seul"], [true, "Catalogue + recherche"]]} />
             </Row>
             <Sub off={!f.search}>
-              <Row label="Ouverte aussi aux invités" lock={<Always />}><Yes label="Recherche libre ouverte aussi aux invités" on={v.guestSearch} onChange={set("guestSearch")} /></Row>
+              <Row label="Recherche ouverte aux invités" hint="Sinon, réservée à l'organisateur." lock={<Always />}><Yes label="Recherche ouverte aux invités" on={v.guestSearch} onChange={set("guestSearch")} /></Row>
             </Sub>
             <Row label="Versions permises" hint="Au moins une. À partir de deux, l'organisateur choisit.">
               <div className="flex flex-wrap gap-1 justify-end">
@@ -111,12 +111,12 @@ export default function OptionsPanel({ features, options, onFeatures, onOptions 
         </div>
 
         <div className="space-y-3">
-          <Card title="🎚️ Réglages fins" lock={lock("fine")}>
-            <Row label="Fondu enchaîné"><Pick label="Fondu enchaîné" value={v.fade} onChange={set("fade")} choices={FADE_CHOICES.map((n) => [n, n ? `${n} s` : "Non"])} /></Row>
-            <Row label="File équitable" hint="Les titres alternent entre les invités."><Yes label="File équitable" on={v.fairQueue} onChange={set("fairQueue")} /></Row>
-            <Row label="Nom de l'invité affiché"><Pick label="Nom de l'invité affiché" value={v.authorReveal} onChange={set("authorReveal")} choices={num(AUTHOR_REVEAL_CHOICES)} /></Row>
-            <Row label="File à suivre sur l'écran"><Yes label="File à suivre sur l'écran" on={v.screenQueue} onChange={set("screenQueue")} /></Row>
-            <Row label="File visible par les invités"><Yes label="File visible par les invités" on={v.guestQueue} onChange={set("guestQueue")} /></Row>
+          <Card title="🎚️ Réglages fins">
+            <Row label="Nom de l'invité affiché" lock={lock("authorReveal")}><Pick label="Nom de l'invité affiché" value={v.authorReveal} onChange={set("authorReveal")} choices={num(AUTHOR_REVEAL_CHOICES)} /></Row>
+            <Row label="File à suivre sur l'écran" lock={lock("screenQueue")}><Yes label="File à suivre sur l'écran" on={v.screenQueue} onChange={set("screenQueue")} /></Row>
+            <Row label="File visible par les invités" lock={lock("guestQueue")}><Yes label="File visible par les invités" on={v.guestQueue} onChange={set("guestQueue")} /></Row>
+            <Row label="Fondu enchaîné" lock={lock("fade")}><Pick label="Fondu enchaîné" value={v.fade} onChange={set("fade")} choices={FADE_CHOICES.map((n) => [n, n ? `${n} s` : "Non"])} /></Row>
+            <Row label="File équitable" hint="Les titres alternent entre les invités." lock={lock("fairQueue")}><Yes label="File équitable" on={v.fairQueue} onChange={set("fairQueue")} /></Row>
           </Card>
 
           <Card title="🎛️ Outils de l'organisateur">
@@ -137,13 +137,10 @@ export default function OptionsPanel({ features, options, onFeatures, onOptions 
   );
 }
 
-function Card({ title, lock, children }) {
+function Card({ title, children }) {
   return (
     <section className="border border-gray-200 rounded-2xl bg-white">
-      <div className="flex items-center gap-2 px-3 py-2 bg-gray-50 rounded-t-2xl border-b border-gray-100">
-        <h4 className="flex-1 font-bold text-gray-900">{title}</h4>
-        {lock}
-      </div>
+      <h4 className="px-3 py-2 bg-gray-50 rounded-t-2xl border-b border-gray-100 font-bold text-gray-900">{title}</h4>
       <div className="px-3 py-1 divide-y divide-gray-100">{children}</div>
     </section>
   );
@@ -204,7 +201,7 @@ function Seg({ value, onChange, choices }) {
 function Pick({ label, value, onChange, choices }) {
   return (
     <select aria-label={label} value={String(value)} onChange={(e) => onChange(choices.find(([c]) => String(c) === e.target.value)[0])}
-      className="min-w-0 max-w-[13rem] border-2 border-gray-200 rounded-xl px-2 py-1 font-semibold bg-white">
+      className="min-w-0 max-w-[12rem] border-2 border-gray-200 rounded-xl px-2 py-1 font-semibold bg-white">
       {choices.map(([c, l]) => <option key={c} value={String(c)}>{l}</option>)}
     </select>
   );

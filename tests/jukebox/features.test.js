@@ -25,7 +25,7 @@ describe("raccourcis", () => {
 describe("options", () => {
   it("jukebox d'avant ces fonctions : rien ne change", () => {
     const s = session({ votes: true, dedications: true, distance: true, features: { history: true } });
-    expect([s.votes, s.dedications, s.distance, s.features.fine]).toEqual([true, true, true, true]);
+    expect([s.votes, s.dedications, s.distance, s.features.fade]).toEqual([true, true, true, true]);
     expect(session({ features: {} }).votes).toBe(false);
   });
   it("réglage figé : la valeur du super-admin s'applique, l'organisateur ne peut pas la changer", () => {
@@ -38,6 +38,11 @@ describe("options", () => {
   it("réglages fins coupés : masqués, valeurs gardées", () => {
     const s = session({ fade: 8, fairQueue: false, features: simple });
     expect([s.fade, s.fairQueue]).toEqual([8, false]);
+  });
+  it("réglages fins un par un ; ancienne fonction « fine » reprise", () => {
+    expect(unlockedOptions({ fade: 8, fairQueue: false, authorReveal: 30, guestQueue: false }, simple)).toEqual({ authorReveal: 30, guestQueue: false });
+    expect(normalizeFeatures({ fine: false })).toMatchObject({ fade: false, guestQueue: false });
+    expect(normalizeFeatures({ fine: false, guestQueue: true })).toMatchObject({ fade: false, guestQueue: true });
   });
   it("votes et dédicaces allumés au départ", () => {
     expect(normalizeDefaults(null)).toMatchObject({ votes: true, dedications: true });

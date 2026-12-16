@@ -78,7 +78,7 @@ export function Settings({ session, act }) {
             className="flex-1 text-sm font-bold rounded-full px-3 py-2 bg-white/10 hover:bg-white/20">🔄 Nouveau palmarès</button>
         </div>
       )}
-      {f.fine && <>
+      {f.authorReveal && (
       <label className="flex items-center justify-between gap-3">
         <span className="text-white/70">👤 Afficher qui a choisi le titre</span>
         <select value={session.authorReveal} onChange={(e) => act("options", { authorReveal: Number(e.target.value) })}
@@ -86,8 +86,10 @@ export function Settings({ session, act }) {
           {AUTHOR_REVEAL_CHOICES.map((c) => <option key={c.v} value={c.v}>{c.label}</option>)}
         </select>
       </label>
+      )}
 
-      <Group title="🎚️ Lecture" />
+      {(f.fade || f.fairQueue) && <Group title="🎚️ Lecture" />}
+      {f.fade && (
       <label className="flex items-center justify-between gap-3">
         <span className="text-white/70">Fondu enchaîné</span>
         <select value={session.fade} onChange={(e) => act("options", { fade: Number(e.target.value) })}
@@ -95,16 +97,14 @@ export function Settings({ session, act }) {
           {FADE_CHOICES.map((n) => <option key={n} value={n}>{n ? `${n} s` : "Non"}</option>)}
         </select>
       </label>
-      <Toggle label="⚖️ File équitable" on={session.fairQueue} onClick={() => act("options", { fairQueue: !session.fairQueue })}
-        hint={session.fairQueue ? "Les nouveaux titres alternent entre les invités." : "Les titres passent dans l'ordre d'arrivée."} />
-      </>}
+      )}
+      {f.fairQueue && <Toggle label="⚖️ File équitable" on={session.fairQueue} onClick={() => act("options", { fairQueue: !session.fairQueue })}
+        hint={session.fairQueue ? "Les nouveaux titres alternent entre les invités." : "Les titres passent dans l'ordre d'arrivée."} />}
 
-      {(f.fine || session.photoAlbums?.length > 0 || f.theme || isSuper) && <Group title="📺 Affichage" />}
-      {f.fine && <>
-      <Toggle label="File à suivre sur l'écran" on={session.screenQueue} onClick={() => act("options", { screenQueue: !session.screenQueue })} />
-      <Toggle label="Invités : voir toute la file" on={session.guestQueue} onClick={() => act("options", { guestQueue: !session.guestQueue })}
-        hint={session.guestQueue ? null : "Ils ne voient que leurs titres et le nombre de titres avant eux."} />
-      </>}
+      {(f.screenQueue || f.guestQueue || session.photoAlbums?.length > 0 || f.theme || isSuper) && <Group title="📺 Affichage" />}
+      {f.screenQueue && <Toggle label="File à suivre sur l'écran" on={session.screenQueue} onClick={() => act("options", { screenQueue: !session.screenQueue })} />}
+      {f.guestQueue && <Toggle label="Invités : voir toute la file" on={session.guestQueue} onClick={() => act("options", { guestQueue: !session.guestQueue })}
+        hint={session.guestQueue ? null : "Ils ne voient que leurs titres et le nombre de titres avant eux."} />}
       <PhotosSettings session={session} act={act} />
       {f.theme && session.theme && <ThemeSettings code={session.code} theme={session.theme} act={act} />}
     </>
