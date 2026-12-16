@@ -3,6 +3,7 @@ import { describe, it, expect, vi } from "vitest";
 vi.mock("@/lib/supabaseAdmin", () => ({ getSupabaseAdmin: () => ({}) }));
 import { FEATURES, FEATURE_PRESETS, presetOf, normalizeFeatures, unlockedOptions, normalizeDefaults, allowedModes } from "@/lib/jukebox";
 import { publicSession } from "@/lib/jukeboxServer";
+import { activeSummary } from "@/components/jukebox/superadmin/OptionsPanel";
 
 const [simple, full] = FEATURE_PRESETS.map((p) => p.features);
 const session = (options) => publicSession({ code: "123456", name: "Test", status: "open", max_per_participant: 3, created_at: new Date().toISOString(), options });
@@ -47,5 +48,12 @@ describe("options", () => {
   it("votes et dédicaces allumés au départ", () => {
     expect(normalizeDefaults(null)).toMatchObject({ votes: true, dedications: true });
     expect(normalizeDefaults({ dedications: false })).toMatchObject({ votes: true, dedications: false });
+  });
+});
+
+describe("résumé de la fiche", () => {
+  it("ne cite que ce qui est actif, d'après les valeurs", () => {
+    expect(activeSummary(simple, { votes: true, dedications: false, distance: false, palette: "neon" }))
+      .toEqual(["Catalogue seul", "Paroles", "Votes", "Historique", "Téléphone lecteur", "Thème Néon"]);
   });
 });

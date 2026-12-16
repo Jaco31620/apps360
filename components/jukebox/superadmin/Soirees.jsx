@@ -12,7 +12,7 @@ import { formatCode, getSuperToken } from "../storage";
 import { fmtRegieCode } from "../Access";
 import ShareActions from "../ShareActions";
 import { MAX_NAME_LEN } from "@/lib/jukebox";
-import OptionsPanel from "./OptionsPanel";
+import OptionsPanel, { activeSummary } from "./OptionsPanel";
 import { inviteText, guestText } from "@/lib/jukeboxMessages";
 import { fmtDate, SearchInput, ValiditySelect } from "./shared";
 import { Journal } from "./Journal";
@@ -142,9 +142,9 @@ function Soiree({ s, isOpen, panel, setPanel, onToggle, onInvite, stale, quickDe
       {isOpen && (
         <div className="border-t border-gray-100 px-4 py-4 space-y-4 text-sm">
           <State s={s} st={st} act={act} />
-          <Functions s={s} st={st} act={act} />
           {created?.sent && <p className="font-semibold text-green-600">✓ Jukebox créé, accès envoyé à {created.to}</p>}
           <Access s={s} st={st} panel={panel} setPanel={setPanel} email={email} origin={origin} created={created} act={act} />
+          <Functions s={s} st={st} act={act} />
           <Settings s={s} st={st} act={act} />
           <Details s={s} />
           <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-gray-100">
@@ -186,15 +186,18 @@ function State({ s, st, act }) {
   );
 }
 
-/* Fonctions et réglages : valeur de chacun, et droit de l'organisateur à le changer. */
+/* Fonctions et réglages, repliés : un résumé de ce qui est actif suffit pendant la vie du jukebox.
+ * Dépliés : valeur de chacun, et droit de l'organisateur à le changer. */
 function Functions({ s, st, act }) {
   const change = (features, what) => {
     const verb = what.features ? `appliquer « ${what.label} »` : `changer « ${what.label} »`;
     act({ action: "features", features: what.features ? features : { [what.id]: features[what.id] } }, st === "live" ? `Le jukebox est en cours : ${verb} maintenant ?` : null);
   };
   return (
-    <details open className="border border-gray-100 rounded-xl">
-      <summary className="px-3 py-2.5 font-bold text-gray-900 cursor-pointer">🎛️ Fonctions et réglages</summary>
+    <details className="group border border-gray-100 rounded-xl">
+      <summary className="px-3 py-2.5 font-bold text-gray-900 cursor-pointer">🎛️ Fonctions et réglages
+        <span className="block pl-4 pt-0.5 text-xs font-normal text-gray-500 group-open:hidden">{activeSummary(s.features, s.options).join(" · ")}</span>
+      </summary>
       <div className="px-3 pb-3"><OptionsPanel features={s.features} options={s.options} onFeatures={change} onOptions={(options) => act({ action: "options", options })} /></div>
     </details>
   );
@@ -305,7 +308,7 @@ function Settings({ s, st, act }) {
   const rename = (e) => { e.preventDefault(); if (dirty) act({ action: "rename", name: name.trim() }); };
   return (
     <details className="border border-gray-100 rounded-xl">
-      <summary className="px-3 py-2.5 font-bold text-gray-900 cursor-pointer">✏️ Nom, fermeture et albums photo</summary>
+      <summary className="px-3 py-2.5 font-bold text-gray-900 cursor-pointer">✏️ Nom, fermeture et albums photo {s.photos?.albums?.length > 0 && <span className="font-normal text-xs text-gray-400">({plural(s.photos.albums.length, "album")})</span>}</summary>
       <div className="px-3 pb-3 space-y-4">
         <form onSubmit={rename} className="flex flex-wrap items-end gap-2">
           <label className="flex-1 min-w-48"><span className="block text-xs font-semibold text-gray-500 mb-1">Nom du jukebox</span>

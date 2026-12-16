@@ -47,6 +47,22 @@ export function FeatureChips({ value, onChange }) {
   );
 }
 
+/* Ce qui est actif, en quelques mots (fiche repliée) : valeurs appliquées, figées ou non. */
+export function activeSummary(features, options) {
+  const f = features || {}, o = options || {};
+  return [
+    f.search ? "Catalogue + recherche" : "Catalogue seul",
+    ...SEARCH_MODES.filter((m) => allowedModes(f).includes(m.id)).map((m) => m.label),
+    o.dedications && "Dédicaces",
+    o.votes && "Votes",
+    o.distance && "Écoute à distance",
+    f.blindtest && "Blind test",
+    f.history && "Historique",
+    f.phonePlayer && "Téléphone lecteur",
+    o.palette && `Thème ${THEMES.find((t) => t.id === o.palette)?.label}`,
+  ].filter(Boolean);
+}
+
 /* onFeatures(liste complète, fonction changée ou raccourci) ; onOptions(seulement ce qui change). */
 export default function OptionsPanel({ features, options, onFeatures, onOptions }) {
   const f = features || {};
