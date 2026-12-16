@@ -13,7 +13,7 @@ const chain = () => {
   const q = new Proxy({}, { get: (_, k) => (k === "range" ? async () => ({ data: ROWS, error: null }) : k === "then" ? undefined : () => q) });
   return q;
 };
-vi.mock("@/lib/jukeboxCatalog", () => ({ catalog: () => chain() }));
+vi.mock("@/lib/jukeboxCatalog", () => ({ catalog: () => chain(), worksOfDeezer: async () => new Map() }));
 vi.mock("@/lib/jukeboxRate", () => ({ tooMany: async () => false, clientIp: () => "1" }));
 vi.mock("@/lib/jukeboxServer", () => ({
   loadSession: async () => ({ id: "s" }),

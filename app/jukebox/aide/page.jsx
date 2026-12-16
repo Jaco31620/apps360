@@ -183,7 +183,7 @@ export default function JukeboxHelp() {
               <p>Le blind test utilise toujours la version paroles (sinon le clip) : une fois le titre trouvé, on chante.</p>
             </Faq>
             <Faq q="Un titre n'est pas proposé">
-              <p>Certains jukebox fonctionnent comme un vrai jukebox : on choisit parmi les titres de leur catalogue. Essayez une autre orthographe, seulement l'artiste ou seulement le titre, ou parcourez le catalogue.</p>
+              <p>Certains jukebox fonctionnent comme un vrai jukebox : on choisit parmi les titres de leur catalogue. Les petites fautes sont corrigées : si rien d'exact n'est trouvé, la page propose des titres proches. Sinon, essayez seulement l'artiste ou seulement le titre, ou parcourez le catalogue.</p>
             </Faq>
             <Faq q="Jusqu'à quand mon jukebox est-il ouvert ?">
               <p>La date de fermeture s'affiche quand vous créez le jukebox, et dans l'onglet <B>📣 Inviter</B> de la page Organiser. Il se ferme à <B>8 h le lendemain</B> du dernier jour prévu, et un bandeau vous prévient la veille. Besoin de plus de temps ? Touchez <B>demander une prolongation</B>.</p>

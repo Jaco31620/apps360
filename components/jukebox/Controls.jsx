@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { Play, Pause, ChevronsRight, ChevronsUp, GripVertical, Search, X, Volume1, Volume2, VolumeX, RefreshCw, ExternalLink, Check, Flag } from "lucide-react";
 import { authHeaders, participantId, getSuperToken } from "./storage";
 import { DECADES, decadeLabel } from "@/lib/jukeboxBlind";
-import { MAX_CHOICES, pickModes, FADE_CHOICES, AUTHOR_REVEAL_CHOICES, THEMES, MAX_THEME_TITLE_LEN, MAX_THEME_MESSAGE_LEN, MAX_LOGO_BYTES, maxLabel, formatDuration, playSpan, REPORT_REASONS } from "@/lib/jukebox";
+import { MAX_CHOICES, pickModes, FADE_CHOICES, AUTHOR_REVEAL_CHOICES, THEMES, MAX_THEME_TITLE_LEN, MAX_THEME_MESSAGE_LEN, MAX_LOGO_BYTES, maxLabel, formatDuration, playSpan, parseVideoId, REPORT_REASONS } from "@/lib/jukebox";
 import { backdropClose } from "@/lib/backdrop";
 import { NoClipTag, ProposeClip } from "./ProposeClip";
 import { useBackClose } from "./useBackClose";
@@ -221,11 +221,13 @@ export function AddTrack({ code, queue, now, onAdded, catalogOnly }) {
   // 📚 catalogue (le même que celui des invités) : { decade, lang, sort, seed }, null = recherche
   const [cat, setCat] = useState(null);
   const [more, setMore] = useState(false);
+  const [near, setNear] = useState(""); // recherche sans réponse exacte : titres proches affichés
   useBackClose(!!cat || !!results, () => { setResults(null); setCat(null); setRestricted(null); }); // retour : referme les résultats
   const search = async (e) => {
     e.preventDefault();
     if (cat) return loadCat({ ...cat }); // catalogue ouvert : le champ le filtre
     if (q.trim().length < 2 || busy) return;
+    if (catalogOnly && !parseVideoId(q)) return loadCat({ decade: "", lang: "", sort: "plays" }); // même recherche que les invités
     setBusy("search");
     setError("");
     try {
@@ -248,6 +250,7 @@ export function AddTrack({ code, queue, now, onAdded, catalogOnly }) {
       if (!res.ok) throw new Error(d.error || "Catalogue indisponible.");
       setResults(append ? [...(results || []), ...(d.results || [])] : d.results || []);
       setMore(!!d.more);
+      if (!append) setNear(d.near ? text.trim() : "");
       setRestricted(null);
     } catch (err) { setError(err.message); } finally { setBusy(""); }
   };
@@ -314,6 +317,7 @@ export function AddTrack({ code, queue, now, onAdded, catalogOnly }) {
               : restricted ? "Pas dans le catalogue de ce jukebox." : cat ? "Aucun titre validé avec ces filtres." : "Aucun résultat."}</span>
             {!cat && <button onClick={close} className="hover:text-white">Fermer ✕</button>}
           </div>
+          {cat && near && results.length > 0 && <p className="text-xs text-white/70 mb-1" role="status">Rien d'exact pour « {near} ». <b>Titres proches :</b></p>}
           <ul className="max-h-72 overflow-y-auto space-y-1 pr-1">
             {results.map((v) => (
               <li key={v.id} className="flex items-center gap-2 rounded-xl p-1.5 hover:bg-white/5">

@@ -90,10 +90,12 @@ export default function Participant({ code, onOrganiser }) {
       setArtists(null);
       setResults((cur) => (append ? [...(cur || []), ...d.results] : d.results));
       setBrowseMore(!!d.more);
+      if (!append) setNear(d.near ? f.q : "");
     } catch (err) {
       setError(err.message);
     } finally { setSearching(false); }
   };
+  const [near, setNear] = useState(""); // recherche sans réponse exacte : titres proches affichés
   const [searching, setSearching] = useState(false);
   const [adding, setAdding] = useState("");
   const [error, setError] = useState("");
@@ -186,7 +188,10 @@ export default function Participant({ code, onOrganiser }) {
   };
   const catalogSearch = (term) => {
     setResults(null);
-    if (browse?.view === "artists") { const f = { ...browse, q: term }; setBrowse(f); lastBrowse.current = f; return; } // filtrés sur place
+    if (browse?.view === "artists") { // filtrés sur place ; aucun nom ne correspond (faute de frappe) : cherché dans les titres
+      const n = (x) => x.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+      if (!n(term) || (artists || []).some((a) => n(a.name).includes(n(term)))) { const f = { ...browse, q: term }; setBrowse(f); lastBrowse.current = f; return; }
+    }
     const base = browse || lastBrowse.current || { decades: [], lang: "", sort: "random", view: "songs" };
     loadCatalog({ ...base, view: "songs", q: term.trim() });
   };
@@ -633,6 +638,9 @@ export default function Participant({ code, onOrganiser }) {
             {artistHint && artistTap && results?.some((v) => v.deezerId) && (
               <p ref={() => { if (!hintCounted.current) { hintCounted.current = true; artistHintSeen(); } }}
                 className="mt-3 text-xs text-gray-500 bg-[var(--jb-soft)] rounded-xl px-3 py-2">💡 Touchez un nom d'artiste pour voir ses autres titres.</p>
+            )}
+            {browse && near && results?.length > 0 && (
+              <p className="mt-4 text-sm text-gray-600" role="status">Rien d'exact pour « {near} ». <b>Titres proches :</b></p>
             )}
             {results && (
               <ul className={`mt-4 divide-y divide-gray-100 transition-opacity ${searching && browse ? "opacity-40" : ""}`}>

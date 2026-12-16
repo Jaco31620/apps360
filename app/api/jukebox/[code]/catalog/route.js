@@ -6,6 +6,8 @@
  * → { results: [...], more } (30 par page ; format des résultats de recherche :
  * l'ajout passe par la fiche Deezer, sans recherche YouTube). Option de la
  * soirée « catalogue » (oui par défaut).
+ *  &q : tous les mots, dans n'importe quel ordre ; rien trouvé (faute de frappe) → titres proches
+ *  par Deezer, toujours pris dans le catalogue, avec near: true (lib/jukeboxNear.js)
  *  &artist=<nom> : les titres de cet interprète (tous, sans pages)
  *  &view=artists : les interprètes → { artists: [{ name, count }] }
  * Soirée clip : seulement les titres qui ont un clip validé (pas ceux qui
@@ -13,16 +15,19 @@
  */
 import { tooMany, clientIp } from "@/lib/jukeboxRate";
 import { loadSession, publicSession } from "@/lib/jukeboxServer";
-import { catalog, searchText } from "@/lib/jukeboxCatalog";
+import { catalog, worksOfDeezer } from "@/lib/jukeboxCatalog";
+import { searchWords, nearRows } from "@/lib/jukeboxNear";
 import { songText, PLAYED_RECENT_MS } from "@/lib/jukebox";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { sameArtist } from "@/lib/jukeboxBlind";
-import { clipRows } from "@/lib/jukeboxServer";
+import { clipRows, deezerSearch } from "@/lib/jukeboxServer";
 import { metered } from "@/lib/usageMeter";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const PAGE = 30;
+const NEAR_MAX = 60; // titres proches : une seule page
+const NEAR_WAIT_MS = 5000; // Deezer trop lent : tant pis pour les titres proches
 // mélange reproductible (même graine → même ordre : « voir plus » continue le même tirage)
 function shuffled(list, seed) {
   let a = (parseInt(seed, 10) || 1) >>> 0;
@@ -35,6 +40,20 @@ const MAX_ROWS = 5000; // interprètes et titres d'un interprète : tout le cata
 // texte tapé ou nom d'artiste, sans les caractères spéciaux de PostgREST (« _ » : n'importe quel caractère)
 const safe = (x) => String(x || "").trim().slice(0, 80).replace(/[%,()*.:"\\]/g, "_").replace(/\s+/g, " ");
 const norm = (x) => String(x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+
+/* Titres proches d'un texte introuvable ; Deezer en panne ou trop lent : aucun. */
+async function nearest(term, loadRows) {
+  let timer;
+  try {
+    const found = await Promise.race([deezerSearch(term), new Promise((_, no) => { timer = setTimeout(() => no(new Error("Deezer trop lent")), NEAR_WAIT_MS); })]);
+    if (!found.length) return [];
+    const [workOf, rows] = await Promise.all([worksOfDeezer(found.map((f) => f.deezerId)), loadRows()]);
+    return nearRows(rows, found, workOf, term).slice(0, NEAR_MAX);
+  } catch (e) {
+    console.error("jukebox catalog near:", e.message);
+    return [];
+  } finally { clearTimeout(timer); }
+}
 
 async function GET_(req, { params }) {
   const { code } = await params;
@@ -49,10 +68,11 @@ async function GET_(req, { params }) {
       return Response.json({ results: [], error: "Beaucoup de recherches : patientez quelques minutes." }, { status: 429 });
 
     const decs = [...new Set(p("decade").split(",").map((d) => parseInt(d, 10)).filter((d) => d >= 1900 && d <= 2100))].slice(0, 10);
-    const term = p("q").trim().slice(0, 80).replace(/[%_,()*.:"\\]/g, " ").replace(/\s+/g, " ");
+    const term = p("q").trim().slice(0, 80);
+    const words = searchWords(term);
     const artist = p("artist").trim().slice(0, 80);
     const clipMode = pub.searchMode === "clip";
-    const query = (cols) => {
+    const query = (cols, text = true) => {
       // soirée clip : versions clip et paroles de chaque chanson (une ligne par chanson ensuite, clipRows)
       // chansons sans fiche Deezer (saisies à la main dans le super-admin) comprises : ajoutées par leur vidéo
       let q = clipMode ? catalog(`${cols},mode,missing,no_clip`).in("mode", ["clip", "normal"])
@@ -61,15 +81,15 @@ async function GET_(req, { params }) {
       if (decs.length) q = q.or(decs.map((d) => `and(year.gte.${d},year.lte.${d + 9})`).join(","));
       if (p("lang") === "fr") q = q.eq("fr", true);
       if (p("lang") === "intl") q = q.eq("fr", false);
-      if (term) q = q.ilike("search", `%${searchText(term)}%`); // sans accents ni majuscules
+      if (text) for (const w of words) q = q.ilike("search", `%${w}%`); // sans accents ni majuscules, dans n'importe quel ordre
       // interprète : dégrossi par la base, puis comparé au nom affiché (featuring, majuscules…)
       if (artist) q = q.or(["label", "artist_fix"].map((c) => `${c}.ilike.*${safe(artist)}*`).join(","));
       return p("sort") === "alpha" ? q.order("label", { ascending: true }) : q.order("plays", { ascending: false }).order("rank", { ascending: false, nullsFirst: false }).order("label");
     };
-    const all = async (cols) => {
+    const all = async (cols, text = true) => {
       const rows = [];
       for (let from = 0; from < MAX_ROWS; from += 1000) {
-        const { data, error } = await query(cols).range(from, from + 999);
+        const { data, error } = await query(cols, text).range(from, from + 999);
         if (error) throw error;
         rows.push(...(data || []));
         if ((data || []).length < 1000) break;
@@ -98,7 +118,7 @@ async function GET_(req, { params }) {
     }
 
     const cols = "key,work_id,deezer_id,video_id,label,artist_fix,title_fix,duration,year,fr,plays,validated";
-    let data;
+    let data, near = false;
     if (artist) data = (await all(cols)).filter((r) => sameArtist(songText(r).artist, artist));
     else {
       const offset = Math.max(0, Math.min(5000, parseInt(p("offset"), 10) || 0));
@@ -109,6 +129,10 @@ async function GET_(req, { params }) {
         if (res.error) throw res.error;
         data = res.data;
       }
+      if (!offset && words.length && !data?.length) {
+        data = await nearest(term, () => all(cols, false));
+        near = data.length > 0;
+      }
     }
 
     // titres déjà passés ce soir
@@ -117,9 +141,10 @@ async function GET_(req, { params }) {
     const last = new Map();
     for (const t of played || []) for (const k of [`${norm(t.title)}|${norm(t.channel)}`, t.video_id]) if (!last.has(k)) last.set(k, t.played_at);
 
-    const rows = artist ? data : (data || []).slice(0, PAGE);
+    const rows = artist || near ? data : (data || []).slice(0, PAGE);
     return Response.json({
-      more: !artist && (data || []).length > PAGE,
+      ...(near ? { near: true } : {}),
+      more: !artist && !near && (data || []).length > PAGE,
       results: rows.map((r) => {
         const t = songText(r);
         const at = last.get(`${norm(t.title)}|${norm(t.artist)}`) || last.get(r.video_id);
