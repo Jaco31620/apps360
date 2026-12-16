@@ -56,6 +56,7 @@ const KINDS = {
   super_close: ["🔒", "Fermeture"],
   super_validity: ["⏱️", "Délai de fermeture"],
   super_rename: ["✏️", "Renommé"],
+  super_options: ["🎛️", "Réglages modifiés"],
   super_features: ["🧩", "Fonctions modifiées"],
   super_regie: ["🔑", "Nouveau code organisateur"],
 };

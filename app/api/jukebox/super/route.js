@@ -8,7 +8,8 @@
  *          ?prefill=1 : file du pré-remplissage ; ?playlists=… : playlists Deezer.
  * - POST : { action, ... }
  *     settings { retentionDays?, creationMode?, defaultFeatures?, defaultOptions? }
- *     features { code, features } → fonctions activées pour une soirée
+ *     features { code, features } → fonctions permises pour un jukebox
+ *     options { code, options } → valeurs de ses réglages (seulement celles qui changent)
  *     trimVideo { videoId, start, end, source? } → rognage de la vidéo (toutes soirées)
  *     trimSuggest { videoId, duration } → suggestion SponsorBlock { start, end, segments }
  *     changeAccept / changeReject { id } → proposition de vidéo faite en soirée (adoptée : validée)
@@ -54,10 +55,11 @@ import { listActivations, createActivation, updateActivation, deleteActivation, 
 import { listRequests, approveRequest, rejectRequest, deleteRequest, reopenRequest, resendActivation, sendAccessMail, RequestError } from "@/lib/jukeboxRequests";
 import { isJukeboxSuper, loadConfig, saveConfig, sessionsWithActivity, ytUsage } from "@/lib/jukeboxAdmin";
 import { setSongText, mergeSongs, ignoreDuplicates, exportSongs, importSongs } from "@/lib/jukeboxLibrary";
-import { loadSession, songsCount, songStatusCounts, listSongs, withBlindStats, blindDecide, forgetSong, songCandidates, replaceSongVideo, validateSong, blindSong, lyricsSong, retargetSong, manualSong, deezerSearch, deezerPlaylistSearch, deezerPlaylistId, YoutubeError } from "@/lib/jukeboxServer";
+import { loadSession, regieOptions, songsCount, songStatusCounts, listSongs, withBlindStats, blindDecide, forgetSong, songCandidates, replaceSongVideo, validateSong, blindSong, lyricsSong, retargetSong, manualSong, deezerSearch, deezerPlaylistSearch, deezerPlaylistId, YoutubeError } from "@/lib/jukeboxServer";
 import { changeMasterPassword } from "@/lib/clicclac/server";
 import { ensureRegieCode, resetRegieCode } from "@/lib/jukeboxAccess";
-import { normalizeFeatures, MAX_NAME_LEN, cleanValid, sessionEndsAt, morningAfter, ADMIN_RESERVE_MSG } from "@/lib/jukebox";
+import { normalizeBlind } from "@/lib/jukeboxBlind";
+import { normalizeFeatures, normalizeMax, normalizeTheme, MAX_NAME_LEN, cleanValid, sessionEndsAt, morningAfter, ADMIN_RESERVE_MSG } from "@/lib/jukebox";
 import { enrichSongs, enrichPending, enrichNight, editSongMeta, checkYears, yearsToCheck, answerYear } from "@/lib/jukeboxEnrich";
 import { prefillState, prefillFromLines, prefillFromPlaylist, prefillItems, editPrefill, clearPrefill } from "@/lib/jukeboxPrefill";
 import { logEvent, listEvents } from "@/lib/jukeboxEvents";
@@ -404,6 +406,7 @@ export async function POST(req) {
         return Response.json({ ok: true });
       }
       case "features":
+      case "options":
       case "rename":
       case "validity":
       case "close":
@@ -419,6 +422,7 @@ export async function POST(req) {
           const data = body.action === "prolong" ? { days: parseInt(body.days, 10) || 1 }
             : body.action === "close" ? { closed: body.closed ? "fermé" : "rouvert" }
             : body.action === "validity" ? { days: cleanValid(body.days) || "sans limite" }
+            : body.action === "options" ? { options: Object.keys(body.options || {}).join(", ") }
             : body.action === "rename" ? { name: String(body.name || "").slice(0, 60) }
             : body.action === "regie" ? { logoutAll: body.logoutAll ? "oui" : null } : null;
           await Promise.all([logEvent(s.id, `super_${body.action}`, "Super-admin", data), body.action !== "regie" && notify(s.code, "session")]);
@@ -426,6 +430,20 @@ export async function POST(req) {
         if (body.action === "features") {
           const options = { ...(s.options || {}), features: normalizeFeatures(body.features, normalizeFeatures(s.options?.features)) };
           const { error } = await sb.from("jukebox_sessions").update({ options }).eq("id", s.id);
+          if (error) throw error;
+          await superLog();
+          return Response.json({ ok: true });
+        }
+        if (body.action === "options") {
+          // valeurs des réglages (celles qui changent) : appliquées même figées pour l'organisateur
+          const o = body.options && typeof body.options === "object" ? body.options : {};
+          const options = regieOptions(o, s.options || {});
+          if ("palette" in o) options.theme = normalizeTheme({ ...s.options?.theme, palette: o.palette });
+          if (o.blind && typeof o.blind === "object") {
+            const { mode, reveal, after, lang, hard } = normalizeBlind({ ...s.options?.blind, ...o.blind });
+            options.blind = { ...s.options?.blind, mode, reveal, after, lang, hard };
+          }
+          const { error } = await sb.from("jukebox_sessions").update({ options, ...("maxPerParticipant" in o ? { max_per_participant: normalizeMax(o.maxPerParticipant) } : {}) }).eq("id", s.id);
           if (error) throw error;
           await superLog();
           return Response.json({ ok: true });

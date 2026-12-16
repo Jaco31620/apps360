@@ -1,7 +1,7 @@
-/* Fonctions du jukebox : raccourcis Simple / Complet, jukebox d'avant, fonction coupée = arrêtée. */
+/* Fonctions du jukebox : raccourcis Simple / Complet, valeur d'un réglage et droit de l'organisateur. */
 import { describe, it, expect, vi } from "vitest";
 vi.mock("@/lib/supabaseAdmin", () => ({ getSupabaseAdmin: () => ({}) }));
-import { FEATURES, FEATURE_PRESETS, presetOf, normalizeFeatures, optionOn, normalizeDefaults, allowedModes } from "@/lib/jukebox";
+import { FEATURES, FEATURE_PRESETS, presetOf, normalizeFeatures, unlockedOptions, normalizeDefaults, allowedModes } from "@/lib/jukebox";
 import { publicSession } from "@/lib/jukeboxServer";
 
 const [simple, full] = FEATURE_PRESETS.map((p) => p.features);
@@ -28,10 +28,12 @@ describe("options", () => {
     expect([s.votes, s.dedications, s.distance, s.features.fine]).toEqual([true, true, true, true]);
     expect(session({ features: {} }).votes).toBe(false);
   });
-  it("fonction coupée : arrêtée, même réglée sur Oui", () => {
-    const s = session({ votes: true, votesShowAt: Date.now(), dedications: true, distance: true, features: { ...full, votes: false, dedications: false, distance: false } });
-    expect([s.votes, s.palmaresShow, s.dedications, s.distance]).toEqual([false, false, false, false]);
-    expect(optionOn({ votes: true, features: full }, "votes")).toBe(true);
+  it("réglage figé : la valeur du super-admin s'applique, l'organisateur ne peut pas la changer", () => {
+    const s = session({ votes: true, dedications: false, theme: { palette: "neon" }, features: { ...simple, votes: false } });
+    expect([s.votes, s.dedications, s.theme.palette]).toEqual([true, false, "neon"]);
+    const sent = { votes: false, dedications: true, fade: 0, guestSearch: true, distance: true };
+    expect(unlockedOptions(sent, { ...simple, votes: false })).toEqual({ dedications: true });
+    expect(unlockedOptions(sent, full)).toEqual(sent);
   });
   it("réglages fins coupés : masqués, valeurs gardées", () => {
     const s = session({ fade: 8, fairQueue: false, features: simple });

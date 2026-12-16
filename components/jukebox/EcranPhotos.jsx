@@ -52,7 +52,7 @@ export function PhotosSettings({ session, act }) {
               className="flex-1 min-w-0 bg-gray-900 border border-white/20 rounded-lg px-3 py-1.5 font-mono" />
             <button disabled={busy || !input.trim()} className="shrink-0 bg-fuchsia-600 hover:bg-fuchsia-700 disabled:opacity-40 font-bold rounded-full px-4">Ajouter</button>
           </form>
-          <p className="text-xs text-white/40">Super-admin seulement : la liste des albums et celui du départ se règlent dans le super-admin Jukebox (fiche du jukebox, ⚙️ Réglages). Ici, un code ajouté s'affiche tout de suite.</p>
+          <p className="text-xs text-white/40">Super-admin seulement : la liste des albums et celui du départ se règlent dans le super-admin Jukebox (fiche du jukebox, ✏️ Nom, fermeture et albums photo). Ici, un code ajouté s'affiche tout de suite.</p>
         </>
       )}
     </div>

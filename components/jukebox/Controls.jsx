@@ -68,7 +68,7 @@ export function Settings({ session, act }) {
         hint={session.dedications ? "Les invités peuvent ajouter un petit mot à leur titre." : null} />}
       {f.votes && <Toggle label="❤️ Votes des invités" on={session.votes} onClick={() => act("options", { votes: !session.votes })}
         hint={session.votes ? "Pendant un titre, les invités peuvent mettre un « J'aime » (pas sur leurs propres titres). Cœurs sur l'écran, palmarès des titres." : null} />}
-      {session.votes && (
+      {session.votes && ( /* palmarès : aussi quand les votes sont figés sur Oui */
         <div className="flex gap-2">
           <button onClick={() => act("votesPodium", { hide: session.palmaresShow })}
             className="flex-[2] text-sm font-bold rounded-full px-3 py-2 bg-white/10 hover:bg-white/20">
@@ -99,14 +99,14 @@ export function Settings({ session, act }) {
         hint={session.fairQueue ? "Les nouveaux titres alternent entre les invités." : "Les titres passent dans l'ordre d'arrivée."} />
       </>}
 
-      {(f.fine || session.photoAlbums?.length > 0 || session.theme || isSuper) && <Group title="📺 Affichage" />}
+      {(f.fine || session.photoAlbums?.length > 0 || f.theme || isSuper) && <Group title="📺 Affichage" />}
       {f.fine && <>
       <Toggle label="File à suivre sur l'écran" on={session.screenQueue} onClick={() => act("options", { screenQueue: !session.screenQueue })} />
       <Toggle label="Invités : voir toute la file" on={session.guestQueue} onClick={() => act("options", { guestQueue: !session.guestQueue })}
         hint={session.guestQueue ? null : "Ils ne voient que leurs titres et le nombre de titres avant eux."} />
       </>}
       <PhotosSettings session={session} act={act} />
-      {session.theme && <ThemeSettings code={session.code} theme={session.theme} act={act} />}
+      {f.theme && session.theme && <ThemeSettings code={session.code} theme={session.theme} act={act} />}
     </>
   );
 }

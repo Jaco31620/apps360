@@ -5,7 +5,8 @@ import { useState } from "react";
 import { formatCode } from "../storage";
 import { validLabel } from "@/lib/jukebox";
 import { CREATION_MODES, fmtDate, SearchInput, ValiditySelect } from "./shared";
-import { ShareBox, FeatureToggles, FeatureChips } from "./SoireeForms";
+import { ShareBox } from "./SoireeForms";
+import { FeatureChips } from "./OptionsPanel";
 
 /* ---------- Codes d'activation individuels ---------- */
 
@@ -146,7 +147,7 @@ export function Activations({ justSent, list, sessions, defaults, origin, creati
             </div>
             <div className="space-y-1.5">
               <p className="text-xs text-gray-500">Fonctions des prochains jukebox{!a.features && " (par défaut)"} :</p>
-              <FeatureChips value={a.features || defaults} note="Pour les prochains jukebox créés avec ce code."
+              <FeatureChips value={a.features || defaults}
                 onChange={(features) => action({ action: "actUpdate", id: a.id, features })} />
             </div>
             {parties.length > 0 && (
@@ -215,7 +216,7 @@ function ActivationForm({ defaults, onCreate }) {
       </button>
       {open && (
         <div className="space-y-2">
-          <FeatureToggles value={features || defaults} onChange={setFeatures} />
+          <FeatureChips value={features || defaults} onChange={setFeatures} />
           {features && <button type="button" onClick={() => setFeatures(null)} className="text-xs text-gray-400 underline">Revenir aux fonctions par défaut</button>}
         </div>
       )}

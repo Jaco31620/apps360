@@ -15,7 +15,8 @@ import ChangePasswordForm from "@/components/ChangePasswordForm";
 import { getSuperToken, setSuperToken, setAdminToken, rememberParty } from "../storage";
 import { CREATION_MODES } from "./shared";
 import { RETENTION_CHOICES, retentionLabel } from "@/lib/jukebox";
-import { CreateForm, SoireeFields, FeatureToggles } from "./SoireeForms";
+import { CreateForm } from "./SoireeForms";
+import OptionsPanel from "./OptionsPanel";
 import { Activations } from "./Activations";
 import { Soirees } from "./Soirees";
 import { Requests } from "./Requests";
@@ -247,18 +248,11 @@ export default function SuperAdmin() {
                 onSubmit={(current, next) => call("POST", { action: "password", current, next })} />
             </div>
           </div>
-          <div className="bg-white rounded-2xl border border-purple-100 p-5 space-y-4 text-sm">
+          <div className="md:col-span-2 bg-white rounded-2xl border border-purple-100 p-5 space-y-3 text-sm">
             <h2 className="font-bold text-base text-gray-900">Nouveaux jukebox</h2>
-            <div>
-              <p className="font-semibold mb-1">Fonctions des jukebox créés par d'autres</p>
-              <p className="text-xs text-gray-400 mb-2">Modifiables ensuite pour chaque jukebox, dans l'onglet Jukebox créés.</p>
-              <FeatureToggles value={cfg.defaultFeatures} onChange={(f) => action({ action: "settings", defaultFeatures: f })} />
-            </div>
-            <div className="pt-3 border-t border-gray-100">
-              <p className="font-semibold mb-1">Réglages de départ</p>
-              <p className="text-xs text-gray-400 mb-2">Pour tous les jukebox créés ensuite (par vous ou par d'autres) ; l'organisateur peut les changer ensuite.</p>
-              <SoireeFields value={cfg.defaultOptions} onChange={(patch) => action({ action: "settings", defaultOptions: patch })} />
-            </div>
+            <p className="text-xs text-gray-400">Pour tous les jukebox créés ensuite, par vous ou par d'autres. Modifiable ensuite dans la fiche de chacun.</p>
+            <OptionsPanel features={cfg.defaultFeatures} options={cfg.defaultOptions} onFeatures={(f) => action({ action: "settings", defaultFeatures: f })}
+              onOptions={(patch) => action({ action: "settings", defaultOptions: patch })} />
           </div>
         </div>
       )}
@@ -272,6 +266,8 @@ function applyLocally(d, body) {
   if (body.action === "delete") return { ...d, sessions: d.sessions.filter((s) => s.code !== body.code) };
   if (body.action === "features")
     return { ...d, sessions: d.sessions.map((s) => (s.code === body.code ? { ...s, features: { ...s.features, ...body.features } } : s)) };
+  if (body.action === "options")
+    return { ...d, sessions: d.sessions.map((s) => (s.code === body.code ? { ...s, ...("distance" in body.options ? { distance: body.options.distance } : {}), options: { ...s.options, ...body.options, blind: { ...s.options?.blind, ...body.options.blind } } } : s)) };
   if (body.action === "actUpdate" && d.activations) {
     const { action, id, resetUsed, ...patch } = body;
     return { ...d, activations: d.activations.map((a) => (a.id === id ? { ...a, ...patch, ...(resetUsed ? { used: 0 } : {}) } : a)) };

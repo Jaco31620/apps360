@@ -7,7 +7,8 @@
 import { useEffect, useRef, useState } from "react";
 import { activationText } from "@/lib/jukeboxMessages";
 import { ACT_MAX_CHOICES, ACT_EXPIRY_CHOICES, actMaxLabel, fmtDay } from "./Activations";
-import { FeatureToggles, ShareBox } from "./SoireeForms";
+import { ShareBox } from "./SoireeForms";
+import { FeatureChips } from "./OptionsPanel";
 import { fmtDate, ValiditySelect } from "./shared";
 import { fmtDateFr } from "@/lib/dates";
 import { validLabel } from "@/lib/jukebox";
@@ -144,7 +145,7 @@ function Pending({ r, others = [], onHandled, defaults, origin, action, highligh
       <button type="button" onClick={() => setShowFeat((v) => !v)} className="text-xs text-fuchsia-600 underline">
         {showFeat ? "Masquer les fonctions" : `Fonctions des jukebox : ${features ? "personnalisées" : "par défaut"}`}
       </button>
-      {showFeat && <FeatureToggles value={features || defaults} onChange={setFeatures} />}
+      {showFeat && <FeatureChips value={features || defaults} onChange={setFeatures} />}
       <div className="flex flex-wrap gap-2">
         <button onClick={approve} disabled={busy || !label.trim() || !emailOk} className="font-bold bg-green-600 disabled:opacity-40 text-white px-4 py-2 rounded-full">
           {busy ? "Envoi…" : "✅ Valider et envoyer le code"}
