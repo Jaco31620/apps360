@@ -25,6 +25,8 @@
  *     prolong { code, days } → +N jours (rouvre si fermée)
  *     close { code, closed, noLimit? } → fermer tout de suite / rouvrir
  *     validity { code, days|null } → durée d'utilisation depuis la création (null : sans limite)
+ *     photoAlbums { code, albums, start } → albums Clic-Clac reliés, et celui affiché au départ
+ *     albumCreate { code } → album Clic-Clac créé pour ce jukebox et relié → { album: { id, code, name } }
  *     delete { code }  → supprimer une soirée
  *     forgetSong { key } → oublier une correspondance de la mémoire
  *     songVideos { key, fresh? } → autres vidéos possibles pour un titre mémorisé (fresh : cache ignoré, ~101 unités)
@@ -44,7 +46,7 @@
  *     password { current, next } → changer le mot de passe super-admin
  *                      (commun avec Clic-Clac)
  */
-import { setAlbums, listAlbums } from "@/lib/jukeboxPhotosServer";
+import { setAlbums, listAlbums, createAlbumFor } from "@/lib/jukeboxPhotosServer";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { withTrims, saveTrim, sponsorBlockTrim } from "@/lib/jukeboxTrim";
 import { withReports, reportedKeys, closeReports } from "@/lib/jukeboxReports";
@@ -394,16 +396,20 @@ export async function POST(req) {
         return Response.json({ ok: true });
       }
       case "regie":
+      case "albumCreate":
       case "photoAlbums": { // écran commun : albums Clic-Clac autorisés pour la soirée + celui affiché au départ
         const s = await loadSession(body.code, { any: true });
         if (!s) return Response.json({ error: "Jukebox introuvable." }, { status: 404 });
-        let photos;
-        try { photos = await setAlbums(s, Array.isArray(body.albums) ? body.albums : [], body.start === "" ? "" : body.start || null); }
+        let photos, album;
+        try {
+          if (body.action === "albumCreate") ({ photos, album } = await createAlbumFor(s));
+          else photos = await setAlbums(s, Array.isArray(body.albums) ? body.albums : [], body.start === "" ? "" : body.start || null);
+        }
         catch (e) { if (e.status) return Response.json({ error: e.message }, { status: e.status }); throw e; }
         const { error } = await getSupabaseAdmin().from("jukebox_sessions").update({ options: { ...(s.options || {}), photos } }).eq("id", s.id);
         if (error) throw error;
         await Promise.all([logEvent(s.id, "setting", "Super-admin", { photos: photos ? photos.albums.map((x) => x.album).join(", ") + (photos.start ? ` (départ ${photos.start})` : " (aucun au départ)") : "aucun" }), notify(s.code, "session")]);
-        return Response.json({ ok: true });
+        return Response.json({ ok: true, ...(album ? { album } : {}) });
       }
       case "features":
       case "options":

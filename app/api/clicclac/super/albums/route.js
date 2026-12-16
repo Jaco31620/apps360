@@ -4,7 +4,7 @@
  * empreinte est stockée) ; il peut être régénéré ensuite.
  */
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
-import { isSuper, randomCode, sha256, computeExpiry, useR2, fetchAll } from "@/lib/clicclac/server";
+import { isSuper, createAlbum, useR2, fetchAll } from "@/lib/clicclac/server";
 import { normalizeSettings, MAX_NAME } from "@/lib/clicclac/settings";
 import { isEmail } from "@/lib/clicclac/mail";
 
@@ -41,20 +41,9 @@ export async function POST(req) {
   const name = String(body?.name || "").normalize("NFC").trim().slice(0, MAX_NAME);
   if (!name) return Response.json({ error: "Nom de l'événement requis." }, { status: 400 });
   const eventDate = /^\d{4}-\d{2}-\d{2}$/.test(body?.eventDate || "") ? body.eventDate : null;
-  const settings = normalizeSettings(body?.settings);
-  const pin = randomCode(8);
   try {
-    const sb = getSupabaseAdmin();
-    for (let i = 0; i < 6; i++) {
-      const code = randomCode(6);
-      const { data, error } = await sb.from("clicclac_albums").insert({
-        code, name, event_date: eventDate, admin_hash: sha256(pin),
-        admin_email: isEmail(body?.adminEmail) ? body.adminEmail.trim() : null,
-        settings, expires_at: computeExpiry(eventDate, settings.retentionDays),
-      }).select("id,code").single();
-      if (!error) return Response.json({ id: data.id, code: data.code, pin });
-      if (error.code !== "23505") throw error;
-    }
+    const r = await createAlbum({ name, eventDate, adminEmail: isEmail(body?.adminEmail) ? body.adminEmail.trim() : null, settings: body?.settings });
+    if (r) return Response.json(r);
     return Response.json({ error: "Génération du code impossible, réessayez." }, { status: 503 });
   } catch (e) {
     console.error("clicclac albums POST:", e);

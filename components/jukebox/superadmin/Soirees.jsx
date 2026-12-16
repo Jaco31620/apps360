@@ -346,7 +346,7 @@ function Photos({ s, act }) {
 }
 
 /* 📸 Écran commun avec Clic-Clac : albums autorisés pour la soirée (en haut, liste courte et stable)
- * et celui affiché au départ ; « + Ajouter un album » en dessous (replié s'il y a déjà des albums) :
+ * et celui affiché au départ ; « + Créer un album pour ce jukebox » et « Ajouter un album existant » (replié) en dessous :
  * recherche, sinon les 10 derniers créés ; la page est recalée après chaque ajout (pas de saut).
  * Un album ajouté reste à sa place dans les résultats (« ✓ Ajouté ») : on peut en ajouter plusieurs
  * d'affilée. L'organisateur choisit ensuite l'album affiché parmi ceux-ci (page Organiser › 📺 Affichage). */
@@ -356,7 +356,7 @@ function PhotoAlbums({ s, act }) {
   const [q, setQ] = useState("");
   const ph = s.photos || { albums: [], start: null, album: null };
   const chosen = ph.albums.map((x) => x.album);
-  const [adding, setAdding] = useState(!chosen.length);
+  const [adding, setAdding] = useState(false);
   // la liste de la soirée (au-dessus) s'allonge à chaque ajout : la page est recalée pour que
   // la zone d'ajout reste sous le doigt (plusieurs ajouts d'affilée sans saut)
   const addRef = useRef(null);
@@ -368,11 +368,20 @@ function PhotoAlbums({ s, act }) {
     addTop.current = null;
     if (d) window.scrollBy(0, d);
   }, [chosen.length]);
-  useEffect(() => {
-    fetch("/api/jukebox/super?albums=1", { cache: "no-store", headers: { "x-jukebox-super": getSuperToken() || "" } })
-      .then((r) => r.json().then((d) => (r.ok ? setList(d.albums || []) : setErr(d.error || "Liste indisponible."))))
-      .catch(() => setErr("Liste indisponible."));
-  }, []);
+  const loadList = () => fetch("/api/jukebox/super?albums=1", { cache: "no-store", headers: { "x-jukebox-super": getSuperToken() || "" } })
+    .then((r) => r.json().then((d) => (r.ok ? setList(d.albums || []) : setErr(d.error || "Liste indisponible."))))
+    .catch(() => setErr("Liste indisponible."));
+  useEffect(() => { loadList(); }, []);
+  // album créé avec le nom du jukebox et les réglages par défaut de Clic-Clac, relié aussitôt
+  const [creating, setCreating] = useState(false);
+  const [made, setMade] = useState(null); // album tout juste créé
+  const create = async () => {
+    if (creating) return;
+    setCreating(true); setMade(null);
+    const r = await act({ action: "albumCreate" }, chosen.length ? `Créer un autre album pour « ${s.name} » ?` : null);
+    if (r?.album) { setMade(r.album); setAdding(false); loadList(); }
+    setCreating(false);
+  };
   // start : code, ou "" = aucun album au départ (l'organisateur affiche les photos quand il veut)
   const save = (albums, start, confirmText) => act({ action: "photoAlbums", albums, start: start === "" ? "" : albums.includes(start) ? start : albums[0] || null }, confirmText);
   const keepStart = ph.startOff ? "" : ph.start;
@@ -394,10 +403,11 @@ function PhotoAlbums({ s, act }) {
               const a = known.get(x.album) || { code: x.album, name: x.name };
               const isStart = ph.start === x.album;
               return (
-                <li key={x.album} className="flex items-center gap-2 rounded-xl bg-fuchsia-50 px-3 py-1.5">
-                  <span className="flex-1 min-w-0"><span className="block font-semibold text-gray-900 truncate">{a.name || a.code}</span><span className="block text-xs text-gray-500">{sub(a)}{ph.album === x.album ? " · affiché maintenant" : ""}</span></span>
+                <li key={x.album} className="flex flex-wrap items-center justify-end gap-2 rounded-xl bg-fuchsia-50 px-3 py-1.5">
+                  <span className="flex-1 min-w-0 basis-full sm:basis-0"><span className="block font-semibold text-gray-900 truncate">{a.name || a.code}</span><span className="block text-xs text-gray-500">{sub(a)}{ph.album === x.album ? " · affiché maintenant" : ""}</span></span>
                   {isStart ? <span className="shrink-0 text-xs font-bold text-fuchsia-700 px-2">★ Au départ</span>
                     : <button onClick={() => save(chosen, x.album)} className={`${small} shrink-0`}>Afficher au départ</button>}
+                  <a href={`/clic-clac/super?album=${x.album}`} target="_blank" rel="noopener" title="Nom, date, quotas et accès, dans Clic-Clac" className={`${small} shrink-0`}>Régler ↗</a>
                   <button onClick={() => remove(x.album)} aria-label={`Retirer ${a.name || a.code}`} className="shrink-0 text-gray-400 hover:text-red-600 px-1.5">✕</button>
                 </li>
               );
@@ -414,7 +424,11 @@ function PhotoAlbums({ s, act }) {
         {chosen.length > 0 && <p className="text-xs text-gray-400 mt-1">Chaque modification remet l'album du départ à l'écran. Ensuite, l'organisateur change l'album affiché depuis la page Organiser.</p>}
       </div>
       <div ref={addRef}>
-        <button onClick={() => setAdding((v) => !v)} aria-expanded={adding} className={small}>{adding ? "▾" : "▸"} + Ajouter un album</button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button onClick={create} disabled={creating} className="text-xs font-bold bg-fuchsia-600 hover:bg-fuchsia-700 disabled:opacity-40 text-white px-3 py-1.5 rounded-full">{creating ? "Création…" : "+ Créer un album pour ce jukebox"}</button>
+          <button onClick={() => setAdding((v) => !v)} aria-expanded={adding} className={small}>Ajouter un album existant {adding ? "▴" : "▾"}</button>
+        </div>
+        {made && <p role="status" className="mt-2 text-sm text-green-700">✓ Album « {made.name} » créé et relié. Pensez à indiquer la date de la fête : « Régler ↗ ».</p>}
         {adding && <div className="mt-2">
         {err && <p className="text-sm text-red-600">{err}</p>}
         {!list && !err && <p className="text-sm text-gray-400">Chargement des albums…</p>}

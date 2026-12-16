@@ -11,6 +11,7 @@ import Link from "next/link";
 import AdminBar from "@/components/admin/AdminBar";
 import PasswordInput from "@/components/PasswordInput";
 import ChangePasswordForm from "@/components/ChangePasswordForm";
+import { ensureApp } from "@/components/admin/session";
 import { api, superToken, storage, formatBytes, formatDate } from "./client";
 import { DEFAULT_SETTINGS } from "@/lib/clicclac/settings";
 import { guestLink, liveLink, organizerLink, organizerMessage } from "@/lib/clicclac/messages";
@@ -37,7 +38,22 @@ export default function SuperApp() {
   const [pins, setPins] = useState({}); // codes organisateur connus (création, nouveau code) : jamais relisibles ensuite
   const [dirty, setDirty] = useState(false); // réglages de l'album déplié non enregistrés
 
-  useEffect(() => { setToken(superToken()); setOrigin(window.location.origin); }, []);
+  const wanted = useRef(null); // ?album=CODE (fiche d'un jukebox) : album à déplier
+  useEffect(() => {
+    setOrigin(window.location.origin);
+    wanted.current = new URLSearchParams(window.location.search).get("album")?.toUpperCase() || null;
+    if (!wanted.current) { setToken(superToken()); return; }
+    history.replaceState(null, "", window.location.pathname);
+    ensureApp("clicclac").finally(() => setToken(superToken())); // connecté au backoffice : pas de mot de passe à retaper
+  }, []);
+  useEffect(() => {
+    if (!wanted.current || !data) return;
+    const a = data.albums.find((x) => x.code === wanted.current);
+    wanted.current = null;
+    if (!a) return;
+    setOpenId(a.id);
+    setTimeout(() => document.getElementById(`album-${a.code}`)?.scrollIntoView({ block: "start", behavior: "smooth" }), 50);
+  }, [data]);
 
   const load = useCallback(async () => {
     if (!token) return;
@@ -215,7 +231,7 @@ function AlbumRow({ a, token, origin, reload, open, fresh, pin, onPin, onFlip, c
     && run(async () => { await api(`/super/albums/${a.id}`, { method: "DELETE", token }); onRemoved(); });
 
   return (
-    <div className="bg-white rounded-2xl border border-orange-100 overflow-hidden">
+    <div id={`album-${a.code}`} className="bg-white rounded-2xl border border-orange-100 overflow-hidden scroll-mt-4">
       <div className="flex flex-wrap sm:flex-nowrap items-center justify-end gap-x-3 gap-y-2 px-4 py-3">
         <button onClick={onFlip} className={`flex-1 min-w-0 text-left ${soon && !open ? "basis-full sm:basis-0" : ""}`} aria-expanded={open}>
           <span className="block font-bold text-gray-900 truncate">{a.name}</span>
