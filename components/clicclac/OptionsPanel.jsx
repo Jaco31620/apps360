@@ -16,6 +16,7 @@ import {
 
 const MODE_CHOICES = [["choice", "Au choix de l'invité"], ["imposed", "Imposé"], ["off", "Désactivés"]];
 const CROP_CHOICES = [["free", "Libre (l'invité choisit)"], ["off", "Désactivé"], ...CROPS.filter((c) => c.ratio).map((c) => [c.id, `Imposé ${c.label}`])];
+const CAPACITIES = [100, 200, 500, 1000, 2000, 3000, 5000];
 const QUOTAS = [0, 5, 10, 15, 20, 30, 50, 100];
 const labelOf = (list, id) => list.find((x) => x.id === id)?.label;
 
@@ -29,6 +30,7 @@ export function activeSummary(s) {
     mode(s.filtersMode, FILTERS, s.imposedFilter, "Sans filtre", "Filtre imposé", "Filtres au choix"),
     s.stripEnabled && "Bande de 4 photos",
     s.allowImport && "Photos de la galerie",
+    `${s.maxPhotos.toLocaleString("fr-FR")} photos au maximum${s.keepHd ? ", en HD" : ""}`,
   ].filter(Boolean);
 }
 
@@ -41,7 +43,7 @@ export default function OptionsPanel({ settings: s, live, onSettings, onLive, fr
   const preset = rightsPresetOf(s.rights);
   // cadre perso : proposé seulement si l'album a son fichier (ou s'il est déjà choisi)
   const frames = FRAMES.filter((f) => f.id !== "custom" || s.customFrame || s.imposedFrame === "custom");
-  const quotas = [...new Set([...QUOTAS, s.guestQuota])].sort((a, b) => a - b);
+  const withCurrent = (list, v) => [...new Set([...list, v])].sort((a, b) => a - b);
 
   return (
     <div className="space-y-3 text-sm" style={{ "--opt": "#ff5a5f", "--opt-soft": "#ffb3b5" }}>
@@ -60,7 +62,7 @@ export default function OptionsPanel({ settings: s, live, onSettings, onLive, fr
           <Card title="👥 Invités">
             <Row label="Valider les photos avant publication" lock={lock("moderation")}><Yes label="Valider les photos avant publication" on={s.moderation} onChange={set("moderation")} /></Row>
             <Row label="Photos par invité" hint="La borne n'a pas de limite." lock={lock("guestQuota")}>
-              <Pick label="Photos par invité" value={s.guestQuota} onChange={set("guestQuota")} choices={quotas.map((n) => [n, n ? String(n) : "Illimité"])} />
+              <Pick label="Photos par invité" value={s.guestQuota} onChange={set("guestQuota")} choices={withCurrent(QUOTAS, s.guestQuota).map((n) => [n, n ? String(n) : "Illimité"])} />
             </Row>
             <Row label="Télécharger les photos" hint="Une par une." lock={lock("guestDownload")}><Yes label="Télécharger les photos" on={s.guestDownload} onChange={set("guestDownload")} /></Row>
             <Row label="Bande « cabine » de 4 photos" lock={lock("strip")}><Yes label="Bande cabine de 4 photos" on={s.stripEnabled} onChange={set("stripEnabled")} /></Row>
@@ -107,6 +109,13 @@ export default function OptionsPanel({ settings: s, live, onSettings, onLive, fr
               <Pick label="Texte sur les cadres" value={s.frameText} onChange={set("frameText")} choices={[["none", "Sans texte"], ["date", "Date"], ["free", "Texte libre"]]} />
             </Row>
             {s.frameText === "free" && <FreeText value={s.frameFreeText} onChange={set("frameFreeText")} />}
+          </Card>
+
+          <Card title="📦 Capacité">
+            <Row label="Photos au maximum" hint="Réservé au super-admin, comme la HD.">
+              <Pick label="Photos au maximum" value={s.maxPhotos} onChange={set("maxPhotos")} choices={withCurrent(CAPACITIES, s.maxPhotos).map((n) => [n, n.toLocaleString("fr-FR")])} />
+            </Row>
+            <Row label="Garder la HD" hint="Pour l'impression."><Yes label="Garder la HD" on={s.keepHd} onChange={set("keepHd")} /></Row>
           </Card>
 
           <Card title="🎨 Retouche">

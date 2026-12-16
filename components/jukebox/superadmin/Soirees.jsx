@@ -17,6 +17,7 @@ import OptionsPanel, { activeSummary } from "./OptionsPanel";
 import { inviteText, guestText, guestLink, organiserLink } from "@/lib/jukeboxMessages";
 import { fmtDate, SearchInput, ValiditySelect } from "./shared";
 import { Journal } from "./Journal";
+import InlineEdit from "@/components/admin/InlineEdit";
 
 const LIVE_MS = 3 * 60e3; // lecteur actif il y a moins de 3 min : soirée en cours
 
@@ -308,28 +309,12 @@ function Send({ s, kind, closed, origin, act, created, to: first }) {
   );
 }
 
-/* Nom modifié là où il s'affiche (✏️ en tête de la fiche). Entrée : enregistrer, Échap : annuler. */
+/* Nom modifié là où il s'affiche (✏️ en tête de la fiche). */
 function Rename({ s, act, onClose }) {
-  const [name, setName] = useState(s.name);
-  const [busy, setBusy] = useState(false);
-  const submit = async (e) => {
-    e.preventDefault();
-    const next = name.trim();
-    if (!next || busy) return;
-    if (next === s.name) return onClose();
-    setBusy(true);
-    const ok = await act({ action: "rename", name: next });
-    if (ok) onClose(); // refusé : le champ reste ouvert, l'erreur s'affiche dessous
-    else setBusy(false);
-  };
   return (
-    <form onSubmit={submit} onKeyDown={(e) => e.key === "Escape" && onClose()} className="flex-1 min-w-0 flex flex-wrap items-center gap-2 text-sm">
-      <input autoFocus maxLength={MAX_NAME_LEN} value={name} onChange={(e) => setName(e.target.value)} aria-label="Nom du jukebox"
-        className="flex-1 min-w-48 border-2 border-gray-200 rounded-xl px-3 py-1.5 text-base font-bold focus:border-fuchsia-500 outline-none" />
-      <button disabled={!name.trim() || busy} className="bg-gray-900 disabled:opacity-30 text-white font-bold px-4 py-2 rounded-full">{busy ? "…" : "Enregistrer"}</button>
-      <button type="button" onClick={onClose} className="font-bold text-gray-500 hover:text-gray-900 px-2 py-2">Annuler</button>
+    <InlineEdit big label="Nom du jukebox" value={s.name} maxLength={MAX_NAME_LEN} onSave={(name) => act({ action: "rename", name })} onClose={onClose}>
       {s.themeTitle && <p className="w-full text-xs text-amber-700">Sur l'écran et l'affiche, c'est le titre « {s.themeTitle} » qui s'affiche. Il se change dans la page Organiser, onglet Réglages › Thème du jukebox{s.features?.theme ? "" : " (fonction « Thème » à rendre modifiable d'abord)"}.</p>}
-    </form>
+    </InlineEdit>
   );
 }
 
