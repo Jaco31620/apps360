@@ -1,6 +1,6 @@
 /*
  * Route PUBLIQUE — accès régie d'un nouvel appareil (lib/jukeboxAccess.js).
- * Body : { pin } (code régie à 6 chiffres) ou { pass } (QR à usage unique)
+ * Body : { pin, link? } (code régie à 6 chiffres ; link : venu du lien direct de l'organisateur) ou { pass } (QR à usage unique)
  *        ou { album: code } : organisateur d'un album Clic-Clac autorisé pour la soirée par le super-admin
  *        (en-tête x-cc-auth, lien vérifié dans les deux sens).
  * Réponse : { token } (jeton propre à l'appareil, gardé en localStorage).
@@ -35,8 +35,9 @@ async function POST_(req, { params }) {
       return Response.json({ ok: true, token });
     }
     const r = body?.pass ? await joinWithPass(s, body.pass, ua) : await joinWithCode(s, body?.pin, ua);
+    if (r.error && r.status === 403 && body?.link) r.error = "Ce lien n'est plus valable (le code organisateur a changé) : demandez le nouveau, ou tapez le code.";
     if (r.error) return Response.json({ error: r.error }, { status: r.status });
-    await logEvent(s.id, "device_join", null, { device: deviceLabel(ua), via: body?.pass ? "QR" : "code organisateur" });
+    await logEvent(s.id, "device_join", null, { device: deviceLabel(ua), via: body?.pass ? "QR" : body?.link ? "lien organisateur" : "code organisateur" });
     return Response.json({ ok: true, token: r.token });
   } catch (e) {
     console.error("jukebox join:", e);

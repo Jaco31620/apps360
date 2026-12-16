@@ -143,7 +143,7 @@ export default function Participant({ code, onOrganiser }) {
     } catch (e) { /* réseau : on retentera */ }
   }, [code]);
   // QR « Ajouter un téléphone » (régie / télécommande) vers Participer : #j=<passe> → accès régie
-  const passError = useJoinPass(code, () => { setGuestMode(code, false); guestRef.current = false; setGuestModeState(false); refresh(); });
+  const { error: passError } = useJoinPass(code, () => { setGuestMode(code, false); guestRef.current = false; setGuestModeState(false); refresh(); });
 
   useEffect(() => {
     pid.current = participantId();

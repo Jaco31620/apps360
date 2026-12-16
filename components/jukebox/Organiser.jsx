@@ -11,7 +11,7 @@
  * Sinon, ou quand un autre appareil joue (télé, autre ordinateur), la page
  * pilote ce lecteur à distance : lecture/pause et volume par `command`, état
  * lu dans `playback`. Un seul lecteur par soirée.
- * Accès : jeton régie (localStorage, #t=… dans l'URL) ou passe #j= du QR.
+ * Accès : jeton régie (localStorage, #t=… dans l'URL), passe #j= du QR ou lien direct #c=.
  */
 import { ClosingBanner, ClosedMessage, missingFrom } from "./ClosingNotice";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -124,7 +124,7 @@ export default function Organiser({ code }) {
   // soirée fermée ou introuvable : plus aucune relecture
   useLive(code, refresh, { ctl: true, fast: 1500, slow: data?.blind?.on ? 1500 : 6000, hiddenPause: !canPlay, enabled: !missing, mode: veille });
   refreshRef.current = refresh;
-  const passError = useJoinPass(code, refresh); // QR « Ajouter un appareil »
+  const { error: passError, joining } = useJoinPass(code, refresh); // QR « Ajouter un appareil », lien direct
   // sans accès régie : ceux de l'album Clic-Clac relié par le super-admin suffisent
   const [viaCc, setViaCc] = useState(null); // null : pas essayé ; true : en cours ; false : fait
   useEffect(() => {
@@ -157,7 +157,7 @@ export default function Organiser({ code }) {
 
   if (missing) return <Center><ClosedMessage code={code} missing={missing} /></Center>;
   if (!data) return <Center>Chargement…</Center>;
-  if (!data.admin && viaCc) return <Center><p className="text-white/70">Connexion…</p></Center>;
+  if (!data.admin && (viaCc || joining)) return <Center><p className="text-white/70">Connexion…</p></Center>;
   if (!data.admin) return <Center><JoinForm code={code} name={data.session.name} onJoined={refresh} error={passError} /></Center>;
 
   const { session, now, queue, playback: pb } = data;

@@ -65,14 +65,16 @@ describe("messages", () => {
   it("invitation de l'organisateur", () => {
     const t = inviteText({ origin, code: "123456", name: "Anniv Laure", regieCode: "987654" });
     expect(t).toContain("« Anniv Laure »");
-    expect(t).toContain("https://apps360.fr/jukebox/123456/organiser");
+    expect(t).toContain("https://apps360.fr/jukebox/123456/organiser#c=987654\n"); // accès direct
     expect(t).not.toContain("/regie"); // un seul lien : le reste est sur la page
     expect(t.match(/https?:\/\//g)).toHaveLength(2); // télécommande + mode d'emploi
     expect(t).toContain("987 654"); // code régie espacé
     expect(t).toContain(helpUrl(origin));
   });
   it("code régie absent : pas de plantage", () => {
-    expect(inviteText({ origin, code: "123456", name: "X" })).toContain("…");
+    const t = inviteText({ origin, code: "123456", name: "X" });
+    expect(t).toContain("…");
+    expect(t).toContain("/organiser\n"); // lien simple, sans code vide
   });
   it("code d'activation, avec et sans options", () => {
     const full = activationText({ origin, code: "ABCD-EFGH", label: "Max", partiesText: "2 jukebox", expiresText: "31 décembre 2026", validText: "7 jours" });

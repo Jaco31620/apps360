@@ -13,7 +13,7 @@ import { fmtRegieCode } from "../Access";
 import ShareActions from "../ShareActions";
 import { MAX_NAME_LEN } from "@/lib/jukebox";
 import OptionsPanel, { activeSummary } from "./OptionsPanel";
-import { inviteText, guestText } from "@/lib/jukeboxMessages";
+import { inviteText, guestText, organiserLink } from "@/lib/jukeboxMessages";
 import { fmtDate, SearchInput, ValiditySelect } from "./shared";
 import { Journal } from "./Journal";
 
@@ -215,7 +215,7 @@ function Access({ s, st, panel, setPanel, email, origin, created, act }) {
   };
   const newCode = async () => {
     if (!s.regieCode) return act({ action: "regie" });
-    if (!confirm(`Nouveau code organisateur pour « ${s.name} » ? L'ancien ne fonctionnera plus.`)) return;
+    if (!confirm(`Nouveau code organisateur pour « ${s.name} » ? L'ancien et les liens déjà envoyés ne fonctionneront plus.`)) return;
     await act({ action: "regie", reset: true, logoutAll: confirm("Déconnecter aussi tous les appareils déjà autorisés ?\n\nOK : déconnecter · Annuler : les garder connectés") });
   };
   const send = (kind) => <button onClick={() => flip(kind)} aria-expanded={panel === kind} className={panel === kind ? cellOn : cell}>Envoyer {panel === kind ? "▴" : "▾"}</button>;
@@ -223,7 +223,7 @@ function Access({ s, st, panel, setPanel, email, origin, created, act }) {
   const rows = [
     { kind: "orga", icon: "👤", title: "Organisateur",
       hint: <>Code <b className="font-mono tracking-wider">{s.regieCode ? fmtRegieCode(s.regieCode) : "—"}</b> <button onClick={newCode} className="underline">{s.regieCode ? "changer" : "créer"}</button>{(s.devices || []).length === 0 && <span className="text-amber-700"> · ⚠️ lien jamais ouvert</span>}</>,
-      cells: <><Link href={`/jukebox/${s.code}/organiser`} className={cell}>Ouvrir</Link><Copy label="Copier lien + code" text={async () => { const c = await regie(); return c && `${base}/organiser\n🔑 Code organisateur : ${fmtRegieCode(c)}`; }} />{send("orga")}</> },
+      cells: <><Link href={`/jukebox/${s.code}/organiser`} className={cell}>Ouvrir</Link><Copy label="Copier le lien" text={async () => { const c = await regie(); return c && organiserLink(origin, s.code, c); }} />{send("orga")}</> },
     { kind: "guests", icon: "📱", title: "Invités",
       hint: <>Proposent leurs titres · code <b className="font-mono tracking-wider">{formatCode(s.code)}</b></>,
       cells: <>{open(`/jukebox/${s.code}`)}<Copy label="Copier le lien" text={() => base} />{send("guests")}<Link href={`/jukebox/${s.code}/affiche`} target="_blank" className={cell} title="Affiche à imprimer, avec le QR code">Affiche ↗</Link></> },

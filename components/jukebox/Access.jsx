@@ -2,13 +2,13 @@
 /*
  * Jukebox — accès régie côté navigateur (lib/jukeboxAccess.js) :
  *  - JoinForm : code régie à 6 chiffres sur un appareil pas encore autorisé ;
- *  - useJoinPass : QR « Ajouter un appareil » (#j=<passe> dans l'adresse) ;
+ *  - useJoinPass : QR « Ajouter un appareil » (#j=<passe>) ou lien direct de l'organisateur (#c=<code>) ;
  *  - AccessPanel : code régie à communiquer, invitation, ajout d'un appareil
  *    par QR à usage unique, appareils autorisés (retrait), nouveau code ;
  *  (message pour l'organisateur : lib/jukeboxMessages.js)
  */
 import { useBackClose } from "./useBackClose";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { setAdminToken, authHeaders, formatCode } from "./storage";
 import { inviteText } from "@/lib/jukeboxMessages";
@@ -30,16 +30,36 @@ async function join(code, body) {
   setAdminToken(code, d.token);
 }
 
-/* QR à usage unique : #j=<passe> → accès accordé à cet appareil. */
+/* Connexion par l'adresse, retirée de la barre aussitôt :
+ *  - #j=<passe> : QR à usage unique ;
+ *  - #c=<code organisateur> : lien direct de l'organisateur (organiserLink). Un appareil qui a
+ *    déjà l'accès n'est pas ajouté une seconde fois.
+ * → { error, joining }. */
 export function useJoinPass(code, onJoined) {
-  const [error, setError] = useState("");
+  const [state, setState] = useState({ error: "", joining: false });
+  const done = useRef(onJoined);
+  done.current = onJoined;
   useEffect(() => {
-    const m = window.location.hash.match(/j=([a-f0-9]{32})/);
-    if (!m) return;
-    history.replaceState(null, "", window.location.pathname + window.location.search);
-    join(code, { pass: m[1] }).then(onJoined, (e) => setError(e.message));
-  }, [code]); // eslint-disable-line react-hooks/exhaustive-deps
-  return error;
+    const read = async () => {
+      const pass = window.location.hash.match(/[#&]j=([a-f0-9]{32})/)?.[1];
+      const pin = window.location.hash.match(/[#&]c=(\d{6})(?!\d)/)?.[1];
+      if (!pass && !pin) return;
+      history.replaceState(null, "", window.location.pathname + window.location.search);
+      setState({ error: "", joining: true });
+      let error = "";
+      try {
+        const known = pin && await fetch(`/api/jukebox/${code}`, { cache: "no-store", headers: authHeaders(code) })
+          .then((r) => r.json()).then((d) => !!d.admin, () => false);
+        if (!known) await join(code, pass ? { pass } : { pin, link: true });
+        await done.current();
+      } catch (e) { error = e.message; }
+      setState({ error, joining: false });
+    };
+    read();
+    window.addEventListener("hashchange", read); // lien collé dans un onglet déjà ouvert sur cette page
+    return () => window.removeEventListener("hashchange", read);
+  }, [code]);
+  return state;
 }
 
 export function JoinForm({ code, name, onJoined, error: passError }) {
@@ -125,7 +145,7 @@ function AccessBody({ code, name }) {
     } catch (e) { /* partage annulé */ }
   };
   const newCode = () => {
-    if (!confirm("Créer un nouveau code organisateur ? L'ancien ne fonctionnera plus.")) return;
+    if (!confirm("Créer un nouveau code organisateur ? L'ancien et les liens déjà envoyés ne fonctionneront plus.")) return;
     run({ action: "regieCode", logoutAll: confirm("Déconnecter aussi tous les appareils déjà autorisés (sauf le super-admin) ?") });
   };
 
