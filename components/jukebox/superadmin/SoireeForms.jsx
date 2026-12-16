@@ -6,8 +6,10 @@ import { MAX_NAME_LEN, SOIREE_DEFAULTS } from "@/lib/jukebox";
 import OptionsPanel from "./OptionsPanel";
 
 /* Création d'un jukebox déjà configuré : valeurs des réglages, et ceux que
- * l'organisateur pourra changer (panneau OptionsPanel, déplié d'office). */
+ * l'organisateur pourra changer (panneau OptionsPanel, déplié avec le formulaire).
+ * Fermé au départ : bouton « + Nouveau jukebox » ; refermé après la création. */
 export function CreateForm({ token, defaults, defaultOptions, onCreated }) {
+  const [open, setOpen] = useState(false); // formulaire ouvert par son bouton (« Fermer » garde la saisie)
   const [name, setName] = useState("");
   const [retention, setRetention] = useState(null); // durée d'utilisation, null : sans limite
   const [to, setTo] = useState(""); // accès envoyé à l'organisateur (facultatif)
@@ -39,6 +41,8 @@ export function CreateForm({ token, defaults, defaultOptions, onCreated }) {
       setTo("");
       setChanged(null);
       setRetention(null);
+      setFeatures(null);
+      setOpen(false);
     } catch (e2) {
       setErr(e2.message);
     } finally {
@@ -46,12 +50,18 @@ export function CreateForm({ token, defaults, defaultOptions, onCreated }) {
     }
   };
 
+  if (!open) return (
+    <button type="button" onClick={() => setOpen(true)} className="bg-fuchsia-600 hover:bg-fuchsia-700 text-white font-bold px-5 py-2.5 rounded-full">+ Nouveau jukebox</button>
+  );
   return (
     <form onSubmit={create} className="bg-white rounded-2xl border border-purple-100 p-4 space-y-3">
-      <p className="font-bold text-gray-900">Nouveau jukebox</p>
+      <div className="flex items-center justify-between gap-3">
+        <p className="font-bold text-gray-900">Nouveau jukebox</p>
+        <button type="button" onClick={() => setOpen(false)} className="text-sm text-gray-500 hover:text-gray-900">Fermer ✕</button>
+      </div>
       <div className="grid gap-3 sm:grid-cols-2 text-sm">
         <label><span className="block text-xs font-semibold text-gray-500 mb-1">Nom du jukebox</span>
-          <input maxLength={MAX_NAME_LEN} value={name} onChange={(e) => setName(e.target.value)} className="w-full border-2 border-gray-200 rounded-xl px-3 py-2 focus:border-fuchsia-500 outline-none" />
+          <input autoFocus maxLength={MAX_NAME_LEN} value={name} onChange={(e) => setName(e.target.value)} className="w-full border-2 border-gray-200 rounded-xl px-3 py-2 focus:border-fuchsia-500 outline-none" />
         </label>
         <label><span className="block text-xs font-semibold text-gray-500 mb-1">Envoyer l'accès organisateur à <span className="font-normal">(facultatif)</span></span>
           <input type="email" value={to} onChange={(e) => setTo(e.target.value)} placeholder="adresse@exemple.fr (non gardée)" className="w-full border-2 border-gray-200 rounded-xl px-3 py-2 focus:border-fuchsia-500 outline-none" />
