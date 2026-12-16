@@ -1,4 +1,5 @@
-/* Organisateur — cadre personnalisé (PNG transparent, 3 Mo max) : envoi / retrait. */
+/* Cadre personnalisé (PNG transparent, 3 Mo max) : envoi / retrait, par le super-admin,
+ * ou par l'organisateur s'il a la main sur les cadres. */
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { loadAlbum, roleFor, canAdmin, putFile, removeFiles, sniffImage } from "@/lib/clicclac/server";
 import { metered } from "@/lib/usageMeter";
@@ -9,7 +10,8 @@ async function guard(req, params) {
   const { code } = await params;
   const a = await loadAlbum(code);
   if (!a) return { err: Response.json({ error: "Album introuvable." }, { status: 404 }) };
-  if (!canAdmin(roleFor(req, a))) return { err: Response.json({ error: "Accès refusé." }, { status: 401 }) };
+  const role = roleFor(req, a);
+  if (!canAdmin(role) || (role !== "super" && !a.settings.rights.frames)) return { err: Response.json({ error: "Accès refusé." }, { status: 401 }) };
   return { a };
 }
 

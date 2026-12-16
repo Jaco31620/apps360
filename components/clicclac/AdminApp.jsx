@@ -2,7 +2,8 @@
 /*
  * Clic-Clac — espace organisateur (/clic-clac/<code>/admin) :
  * photos (modération, suppression, ZIP de l'album), réglages (cadres, filtres,
- * quota invité, modération…), partage (QR, liens, borne, e-mail).
+ * quota invité, modération… : seulement ceux que le super-admin lui laisse,
+ * les autres ne s'affichent pas), partage (QR, liens, borne, e-mail).
  * Connexion : code organisateur (PIN), ou jeton super-admin.
  */
 import { sentText } from "@/lib/mail";
@@ -18,7 +19,7 @@ import SoireeSwitch from "@/components/SoireeSwitch";
 import { clicclacFromJukebox } from "@/components/soireeAccess";
 import { makeZip } from "./zip";
 import { api, adminToken, superToken, storage, joinFromHash, syncPhotos, formatBytes, formatDate } from "./client";
-import { FRAMES, FILTERS, CROPS, MAX_FRAME_TEXT, MAX_NAME } from "@/lib/clicclac/settings";
+import { FRAMES, FILTERS, CROPS, MAX_FRAME_TEXT, MAX_NAME, RIGHTS, unlockedSettings } from "@/lib/clicclac/settings";
 import SoutenirLink from "@/components/SoutenirLink";
 import AppIcon from "@/components/AppIcon";
 
@@ -96,6 +97,7 @@ export default function AdminApp({ code }) {
   const { album, usage } = info;
   const s = info.admin.settings;
   const pending = photos.filter((p) => p.status === "pending");
+  const canSet = RIGHTS.some(({ id, keys }) => keys.length && s.rights[id]); // au moins un réglage à lui
 
   return (
     <Page>
@@ -123,17 +125,17 @@ export default function AdminApp({ code }) {
         <Stat label="Suppression prévue" value={formatDate(album.expiresAt)} sub={`${s.retentionDays} jours après l'événement`} />
       </div>
 
-      <ScreenCard code={code} />
+      <ScreenCard code={code} layout={s.rights.live} />
 
       <nav className="flex gap-2 mb-4">
-        {[["photos", `🖼️ Photos${pending.length ? ` (${pending.length} à valider)` : ""}`], ["settings", "⚙️ Réglages"], ["share", "📣 Partager"]].map(([k, l]) => (
+        {[["photos", `🖼️ Photos${pending.length ? ` (${pending.length} à valider)` : ""}`], canSet && ["settings", "⚙️ Réglages"], ["share", "📣 Partager"]].filter(Boolean).map(([k, l]) => (
           <button key={k} onClick={() => setTab(k)}
             className={`px-4 py-2 rounded-full font-semibold text-sm ${tab === k ? "bg-gray-900 text-white" : "bg-white text-gray-600 border border-gray-200"}`}>{l}</button>
         ))}
       </nav>
 
       {tab === "photos" && <PhotosTab code={code} token={token} photos={photos} pending={pending} reload={load} setPhotos={setPhotos} hd={s.keepHd} />}
-      {tab === "settings" && <SettingsTab code={code} token={token} settings={s} album={album} reload={load} />}
+      {tab === "settings" && canSet && <SettingsTab code={code} token={token} settings={s} album={album} reload={load} />}
       {tab === "share" && <ShareTab code={code} token={token} album={album} />}
       {phone && <PhoneLink code={code} token={token} onClose={() => setPhone(false)} />}
     </Page>
@@ -206,7 +208,7 @@ export function UploadsToggle({ code, token, open, reload }) {
 }
 
 /* Écran d'affichage (diaporama live) : les trois façons de l'afficher, bien en vue. */
-function ScreenCard({ code }) {
+function ScreenCard({ code, layout }) {
   const [tv, setTv] = useState(false);
   const card = "flex flex-col items-start text-left gap-0.5 rounded-2xl px-4 py-3 bg-white/10 hover:bg-white/20 transition-colors";
   return (
@@ -226,7 +228,7 @@ function ScreenCard({ code }) {
         </button>
         <Link href={`/clic-clac/${code}/telecommande`} className={card}>
           <span className="font-bold">📱 Télécommande</span>
-          <span className="text-xs text-white/60">Pause, photo suivante, mise en page, afficher une photo… depuis votre téléphone.</span>
+          <span className="text-xs text-white/60">Pause, photo suivante, {layout && "mise en page, "}afficher une photo… depuis votre téléphone.</span>
         </Link>
       </div>
       {tv && <TvLink app="clicclac" code={code} onClose={() => setTv(false)} />}
@@ -411,7 +413,7 @@ function SettingsTab({ code, token, settings, album, reload }) {
   const save = async () => {
     setBusy(true);
     try {
-      const { uploadsOpen, ...rest } = s; // ouverture des envois : bouton de l'en-tête, jamais écrasée ici
+      const { uploadsOpen, ...rest } = unlockedSettings(s, settings.rights); // ouverture des envois : bouton de l'en-tête, jamais écrasée ici
       const r = await api(`/${code}/settings`, { method: "PATCH", token, body: { settings: rest } });
       setS(r.settings); setSaved("✓ Enregistré"); reload();
     } catch (e) { setSaved("⚠ " + e.message); } finally { setBusy(false); }
@@ -425,6 +427,7 @@ function SettingsTab({ code, token, settings, album, reload }) {
     catch (e) { alert(e.message); }
   };
 
+  const r = settings.rights;
   const Mode = ({ k }) => (
     <div className="flex gap-1.5">
       {[["off", "Désactivé"], ["imposed", "Imposé"], ["choice", "Au choix de l'invité"]].map(([v, l]) => (
@@ -438,27 +441,27 @@ function SettingsTab({ code, token, settings, album, reload }) {
 
   return (
     <div className="bg-white rounded-3xl border border-orange-100 p-6 space-y-7">
-      <section className="space-y-2">
+      {(r.moderation || r.guestDownload || r.strip || r.import || r.guestQuota) && <section className="space-y-2">
         <h3 className="font-bold text-gray-900">Invités</h3>
-        <Check checked={s.moderation} onChange={(e) => set({ moderation: e.target.checked })}>Valider les photos avant publication (modération)</Check>
-        <Check checked={s.guestDownload} onChange={(e) => set({ guestDownload: e.target.checked })}>Les invités peuvent télécharger les photos (une par une)</Check>
-        <Check checked={s.stripEnabled} onChange={(e) => set({ stripEnabled: e.target.checked })}>Proposer la bande « cabine » de 4 photos</Check>
-        <Check checked={s.allowImport} onChange={(e) => set({ allowImport: e.target.checked })}>Les invités peuvent ajouter des photos de leur galerie (déjà prises)</Check>
-        {s.allowImport && (
+        {r.moderation && <Check checked={s.moderation} onChange={(e) => set({ moderation: e.target.checked })}>Valider les photos avant publication (modération)</Check>}
+        {r.guestDownload && <Check checked={s.guestDownload} onChange={(e) => set({ guestDownload: e.target.checked })}>Les invités peuvent télécharger les photos (une par une)</Check>}
+        {r.strip && <Check checked={s.stripEnabled} onChange={(e) => set({ stripEnabled: e.target.checked })}>Proposer la bande « cabine » de 4 photos</Check>}
+        {r.import && <Check checked={s.allowImport} onChange={(e) => set({ allowImport: e.target.checked })}>Les invités peuvent ajouter des photos de leur galerie (déjà prises)</Check>}
+        {r.import && s.allowImport && (
           <div className="pl-7">
             <Check checked={s.importMany} onChange={(e) => set({ importMany: e.target.checked })}>…plusieurs à la fois (envoi direct, sans passer par l'édition)</Check>
             <p className="text-xs text-gray-400">Décoché : une photo à la fois, avec le même parcours qu'une prise de vue (format, filtre, cadre). Seuls le format, le filtre et le cadre imposés s'appliquent à un envoi groupé.</p>
           </div>
         )}
-        <label className="flex items-center gap-3 py-1.5">
+        {r.guestQuota && <label className="flex items-center gap-3 py-1.5">
           <span>Photos par invité</span>
           <input type="number" min={0} max={s.maxPhotos} value={s.guestQuota} onChange={(e) => set({ guestQuota: Math.max(0, parseInt(e.target.value, 10) || 0) })}
             className="w-24 border-2 border-gray-200 rounded-lg px-2 py-1" />
           <span className="text-sm text-gray-400">0 = illimité · la borne n'a pas de limite</span>
-        </label>
-      </section>
+        </label>}
+      </section>}
 
-      <section className="space-y-2">
+      {r.crop && <section className="space-y-2">
         <h3 className="font-bold text-gray-900">Recadrage</h3>
         <div className="flex flex-wrap gap-1.5">
           {[["free", "Libre (l'invité choisit)"], ["off", "Désactivé"], ...CROPS.filter((c) => c.ratio).map((c) => [c.id, `Imposé ${c.label}`])].map(([v, l]) => (
@@ -466,23 +469,23 @@ function SettingsTab({ code, token, settings, album, reload }) {
           ))}
         </div>
         <p className="text-xs text-gray-400">Un format imposé (ex. carré) donne un album homogène, idéal pour les pêle-mêle : l'invité ajuste seulement la position et le zoom.</p>
-      </section>
+      </section>}
 
-      <section className="space-y-3">
+      {(r.frames || (r.frameStyle && s.framesMode !== "off")) && <section className="space-y-3">
         <h3 className="font-bold text-gray-900">Cadres</h3>
-        <Mode k="framesMode" />
-        {s.framesMode === "choice" && (
+        {r.frames && <Mode k="framesMode" />}
+        {r.frames && s.framesMode === "choice" && (
           <div className="flex flex-wrap gap-x-5">{FRAMES.map((f) => (
             <Check key={f.id} checked={s.frames.includes(f.id)} onChange={() => toggle("frames", f.id)}>{f.label}{f.id === "custom" && !settings.customFrame ? " (à envoyer)" : ""}</Check>
           ))}</div>
         )}
-        {s.framesMode === "imposed" && (
+        {r.frames && s.framesMode === "imposed" && (
           <select value={s.imposedFrame} onChange={(e) => set({ imposedFrame: e.target.value })} className="border-2 border-gray-200 rounded-xl px-3 py-2">
             {FRAMES.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
           </select>
         )}
-        {s.framesMode !== "off" && (
-          <div className="space-y-3 border-t border-gray-100 pt-3">
+        {r.frameStyle && s.framesMode !== "off" && (
+          <div className={`space-y-3 ${r.frames ? "border-t border-gray-100 pt-3" : ""}`}>
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm font-semibold text-gray-700 mr-1">Texte sur les cadres</span>
               {[["none", "Aucun"], ["date", "Date de l'événement"], ["free", "Texte libre"]].map(([v, l]) => (
@@ -504,7 +507,7 @@ function SettingsTab({ code, token, settings, album, reload }) {
             </div>
           </div>
         )}
-        <div className="flex flex-wrap items-center gap-3 bg-orange-50 rounded-2xl p-3">
+        {r.frames && <div className="flex flex-wrap items-center gap-3 bg-orange-50 rounded-2xl p-3">
           <span className="text-sm text-gray-600">Cadre perso : PNG transparent posé sur la photo (idéalement au format 4:3 ou 3:4).</span>
           <input ref={fileRef} type="file" accept="image/png" className="hidden" onChange={(e) => { uploadFrame(e.target.files?.[0]); e.target.value = ""; }} />
           <button onClick={() => fileRef.current?.click()} className="px-3 py-1.5 rounded-full text-sm font-semibold bg-white border border-gray-200">{settings.customFrame ? "Changer" : "Envoyer un cadre"}</button>
@@ -512,10 +515,10 @@ function SettingsTab({ code, token, settings, album, reload }) {
             <button onClick={async () => { await api(`/${code}/frame`, { method: "DELETE", token }); reload(); }} className="px-3 py-1.5 rounded-full text-sm font-semibold text-red-600 bg-white border border-red-200">Retirer</button>
           )}
           {album.customFrameUrl && <img src={album.customFrameUrl} crossOrigin="anonymous" alt="Cadre perso" className="h-16 bg-[repeating-conic-gradient(#ddd_0_25%,#fff_0_50%)] [background-size:12px_12px] rounded" />}
-        </div>
-      </section>
+        </div>}
+      </section>}
 
-      <section className="space-y-3">
+      {r.filters && <section className="space-y-3">
         <h3 className="font-bold text-gray-900">Filtres</h3>
         <Mode k="filtersMode" />
         {s.filtersMode === "choice" && (
@@ -526,11 +529,7 @@ function SettingsTab({ code, token, settings, album, reload }) {
             {FILTERS.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
           </select>
         )}
-      </section>
-
-      <section className="text-sm text-gray-500 bg-gray-50 rounded-2xl p-4">
-        Capacité ({s.maxPhotos} photos), durée de conservation ({s.retentionDays} jours) et version HD ({s.keepHd ? "oui" : "non"}) sont réglées par le super-admin.
-      </section>
+      </section>}
 
       <div className="flex items-center gap-3">
         <button onClick={save} disabled={busy} className="bg-[#ff5a5f] text-white font-bold px-6 py-3 rounded-full disabled:opacity-50">{busy ? "Enregistrement…" : "Enregistrer"}</button>

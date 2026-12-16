@@ -1,8 +1,8 @@
-/* Organisateur — réglages de l'album (clés « admin » uniquement ; quotas = super-admin)
+/* Organisateur — réglages de l'album (seulement ceux que le super-admin lui laisse)
  * et nom de l'album : PATCH { settings?, name? }. */
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { loadAlbum, roleFor, canAdmin } from "@/lib/clicclac/server";
-import { normalizeSettings, ADMIN_KEYS, MAX_NAME } from "@/lib/clicclac/settings";
+import { normalizeSettings, unlockedSettings, MAX_NAME } from "@/lib/clicclac/settings";
 import { metered } from "@/lib/usageMeter";
 
 export const runtime = "nodejs";
@@ -15,9 +15,7 @@ async function PATCH_(req, { params }) {
     const a = await loadAlbum(code);
     if (!a) return Response.json({ error: "Album introuvable." }, { status: 404 });
     if (!canAdmin(roleFor(req, a))) return Response.json({ error: "Accès refusé." }, { status: 401 });
-    const next = { ...a.settings };
-    for (const k of ADMIN_KEYS) if (body?.settings?.[k] !== undefined) next[k] = body.settings[k];
-    const settings = normalizeSettings(next);
+    const settings = normalizeSettings({ ...a.settings, ...unlockedSettings(body?.settings, a.settings.rights) });
     const patch = { settings };
     if (body?.name !== undefined) {
       const n = String(body.name).normalize("NFC").trim().slice(0, MAX_NAME);

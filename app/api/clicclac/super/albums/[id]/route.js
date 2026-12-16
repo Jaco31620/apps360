@@ -1,10 +1,11 @@
 /*
  * Super-admin — modification / suppression d'un album.
- * PATCH { name?, eventDate?, adminEmail?, settings? (clés super), extendDays?, regenPin? }
+ * PATCH { name?, eventDate?, adminEmail?, settings? (seulement ce qui change, droits compris), live? (écran), extendDays?, regenPin? }
  */
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { isSuper, randomCode, sha256, computeExpiry, deleteAlbum } from "@/lib/clicclac/server";
-import { normalizeSettings, SUPER_KEYS, MAX_NAME } from "@/lib/clicclac/settings";
+import { normalizeSettings, SUPER_KEYS, ADMIN_KEYS, MAX_NAME } from "@/lib/clicclac/settings";
+import { updateLive } from "@/lib/clicclac/live";
 import { isEmail } from "@/lib/clicclac/mail";
 
 export const runtime = "nodejs";
@@ -34,7 +35,8 @@ export async function PATCH(req, { params }) {
     let settings = a.settings;
     if (body.settings) {
       const next = { ...a.settings };
-      for (const k of [...SUPER_KEYS, "guestQuota"]) if (body.settings[k] !== undefined) next[k] = body.settings[k];
+      for (const k of [...SUPER_KEYS, ...ADMIN_KEYS]) if (body.settings[k] !== undefined) next[k] = body.settings[k];
+      next.rights = { ...a.settings.rights, ...body.settings.rights };
       settings = normalizeSettings(next);
       patch.settings = settings;
     }
@@ -57,6 +59,7 @@ export async function PATCH(req, { params }) {
       const { error } = await getSupabaseAdmin().from("clicclac_albums").update(patch).eq("id", id);
       if (error) throw error;
     }
+    if (body.live && typeof body.live === "object") await updateLive(a.id, { cfg: body.live });
     return Response.json({ ok: true, pin });
   } catch (e) {
     console.error("clicclac album PATCH:", e);

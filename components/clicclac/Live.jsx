@@ -2,7 +2,7 @@
 /*
  * Clic-Clac — écran live (TV / vidéoprojecteur).
  * Affichages : photo seule (fondu, zoom lent, glissement), mosaïque, mur de
- * polaroïds. Réglages (organisateur seulement, partagés avec la télécommande) : vitesse, ordre (récentes,
+ * polaroïds. Réglages (organisateur seulement, sauf affichage figé, partagés avec la télécommande) : vitesse, ordre (récentes,
  * chronologique, aléatoire), nouvelles photos en priorité + bandeau, légendes,
  * QR code. Plein écran (bouton ou F) ; organisateur : pause (espace ou OK), ← →.
  * Diaporama SYNCHRONISÉ : tous les écrans ouverts montrent la même photo au
@@ -428,12 +428,12 @@ export default function Live({ code }) {
       {/* commandes (apparaissent au mouvement de la souris) */}
       {!embed && <div className={`absolute top-4 right-4 z-[300] flex gap-2 transition-opacity ${ui || panel ? "opacity-100" : "opacity-0 pointer-events-none focus-within:opacity-100"}`}>
         {paused && <span className="bg-black/60 px-3 py-2 rounded-full text-sm">⏸ En pause</span>}
-        {org && <button onClick={() => setPanel((v) => !v)} className="bg-black/60 hover:bg-black/80 px-4 py-2 rounded-full text-sm font-semibold">⚙️ Réglages</button>}
+        {org && album?.settings?.liveOpen && <button onClick={() => setPanel((v) => !v)} className="bg-black/60 hover:bg-black/80 px-4 py-2 rounded-full text-sm font-semibold">⚙️ Réglages</button>}
         {fromTv && <a href="/tv" className="bg-black/60 hover:bg-black/80 focus:bg-[#ff5a5f] focus:ring-4 focus:ring-white outline-none px-4 py-2 rounded-full text-sm font-semibold">📺 Changer d'affichage</a>}
         <button onClick={fullscreen} className="bg-black/60 hover:bg-black/80 px-4 py-2 rounded-full text-sm font-semibold">{isFull ? "Quitter le plein écran" : "⛶ Plein écran"}</button>
       </div>}
 
-      {panel && org && (
+      {panel && org && album?.settings?.liveOpen && (
         <div className="absolute top-16 right-4 z-[300] w-80 max-h-[calc(100dvh-5rem)] overflow-y-auto bg-white text-gray-900 rounded-2xl shadow-2xl p-5 space-y-4 text-sm">
           <Field label="Affichage"><Seg options={LAYOUTS} value={cfg.layout} onChange={(v) => change({ layout: v })} /></Field>
           {cfg.layout === "single" && <Field label="Transition"><Seg options={TRANSITIONS} value={cfg.transition} onChange={(v) => change({ transition: v })} /></Field>}

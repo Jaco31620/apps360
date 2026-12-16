@@ -2,7 +2,8 @@
 /*
  * Clic-Clac — super-admin (/clic-clac/super) : création des albums et de leurs
  * quotas, suivi du stockage, accès (une ligne par destinataire), réglages,
- * prolongation, suppression. Un seul album déplié à la fois.
+ * fonctions permises à l'organisateur (OptionsPanel), prolongation, suppression,
+ * valeurs de départ des nouveaux albums. Un seul album déplié à la fois.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import DateInput from "@/components/DateInput";
@@ -13,7 +14,8 @@ import PasswordInput from "@/components/PasswordInput";
 import ChangePasswordForm from "@/components/ChangePasswordForm";
 import { ensureApp } from "@/components/admin/session";
 import { api, superToken, storage, formatBytes, formatDate } from "./client";
-import { DEFAULT_SETTINGS } from "@/lib/clicclac/settings";
+import { normalizeLive } from "@/lib/clicclac/settings";
+import OptionsPanel, { activeSummary } from "./OptionsPanel";
 import { guestLink, liveLink, organizerLink, organizerMessage } from "@/lib/clicclac/messages";
 import ShareActions from "@/components/jukebox/ShareActions";
 import AppIcon from "@/components/AppIcon";
@@ -130,7 +132,7 @@ export default function SuperApp() {
         );
       })()}
 
-      {creating && <CreateForm token={token} canLeave={canLeave} onCancel={() => setCreating(false)} onCreated={onCreated} />}
+      {creating && data && <CreateForm token={token} defaults={data.defaults} canLeave={canLeave} onCancel={() => setCreating(false)} onCreated={onCreated} />}
       {loadErr && <p className="text-red-600 text-sm mb-3">{loadErr} <button onClick={load} className="underline">Réessayer</button></p>}
 
       <div className="space-y-2">
@@ -141,6 +143,7 @@ export default function SuperApp() {
             dirty={openId === a.id && dirty} onDirty={setDirty} onRemoved={() => { setDirty(false); setOpenId(null); load(); }} />
         ))}
       </div>
+      {data && <Defaults token={token} defaults={data.defaults} reload={load} />}
     </Page>
   );
 }
@@ -163,17 +166,96 @@ const input = "w-full border-2 border-gray-200 rounded-xl px-3 py-2 focus:border
 
 function QuotaFields({ v, set }) {
   return (
-    <div className="grid sm:grid-cols-4 gap-3">
+    <div className="grid sm:grid-cols-3 gap-3">
       <label className="text-sm">Photos max<input type="number" min={1} max={5000} value={v.maxPhotos} onChange={(e) => set({ maxPhotos: e.target.value })} className={input} /></label>
-      <label className="text-sm">Par invité (0 = ∞)<input type="number" min={0} value={v.guestQuota} onChange={(e) => set({ guestQuota: e.target.value })} className={input} /></label>
       <label className="text-sm">Conservation (jours après)<input type="number" min={1} max={365} value={v.retentionDays} onChange={(e) => set({ retentionDays: e.target.value })} className={input} /></label>
       <label className="text-sm flex items-end gap-2 pb-2"><input type="checkbox" checked={v.keepHd} onChange={(e) => set({ keepHd: e.target.checked })} className="w-5 h-5 accent-[#ff5a5f]" /> Garder la HD (impression)</label>
     </div>
   );
 }
 
-function CreateForm({ token, canLeave, onCancel, onCreated }) {
-  const [v, setV] = useState({ name: "", eventDate: "", adminEmail: "", ...DEFAULT_SETTINGS });
+/* Modifications enregistrées aussitôt, l'une après l'autre (elles portent sur la même ligne en
+ * base) ; la liste n'est relue qu'une fois la dernière passée. */
+function useInstantSave(reload) {
+  const [state, setState] = useState(""); // "" | saving | saved
+  const [err, setErr] = useState("");
+  const queue = useRef(Promise.resolve());
+  const waiting = useRef(0);
+  const push = useCallback((fn) => {
+    waiting.current++; setState("saving"); setErr("");
+    queue.current = queue.current.then(fn).then(() => true, (e) => { setErr(e.message); return false; }).then(async (ok) => {
+      if (--waiting.current) return;
+      await reload();
+      if (!waiting.current) setState(ok ? "saved" : "");
+    });
+  }, [reload]);
+  const note = err ? <p className="text-red-600">{err}</p> : <p className="text-xs text-gray-400">{state === "saving" ? "Enregistrement…" : state === "saved" ? "✓ Enregistré" : "Chaque changement est enregistré aussitôt."}</p>;
+  return { push, note, idle: () => !waiting.current };
+}
+
+/* Fonctions et réglages d'un album, repliés : un résumé suffit pendant la vie de l'album. */
+function Functions({ a, token, patch, reload }) {
+  const [s, setS] = useState(a.settings);
+  const [live, setLive] = useState(null);
+  const [open, setOpen] = useState(false);
+  const [liveErr, setLiveErr] = useState("");
+  const loadLive = useCallback(async () => {
+    try { setLive(normalizeLive((await api(`/${a.code}/live`)).cfg)); setLiveErr(""); } catch (e) { setLiveErr(e.message); }
+  }, [a.code]);
+  const refresh = useCallback(async () => { await Promise.all([reload(), loadLive()]); }, [reload, loadLive]);
+  const { push, note, idle } = useInstantSave(refresh);
+  useEffect(() => { if (idle()) setS(a.settings); }, [a.settings]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (open) loadLive(); }, [open, loadLive]);
+  const frame = (opt) => push(() => api(`/${a.code}/frame`, { token, ...opt }));
+  return (
+    <details className="group border-t border-gray-100 pt-4" onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary className="cursor-pointer font-bold text-gray-900">🎛️ Fonctions et réglages
+        <span className="block pl-4 pt-0.5 text-xs font-normal text-gray-500 group-open:hidden">{activeSummary(s).join(" · ")}</span>
+      </summary>
+      <div className="pt-3 space-y-3">
+        <OptionsPanel settings={s} live={live}
+          onSettings={(p) => { setS((x) => ({ ...x, ...p })); push(() => patch({ settings: p })); }}
+          onLive={(p) => { setLive((x) => ({ ...x, ...p })); push(() => patch({ live: p })); }}
+          frameFile={{
+            upload: (file) => { const form = new FormData(); form.append("file", file); frame({ method: "POST", form }); },
+            remove: () => confirm("Retirer le cadre perso de cet album ?") && frame({ method: "DELETE" }),
+          }} />
+        {liveErr && <p className="text-red-600">Écran d'affichage : {liveErr} <button type="button" onClick={loadLive} className="underline">Réessayer</button></p>}
+        {note}
+      </div>
+    </details>
+  );
+}
+
+/* Valeurs de départ des nouveaux albums (aussi ceux créés depuis un jukebox). */
+function Defaults({ token, defaults, reload }) {
+  const [v, setV] = useState(defaults);
+  const { push, note, idle } = useInstantSave(reload);
+  useEffect(() => { if (idle()) setV(defaults); }, [defaults]); // eslint-disable-line react-hooks/exhaustive-deps
+  const save = (d) => push(() => api("/super/albums", { method: "PATCH", token, body: { defaults: d } }));
+  const { maxPhotos, retentionDays, keepHd } = v.settings;
+  const setSettings = (p) => setV((x) => ({ ...x, settings: { ...x.settings, ...p } }));
+  return (
+    <details className="bg-white rounded-2xl border border-orange-100 p-4 mt-8 text-sm">
+      <summary className="cursor-pointer font-bold text-gray-900">⚙️ Réglages des nouveaux albums</summary>
+      <div className="pt-3 space-y-4">
+        <p className="text-xs text-gray-400">Pour tous les albums créés ensuite, ici ou depuis un jukebox (dans ce cas, l'écran démarre en pêle-mêle). Les albums existants ne changent pas.</p>
+        <div onBlur={() => { const d = defaults.settings; if (String(maxPhotos) !== String(d.maxPhotos) || String(retentionDays) !== String(d.retentionDays)) save({ settings: { maxPhotos, retentionDays } }); }}>
+          <QuotaFields v={{ maxPhotos, retentionDays, keepHd }} set={(p) => { setSettings(p); if ("keepHd" in p) save({ settings: p }); }} />
+        </div>
+        <OptionsPanel settings={v.settings} live={v.live}
+          onSettings={(p) => { setSettings(p); save({ settings: p }); }}
+          onLive={(p) => { setV((x) => ({ ...x, live: { ...x.live, ...p } })); save({ live: p }); }} />
+        {note}
+      </div>
+    </details>
+  );
+}
+
+function CreateForm({ token, defaults, canLeave, onCancel, onCreated }) {
+  const [v, setV] = useState({ name: "", eventDate: "", adminEmail: "" });
+  const [s, setS] = useState(defaults.settings);
+  const [live, setLive] = useState(defaults.live);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const set = (p) => setV((x) => ({ ...x, ...p }));
@@ -182,8 +264,7 @@ function CreateForm({ token, canLeave, onCancel, onCreated }) {
     if (!canLeave()) return;
     setErr(""); setBusy(true);
     try {
-      const { maxPhotos, guestQuota, retentionDays, keepHd } = v;
-      const r = await api("/super/albums", { method: "POST", token, body: { name: v.name, eventDate: v.eventDate, adminEmail: v.adminEmail, settings: { maxPhotos, guestQuota, retentionDays, keepHd } } });
+      const r = await api("/super/albums", { method: "POST", token, body: { ...v, settings: s, live } });
       onCreated(r);
     } catch (e2) { setErr(e2.message); setBusy(false); }
   };
@@ -195,7 +276,8 @@ function CreateForm({ token, canLeave, onCancel, onCreated }) {
         <label className="text-sm">Date<DateInput value={v.eventDate} onChange={(e) => set({ eventDate: e.target.value })} className={input} /></label>
         <label className="text-sm">E-mail organisateur (facultatif : envoi et alertes)<input type="email" value={v.adminEmail} onChange={(e) => set({ adminEmail: e.target.value })} className={input} /></label>
       </div>
-      <QuotaFields v={v} set={set} />
+      <QuotaFields v={s} set={(p) => setS((x) => ({ ...x, ...p }))} />
+      <OptionsPanel settings={s} live={live} onSettings={(p) => setS((x) => ({ ...x, ...p }))} onLive={(p) => setLive((x) => ({ ...x, ...p }))} />
       {err && <p className="text-red-600 text-sm">{err}</p>}
       <div className="flex gap-2">
         <button disabled={busy} className="bg-[#ff5a5f] text-white font-bold px-6 py-2.5 rounded-full disabled:opacity-50">Créer</button>
@@ -205,10 +287,10 @@ function CreateForm({ token, canLeave, onCancel, onCreated }) {
   );
 }
 
-/* Réglages modifiables d'un album, tels qu'affichés (textes et nombres). */
+/* Informations d'un album, telles qu'affichées (textes et nombres). */
 const pick = (a) => ({
   name: a.name, eventDate: a.event_date || "", adminEmail: a.admin_email || "",
-  maxPhotos: a.settings.maxPhotos, guestQuota: a.settings.guestQuota, retentionDays: a.settings.retentionDays, keepHd: a.settings.keepHd,
+  maxPhotos: a.settings.maxPhotos, retentionDays: a.settings.retentionDays, keepHd: a.settings.keepHd,
 });
 const same = (x, y) => Object.keys(x).every((k) => String(x[k]) === String(y[k]));
 
@@ -253,9 +335,10 @@ function AlbumRow({ a, token, origin, reload, open, fresh, pin, onPin, onFlip, c
       {open && (
         <div className="border-t border-gray-100 px-4 py-4 space-y-5 text-sm">
           <Access key={pin || "row"} a={a} token={token} origin={origin} pin={pin} fresh={fresh} busy={busy} dirty={dirty} onNewCode={newCode} canLeave={canLeave} reload={reload} />
+          <Functions a={a} token={token} patch={patch} reload={reload} />
           {/* toujours monté : les modifications survivent au repli */}
           <details className="border-t border-gray-100 pt-4">
-            <summary className="cursor-pointer font-bold text-gray-900">⚙️ Réglages{dirty && <span className="ml-2 text-xs font-semibold text-amber-700">modifiés, non enregistrés</span>}</summary>
+            <summary className="cursor-pointer font-bold text-gray-900">📋 Nom, date et capacité{dirty && <span className="ml-2 text-xs font-semibold text-amber-700">modifiés, non enregistrés</span>}</summary>
             <Edit a={a} patch={patch} reload={reload} onDirty={onDirty} />
           </details>
           <div className="flex flex-wrap items-center gap-2 border-t border-gray-100 pt-4">
@@ -287,8 +370,8 @@ function Edit({ a, patch, reload, onDirty }) {
     e.preventDefault();
     setBusy(true); setErr("");
     try {
-      const { maxPhotos, guestQuota, retentionDays, keepHd } = v;
-      await patch({ name: v.name, eventDate: v.eventDate, adminEmail: v.adminEmail, settings: { maxPhotos, guestQuota, retentionDays, keepHd } });
+      const { maxPhotos, retentionDays, keepHd, ...rest } = v;
+      await patch({ ...rest, settings: { maxPhotos, retentionDays, keepHd } });
       await reload(); // avant setBase : la liste à jour ne doit pas rétablir les anciennes valeurs
       setBase(v); setSaved(true);
     } catch (e2) { setErr(e2.message); } finally { setBusy(false); }
@@ -301,7 +384,7 @@ function Edit({ a, patch, reload, onDirty }) {
         <label className="text-sm">E-mail organisateur<input type="email" value={v.adminEmail} onChange={(e) => set({ adminEmail: e.target.value })} className={input} /></label>
       </div>
       <QuotaFields v={v} set={set} />
-      <p className="text-xs text-gray-400">Changer la date ou la durée de conservation recalcule la date de suppression (une prolongation est alors perdue). Modération, cadres, filtres : bouton Organiser.</p>
+      <p className="text-xs text-gray-400">Changer la date ou la durée de conservation recalcule la date de suppression (une prolongation est alors perdue).</p>
       <div className="flex flex-wrap items-center gap-3">
         <button disabled={busy || !dirty} className="bg-[#ff5a5f] disabled:opacity-40 text-white font-bold px-5 py-2 rounded-full text-sm">Enregistrer</button>
         {dirty && <button type="button" onClick={() => setV(base)} className={small}>Annuler</button>}

@@ -46,7 +46,8 @@ async function POST_(req, { params }) {
     const a = await loadAlbum(code);
     if (!a) return Response.json({ error: "Album introuvable." }, { status: 404 });
     if (!canAdmin(roleFor(req, a))) return Response.json({ error: "Accès refusé." }, { status: 401 });
-    const patch = { cfg: body?.cfg, paused: body?.paused };
+    // affichage figé par le super-admin : les commandes (pause, photo…) restent permises
+    const patch = { cfg: a.settings.rights.live ? body?.cfg : undefined, paused: body?.paused };
     if (body?.cmd?.type === "show") {
       const id = String(body.cmd.photoId || "");
       if (!/^[0-9a-f-]{36}$/i.test(id)) return Response.json({ error: "Photo invalide." }, { status: 400 });

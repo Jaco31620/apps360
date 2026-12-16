@@ -218,8 +218,8 @@ export default function Remote({ code }) {
         </section>
       )}
 
-      {/* affichage */}
-      <section className="bg-white/5 rounded-3xl p-4 space-y-4 mb-5">
+      {/* affichage (sauf s'il est figé par le super-admin) */}
+      {info.admin.settings.rights.live && <section className="bg-white/5 rounded-3xl p-4 space-y-4 mb-5">
         <Row label="Affichage">{LIVE_LAYOUTS.map(([v, l]) => <button key={v} onClick={() => setCfg({ layout: v })} className={chip(cfg.layout === v)}>{l}</button>)}</Row>
         {cfg.layout === "single" && <Row label="Transition">{LIVE_TRANSITIONS.map(([v, l]) => <button key={v} onClick={() => setCfg({ transition: v })} className={chip(cfg.transition === v)}>{l}</button>)}</Row>}
         <Row label={liveSpeedLabel(cfg.layout)}>{LIVE_SPEEDS.map((v) => <button key={v} onClick={() => setCfg({ speed: v })} className={chip(cfg.speed === v)}>{v} s</button>)}</Row>
@@ -232,7 +232,7 @@ export default function Remote({ code }) {
             </label>
           ))}
         </div>
-      </section>
+      </section>}
 
       {/* afficher une photo précise */}
       <section className="bg-white/5 rounded-3xl p-4 mb-5">
