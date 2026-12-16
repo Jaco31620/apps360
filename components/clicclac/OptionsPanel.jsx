@@ -99,7 +99,9 @@ export default function OptionsPanel({ settings: s, live, onSettings, onLive, fr
             {s.framesMode === "imposed" && (
               <Row label="Cadre imposé"><Pick label="Cadre imposé" value={s.imposedFrame} onChange={set("imposedFrame")} choices={frames.map((f) => [f.id, f.label])} /></Row>
             )}
-            {frameFile && <FrameFile has={!!s.customFrame} {...frameFile} />}
+            <Row label="Cadre perso" hint={s.rights.frames ? "PNG transparent, 3 Mo max. Modifiable : l'organisateur peut envoyer le sien." : "PNG transparent, 3 Mo max. Les cadres sont figés : l'organisateur ne peut pas en envoyer."} lock={s.rights.frames ? lock("customFrame") : null}>
+              {frameFile && <FrameFile has={!!s.customFrame} {...frameFile} />}
+            </Row>
             <Row label="Texte et couleur" hint="Couleur : ruban adhésif, confettis, timbre." lock={lock("frameStyle")}>
               <Color value={s.frameAccent} onChange={set("frameAccent")} />
               <Pick label="Texte sur les cadres" value={s.frameText} onChange={set("frameText")} choices={[["none", "Sans texte"], ["date", "Date"], ["free", "Texte libre"]]} />
@@ -171,10 +173,10 @@ function FrameFile({ has, upload, remove }) {
   const ref = useRef(null);
   const btn = "text-xs font-bold px-2.5 py-1.5 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-700";
   return (
-    <Row label="Cadre perso" hint="PNG transparent, 3 Mo max, idéalement 4:3 ou 3:4.">
+    <>
       <input ref={ref} type="file" accept="image/png" className="hidden" onChange={(e) => { if (e.target.files?.[0]) upload(e.target.files[0]); e.target.value = ""; }} />
       <button type="button" onClick={() => ref.current?.click()} className={btn}>{has ? "Changer" : "Envoyer"}</button>
       {has && <button type="button" onClick={remove} className="text-xs text-red-500 underline">Retirer</button>}
-    </Row>
+    </>
   );
 }

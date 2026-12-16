@@ -428,6 +428,8 @@ function SettingsTab({ code, token, settings, album, reload }) {
   };
 
   const r = settings.rights;
+  // cadre perso : s'il peut en envoyer un, ou si l'album en a déjà un
+  const frames = FRAMES.filter((f) => f.id !== "custom" || r.customFrame || settings.customFrame);
   const Mode = ({ k }) => (
     <div className="flex gap-1.5">
       {[["off", "Désactivé"], ["imposed", "Imposé"], ["choice", "Au choix de l'invité"]].map(([v, l]) => (
@@ -475,13 +477,13 @@ function SettingsTab({ code, token, settings, album, reload }) {
         <h3 className="font-bold text-gray-900">Cadres</h3>
         {r.frames && <Mode k="framesMode" />}
         {r.frames && s.framesMode === "choice" && (
-          <div className="flex flex-wrap gap-x-5">{FRAMES.map((f) => (
+          <div className="flex flex-wrap gap-x-5">{frames.map((f) => (
             <Check key={f.id} checked={s.frames.includes(f.id)} onChange={() => toggle("frames", f.id)}>{f.label}{f.id === "custom" && !settings.customFrame ? " (à envoyer)" : ""}</Check>
           ))}</div>
         )}
         {r.frames && s.framesMode === "imposed" && (
           <select value={s.imposedFrame} onChange={(e) => set({ imposedFrame: e.target.value })} className="border-2 border-gray-200 rounded-xl px-3 py-2">
-            {FRAMES.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
+            {frames.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
           </select>
         )}
         {r.frameStyle && s.framesMode !== "off" && (
@@ -507,7 +509,7 @@ function SettingsTab({ code, token, settings, album, reload }) {
             </div>
           </div>
         )}
-        {r.frames && <div className="flex flex-wrap items-center gap-3 bg-orange-50 rounded-2xl p-3">
+        {r.frames && r.customFrame && <div className="flex flex-wrap items-center gap-3 bg-orange-50 rounded-2xl p-3">
           <span className="text-sm text-gray-600">Cadre perso : PNG transparent posé sur la photo (idéalement au format 4:3 ou 3:4).</span>
           <input ref={fileRef} type="file" accept="image/png" className="hidden" onChange={(e) => { uploadFrame(e.target.files?.[0]); e.target.value = ""; }} />
           <button onClick={() => fileRef.current?.click()} className="px-3 py-1.5 rounded-full text-sm font-semibold bg-white border border-gray-200">{settings.customFrame ? "Changer" : "Envoyer un cadre"}</button>

@@ -40,6 +40,11 @@ describe("droits", () => {
   it("album d'avant : tout reste à l'organisateur", () => {
     expect(rightsPresetOf(normalizeSettings({}).rights)).toBe("full");
   });
+  it("droit « Cadre perso » absent : Simple reste Simple, le reste est inchangé", () => {
+    const { customFrame, ...old } = simple;
+    expect(rightsPresetOf(normalizeSettings({ rights: old }).rights)).toBe("simple");
+    expect(normalizeSettings({ rights: { ...old, live: true } }).rights.customFrame).toBe(true);
+  });
   it("chaque réglage de l'organisateur dépend d'un droit, sauf l'ouverture des envois", () => {
     const keys = RIGHTS.flatMap((r) => r.keys);
     expect([...keys].sort()).toEqual(ADMIN_KEYS.filter((k) => k !== "uploadsOpen").sort());
@@ -62,9 +67,14 @@ describe("organisateur", () => {
     await call(liveRoute.POST, { cfg: { layout: "mosaic" } });
     expect((await readLive("x")).cfg.layout).toBe("mosaic");
   });
-  it("cadre perso refusé si les cadres sont figés, sauf au super-admin", async () => {
+  it("cadre perso refusé s'il est figé (ou si tous les cadres le sont), sauf au super-admin", async () => {
     row.settings.rights = { ...simple, frames: false };
     expect((await call(frameRoute.DELETE)).status).toBe(401);
+    row.settings.rights = simple;
+    expect((await call(frameRoute.DELETE)).status).toBe(401);
+    row.settings.rights = { ...simple, customFrame: true };
+    expect((await call(frameRoute.DELETE)).status).toBe(200);
+    row.settings.rights = simple;
     role = "super";
     expect((await call(frameRoute.DELETE)).status).toBe(200);
   });
