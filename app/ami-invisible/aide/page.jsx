@@ -172,7 +172,7 @@ export default function AmiInvisibleHelp() {
             <p>Non. Ils cliquent sur le lien reçu par e-mail, c'est tout.</p>
           </Faq>
           <Faq q="Un participant n'a pas reçu l'e-mail, ou l'a effacé">
-            <p>Demandez-lui de regarder dans l'onglet « Promotions » (Gmail) et dans ses courriers indésirables (l'expéditeur est noreply@apps360.fr), vérifiez son adresse, puis cliquez sur <B>Renvoyer</B> à côté de son nom. Si sa messagerie bloque l'e-mail, utilisez <B>Modifier l'adresse</B> ou <B>Envoyer autrement</B>.</p>
+            <p>Demandez-lui de regarder dans l'onglet « Promotions » (Gmail) et dans ses courriers indésirables (l'expéditeur est « Ami Invisible », tirage@apps360.fr), vérifiez son adresse, puis cliquez sur <B>Renvoyer</B> à côté de son nom. Si sa messagerie bloque l'e-mail, utilisez <B>Modifier l'adresse</B> ou <B>Envoyer autrement</B>.</p>
           </Faq>
           <Faq q="Je me suis trompé d'adresse e-mail">
             <p>Cliquez sur <B>Modifier l'adresse</B> à côté de son nom, même après l'envoi. Si l'e-mail était déjà parti, un nouveau lien est envoyé à la bonne adresse et l'ancien ne fonctionne plus.</p>

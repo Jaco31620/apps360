@@ -143,6 +143,11 @@ describe("e-mail personnalisable", () => {
     expect(m.html.match(/<a /g)).toHaveLength(2);
     expect(m.subject + m.text + m.html).not.toMatch(/\p{Extended_Pictographic}/u);
   });
+  it("objet sans emoji, même venu du nom du tirage", () => {
+    const m = buildLinkMail({ ...t, name: "Noel à Cepet 🎄" }, p, "https://x/p/abc");
+    expect(m.subject).toBe("Paul, votre lien pour le tirage Noel à Cepet");
+    expect(buildLinkMail({ ...t, name: "Noël ❤️ 2026 👩‍👧 n°10" }, p, "x").subject).toBe("Paul, votre lien pour le tirage Noël 2026 n°10");
+  });
   it("expéditeur : prénom nettoyé", () => {
     expect(mailSender({ organizerName: "Anne-Sophie" })).toBe("Anne-Sophie via Ami Invisible");
     expect(mailSender({ organizerName: '"X" <a@b.fr>' })).toBe("X a b fr via Ami Invisible");

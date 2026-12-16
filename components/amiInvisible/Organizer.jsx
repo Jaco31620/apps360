@@ -669,7 +669,7 @@ function MailEditor({ t, options, people, onChange }) {
   const reset = () => { setSubject(defaultSubject(options)); setText(defaultMailText(options)); onChange({ mailSubject: "", mailText: "" }); };
   return (
     <div className="space-y-3">
-      <Field label="Objet" hint="Objet et texte sobres = plus de chances d'arriver dans la boîte principale : évitez les emojis, les majuscules et les liens.">
+      <Field label="Objet" hint="Objet et texte sobres = plus de chances d'arriver dans la boîte principale : évitez les majuscules et les liens. Les emojis de l'objet sont retirés à l'envoi.">
         <input className={input} maxLength={LIMITS.mailSubject} value={subject} onChange={(e) => { setSubject(e.target.value); onChange({ mailSubject: e.target.value }); }} />
       </Field>
       <Field label="Texte" hint="Le lien personnel, les infos de l'échange (date, lieu, budget) et le pied de page (suppression des coordonnées) sont ajoutés automatiquement.">
