@@ -351,8 +351,8 @@ export function AddTrack({ code, queue, now, onAdded, catalogOnly }) {
 }
 
 /* File d'attente : glisser-déposer (poignée ⠿, souris ou doigt), en tête,
- * jouer maintenant, retirer ; clic sur le titre : 🚩 signaler un problème. */
-export function QueueList({ code, queue, act, playNow, onFixVideo, catalogOnly }) {
+ * jouer maintenant, retirer, « Tout retirer » (clearable : hors blind test, dès 3 titres) ; clic sur le titre : 🚩 signaler un problème. */
+export function QueueList({ code, queue, act, playNow, onFixVideo, catalogOnly, clearable }) {
   const [drag, setDrag] = useState(null); // { id, from, over }
   // soirée clip : lien du clip pour un titre qui passe sa version paroles (la file se met à jour en direct)
   const [clipFor, setClipFor] = useState(null);
@@ -391,7 +391,13 @@ export function QueueList({ code, queue, act, playNow, onFixVideo, catalogOnly }
 
   return (
     <div className="bg-white/5 rounded-2xl p-4">
-      <h2 className="font-bold mb-3">À suivre <span className="text-white/40 font-normal">({queue.length})</span></h2>
+      <div className="flex items-center justify-between gap-3 mb-3">
+        <h2 className="font-bold">À suivre <span className="text-white/40 font-normal">({queue.length})</span></h2>
+        {clearable && queue.length >= 3 && (
+          <button onClick={() => confirm(`Retirer les ${queue.length} titres en attente ?\n\nLe titre en cours continue.`) && act("clearQueue")}
+            className="-my-2 py-2 text-xs text-white/50 hover:text-white underline">Tout retirer</button>
+        )}
+      </div>
       {queue.length === 0 ? (
         <p className="text-sm text-white/50">La file est vide.</p>
       ) : (

@@ -14,6 +14,7 @@ function applyLocally(data, action, extra) {
   if (!session) return data;
   const queue = data.queue || [];
   if (action === "remove") return { ...data, queue: queue.filter((t) => t.id !== extra.id) };
+  if (action === "clearQueue") return { ...data, queue: [] };
   if (action === "move") {
     const q = [...queue];
     const i = q.findIndex((t) => t.id === extra.id);

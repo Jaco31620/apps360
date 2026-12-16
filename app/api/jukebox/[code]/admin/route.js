@@ -30,7 +30,7 @@
  *   reportInfo { id }      → version du catalogue de ce titre (libellés de 🚩 Signaler)
  *   report { id, reasons, comment } → signaler un problème sur la vidéo (super-admin, plus tard)
  *   remove { id }          → retirer un titre en attente
- *   reset                  → vider la file (titre en cours compris ; l'historique reste)
+ *   clearQueue             → « Tout retirer » : les titres en attente (le titre en cours et l'historique restent)
  *   theme { palette?, title?, message? } → thème de la soirée (fonction « thème »)
  *   logo { dataUrl | null } → logo du thème (image ≤ 400 Ko, en data URL)
  *   blind { on?, mode?, auto?, reveal?, after? } → blind test (fonction « blind test »)
@@ -40,7 +40,6 @@
  *   history                → titres joués (fonction « historique »)
  *   replay { id }          → remettre un titre joué en fin de file
  *   clearHistory           → effacer l'historique
- *   delete                 → supprimer la soirée
  *   access                 → code régie et appareils autorisés
  *   joinPass               → passe à usage unique pour ajouter un appareil (QR, 10 min)
  *   revokeDevice { id }    → retirer un appareil
@@ -389,8 +388,8 @@ async function POST_(req, { params }) {
         if (!res.error && t.participant_id === AUTO_PID) await topUpBlind(s);
         break;
       }
-      case "reset":
-        res = await tracks().delete().eq("session_id", s.id).in("status", ["queued", "playing"]);
+      case "clearQueue":
+        res = await tracks().delete().eq("session_id", s.id).eq("status", "queued");
         ev = { kind: "reset" };
         break;
       case "theme":
@@ -539,10 +538,6 @@ async function POST_(req, { params }) {
         ev = { kind: "setting", data: { photos: body.on !== undefined ? (body.on ? "affichées" : "coupées") : body.album === null ? "aucun" : body.album !== undefined ? String(body.album).slice(0, 12) : body.video === false ? "son seul" : "vidéo" } }; live = "session";
         break;
       }
-      case "delete":
-        res = await sb.from("jukebox_sessions").delete().eq("id", s.id);
-        live = "session"; // journal supprimé avec la soirée
-        break;
       case "log": { // incident signalé par un lecteur (régie ou télé avec le son)
         const kinds = ["player_error", "stuck", "duplicate_tab", "autoplay_blocked", "retry_next", "false_end"];
         if (!kinds.includes(body.kind)) return Response.json({ error: "Requête invalide." }, { status: 400 });

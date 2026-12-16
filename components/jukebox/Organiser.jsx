@@ -16,11 +16,10 @@
 import { ClosingBanner, ClosedMessage, missingFrom } from "./ClosingNotice";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { QRCodeSVG } from "qrcode.react";
 import { Play } from "lucide-react";
 import { usePlayerEngine } from "./usePlayerEngine";
-import { setAdminToken, authHeaders, rememberParty, forgetParty, formatCode, setScreen } from "./storage";
+import { setAdminToken, authHeaders, rememberParty, formatCode, setScreen } from "./storage";
 import { useLive } from "./useLive";
 import { useVeille, partyStamp, VeilleOverlay } from "./useVeille";
 import { useAdminActions } from "./optimistic";
@@ -55,7 +54,6 @@ function useDevice() {
 }
 
 export default function Organiser({ code }) {
-  const router = useRouter();
   const device = useDevice();
   const [data, setData] = useState(null);
   const [missing, setMissing] = useState(false);
@@ -321,7 +319,7 @@ export default function Organiser({ code }) {
   const queueTab = (
     <div className="space-y-4">
       <AddTrack code={code} queue={queue} now={now} onAdded={refresh} catalogOnly={session.features?.search === false} />
-      <QueueList code={code} queue={queue} act={act} playNow={playNow} onFixVideo={setReporting} catalogOnly={session.features?.search === false} />
+      <QueueList code={code} clearable={!session.blindSettings?.on} queue={queue} act={act} playNow={playNow} onFixVideo={setReporting} catalogOnly={session.features?.search === false} />
       {session.features.history && (
         <button onClick={() => setHistoryOpen(true)} className="w-full font-bold bg-white/10 hover:bg-white/20 rounded-full py-2.5 text-sm">🕘 Historique</button>
       )}
@@ -330,15 +328,6 @@ export default function Organiser({ code }) {
   const settingsTab = (
     <div className="space-y-4 text-sm">
       <section className="bg-white/5 rounded-2xl p-4 space-y-3"><Settings session={session} act={act} /></section>
-      {/* zone « danger » : rien à voir avec les invités, d'où sa place ici (et plus dans 📣 Inviter) */}
-      <section className="border border-red-500/30 rounded-2xl p-4 space-y-2">
-        <p className="text-xs font-bold uppercase tracking-wider text-red-300/80">⚠️ Attention</p>
-        <button onClick={() => confirm("Vider la file et arrêter le titre en cours ?") && act("reset")} className="w-full font-bold bg-white/10 hover:bg-white/20 rounded-full py-2">🧹 Vider la file</button>
-        <button onClick={async () => {
-          if (!confirm("Supprimer définitivement ce jukebox ?\n\nLa file, l'historique et les réglages seront perdus.")) return;
-          if (await act("delete")) { forgetParty(code); router.push("/jukebox"); }
-        }} className="w-full font-bold text-red-300 border border-red-500/40 hover:bg-red-500/15 rounded-full py-2">🗑️ Supprimer le jukebox</button>
-      </section>
     </div>
   );
   const blindTab = session.blindSettings && <BlindPanel settings={session.blindSettings} blind={data.blind} now={now} act={act} controls={controls} />;
