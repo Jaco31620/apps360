@@ -17,7 +17,7 @@ export default function AmiInvisiblePrivacy() {
 
         <H>Ce qui est enregistré</H>
         <ul className="list-disc pl-5 space-y-1">
-          <li><b>L'organisateur</b> : son adresse e-mail (pour se connecter, sans mot de passe) et, s'il l'indique, le prénom affiché aux participants.</li>
+          <li><b>L'organisateur</b> : son adresse e-mail (pour se connecter, sans mot de passe) et, s'il l'indique, le prénom affiché aux participants. S'il participe, ils servent aussi à l'ajouter à la liste des participants.</li>
           <li><b>Les participants</b> : prénom, nom et adresse e-mail, saisis par l'organisateur. Ils sont gardés dans son carnet pour ses prochains tirages.</li>
           <li><b>Le tirage</b> : qui offre à qui, la date, le lieu et le budget s'ils sont indiqués, le message, et le suivi « envoyé » / « ouvert » de chaque lien (avec la date de première ouverture).</li>
           <li><b>Les listes de souhaits</b>, si l'organisateur les a activées : ce que chaque participant y écrit.</li>

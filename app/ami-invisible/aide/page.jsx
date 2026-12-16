@@ -96,14 +96,15 @@ export default function AmiInvisibleHelp() {
               <List>
                 <li><B>Nom du tirage</B> : le nom de votre échange de cadeaux, par exemple « Noël en famille 2026 » ou « Cadeaux du bureau ».</li>
                 <li><B>Votre prénom</B> : il apparaît dans les messages (« le tirage organisé par Sophie »).</li>
-                <li><B>Participez-vous ?</B> « Oui » si vous offrez et recevez un cadeau vous aussi ; « Non » si vous organisez seulement.</li>
+                <li><B>Participez-vous ?</B> « Oui » si vous offrez et recevez un cadeau vous aussi ; « Non » si vous organisez seulement. Avec « Oui », vous êtes ajouté automatiquement à la liste des participants.</li>
                 <li><B>Tutoiement ou vouvoiement</B> : la façon dont les messages s'adressent aux participants.</li>
                 <li><B>Date, lieu, budget</B> de l'échange : facultatifs, ils sont rappelés aux participants.</li>
                 <li><B>Liste de souhaits</B> : si vous l'activez, chaque participant peut noter ses idées de cadeaux pour aider la personne qui lui offre.</li>
               </List>
             </Step>
             <Step n={2} title="Participants">
-              <p>Pour chacun : le <B>prénom</B> et l'<B>adresse e-mail</B> (obligatoires), le nom si vous voulez. Si vous participez, ajoutez-vous aussi.</p>
+              <p>Pour chacun : le <B>prénom</B> et l'<B>adresse e-mail</B> (obligatoires), le nom si vous voulez.</p>
+              <p>Si vous participez, <B>vous êtes déjà dans la liste</B>, en première ligne avec la mention « Vous », avec le prénom de l'étape Infos et l'adresse de votre compte. Cliquez sur <B>Modifier</B> pour ajouter votre nom ou recevoir votre lien à une autre adresse.</p>
               <p>Trois façons de les ajouter : un par un ; en <B>collant une liste</B> toute prête ; ou depuis votre <B>carnet</B>, qui garde les personnes de vos tirages précédents pour ne pas les ressaisir.</p>
             </Step>
             <Step n={3} title="Exclusions (facultatif)">
@@ -182,7 +183,7 @@ export default function AmiInvisibleHelp() {
             <p>Oui, à tout moment, dans le tirage. Les participants voient la nouvelle version en rouvrant leur lien.</p>
           </Faq>
           <Faq q="Je participe : comment savoir à qui j'offre ?">
-            <p>Comme tout le monde : avec votre propre lien, reçu par e-mail. Pensez à vous ajouter à la liste des participants, avec votre adresse.</p>
+            <p>Comme tout le monde : avec votre propre lien, reçu par e-mail. Il est envoyé à l'adresse indiquée sur votre ligne « Vous », à l'étape Participants.</p>
           </Faq>
           <Faq q="« Impossible de trouver une combinaison valide »">
             <p>Il y a trop d'exclusions pour le nombre de participants : le tirage au sort ne trouve aucune solution qui les respecte toutes. Retirez une exclusion, ou décochez un ancien tirage, à l'étape Exclusions.</p>

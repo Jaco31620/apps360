@@ -21,6 +21,7 @@ import ShareActions from "@/components/jukebox/ShareActions";
 import AppIcon from "@/components/AppIcon";
 import {
   LIMITS, TONE_LABELS, defaultTemplate, isDefaultTemplate, fillMessage, SECRET, parseList, isEmail, fmtDay, drawProblem,
+  addMe, findMe, removeMe, cleanExclusions,
   MAIL_VARS, DEFAULT_SUBJECT, defaultMailText, mailSubjectOf, mailTextOf, buildLinkMail, relayMessage,
 } from "@/lib/amiInvisible";
 
@@ -64,7 +65,7 @@ export default function Organizer() {
     <Shell user={user} signOut={signOut}>
       {err && <Alert>{err}</Alert>}
       {openId
-        ? <Editor id={openId} carnet={data?.carnet || []} history={data?.tirages || []}
+        ? <Editor id={openId} email={user.email || ""} carnet={data?.carnet || []} history={data?.tirages || []}
             setCarnet={(carnet) => setData((d) => ({ ...d, carnet }))}
             onBack={() => { setOpenId(null); load(); }} />
         : <Home data={data} onOpen={setOpenId} reload={load} setErr={setErr} />}
@@ -235,7 +236,7 @@ function Modal({ title, onClose, children, wide = false }) {
 // ── Un tirage ────────────────────────────────────────────────────
 const STEPS = ["Infos", "Participants", "Exclusions", "Messages", "Tirage"];
 
-function Editor({ id, carnet, setCarnet, history, onBack }) {
+function Editor({ id, email, carnet, setCarnet, history, onBack }) {
   const [t, setT] = useState(null);
   const [err, setErr] = useState("");
   const [step, setStep] = useState(0);
@@ -285,14 +286,14 @@ function Editor({ id, carnet, setCarnet, history, onBack }) {
       </div>
       {err && <Alert>{err}</Alert>}
       {t.status === "draft"
-        ? <Draft t={t} change={change} flush={flush} step={step} setStep={setStep} carnet={carnet} setCarnet={setCarnet} history={history} setErr={setErr}
+        ? <Draft t={t} email={email} change={change} flush={flush} step={step} setStep={setStep} carnet={carnet} setCarnet={setCarnet} history={history} setErr={setErr}
             onDrawn={(tirage, c) => { setT(tirage); if (c) setCarnet(c); }} />
         : <Drawn t={t} setT={setT} setErr={setErr} />}
     </div>
   );
 }
 
-function Draft({ t, change, flush, step, setStep, carnet, setCarnet, history, setErr, onDrawn }) {
+function Draft({ t, email, change, flush, step, setStep, carnet, setCarnet, history, setErr, onDrawn }) {
   return (
     <>
       <div className="flex bg-white rounded-2xl shadow-sm overflow-hidden">
@@ -303,11 +304,11 @@ function Draft({ t, change, flush, step, setStep, carnet, setCarnet, history, se
           </button>
         ))}
       </div>
-      {step === 0 && <StepEvent t={t} change={change} />}
-      {step === 1 && <StepPeople t={t} change={change} carnet={carnet} />}
+      {step === 0 && <StepEvent t={t} email={email} change={change} />}
+      {step === 1 && <StepPeople t={t} email={email} change={change} carnet={carnet} />}
       {step === 2 && <StepExclusions t={t} change={change} history={history} />}
       {step === 3 && <StepMessage t={t} change={change} />}
-      {step === 4 && <StepDraw t={t} flush={flush} setErr={setErr} onDrawn={onDrawn} setStep={setStep} />}
+      {step === 4 && <StepDraw t={t} email={email} change={change} flush={flush} setErr={setErr} onDrawn={onDrawn} setStep={setStep} />}
       {step < 4 && (
         <div className="flex justify-between">
           {step > 0 ? <button onClick={() => setStep(step - 1)} className={`px-5 py-2 text-sm ${btnLine}`}>← Précédent</button> : <span />}
@@ -318,8 +319,33 @@ function Draft({ t, change, flush, step, setStep, carnet, setCarnet, history, se
   );
 }
 
+// L'organisateur entre dans la liste ou en sort : le choix « Participez-vous ? »
+// et la liste des participants restent toujours d'accord.
+const joinFields = (t, email) => ({
+  options: { ...t.options, organizerPlays: true },
+  draft: addMe(t.draft, { email, name: t.options.organizerName }),
+});
+const leaveFields = (t, email) => {
+  const draft = removeMe(t.draft, email);
+  return { options: { ...t.options, organizerPlays: false }, draft, exclusions: cleanExclusions(t.exclusions, draft.map((p) => p.key)) };
+};
+
+// Vous participez mais n'êtes pas dans la liste (ancien brouillon, tirage repris)
+function MissingMe({ t, email, change, hint }) {
+  const full = t.draft.length >= LIMITS.participants;
+  return (
+    <div className="bg-amber-50 border-2 border-amber-200 rounded-2xl p-4 space-y-2">
+      <p className="text-sm font-bold text-amber-900">Vous participez, mais vous n'êtes pas dans la liste.</p>
+      {hint && <p className="text-xs text-amber-800">{hint}</p>}
+      {full
+        ? <p className="text-xs text-amber-800">La liste est complète ({LIMITS.participants} participants) : retirez quelqu'un pour vous ajouter.</p>
+        : <button onClick={() => change(joinFields(t, email))} className={`px-5 py-2 text-sm ${btn}`}>M'ajouter</button>}
+    </div>
+  );
+}
+
 // 1. Le tirage
-function StepEvent({ t, change }) {
+function StepEvent({ t, email, change }) {
   const o = t.options;
   const setO = (patch) => {
     const options = { ...o, ...patch };
@@ -328,19 +354,26 @@ function StepEvent({ t, change }) {
     if (patch.tone && patch.tone !== o.tone && isDefaultTemplate(t.template)) fields.template = defaultTemplate(patch.tone);
     change(fields);
   };
+  // votre ligne dans la liste suit ce prénom, tant que vous n'y avez pas mis autre chose
+  const setName = (organizerName) => {
+    const fields = { options: { ...o, organizerName } };
+    const me = o.organizerPlays && findMe(t.draft, email);
+    if (me && (!me.prenom || me.prenom === o.organizerName)) fields.draft = t.draft.map((p) => (p === me ? { ...p, prenom: organizerName } : p));
+    change(fields);
+  };
   return (
     <Card>
       <Field label="Nom du tirage *">
         <input className={input} value={t.name} maxLength={LIMITS.field} onChange={(e) => change({ name: e.target.value })} placeholder="Ex : Noël famille 2026" />
       </Field>
       <Field label="Votre prénom, affiché aux participants" hint="« Le tirage organisé par … a eu lieu ! »">
-        <input className={input} value={o.organizerName} maxLength={LIMITS.field} onChange={(e) => setO({ organizerName: e.target.value })} placeholder="Ex : Sophie" />
+        <input className={input} value={o.organizerName} maxLength={LIMITS.field} onChange={(e) => setName(e.target.value)} placeholder="Ex : Sophie" />
       </Field>
       <div className="space-y-2">
         <p className="text-xs text-gray-500 font-semibold">Participez-vous au tirage ?</p>
-        <Choice checked={o.organizerPlays} onChange={() => setO({ organizerPlays: true })} title="Oui, je participe"
-          desc="Ajoutez-vous à la liste des participants. Le résultat ne vous est pas affiché : vous jouez comme tout le monde." />
-        <Choice checked={!o.organizerPlays} onChange={() => setO({ organizerPlays: false })} title="Non, j'organise seulement"
+        <Choice checked={o.organizerPlays} onChange={() => change(joinFields(t, email))} title="Oui, je participe"
+          desc="Vous êtes ajouté automatiquement à la liste des participants. Le résultat ne vous est pas affiché : vous jouez comme tout le monde." />
+        <Choice checked={!o.organizerPlays} onChange={() => change(leaveFields(t, email))} title="Non, j'organise seulement"
           desc="Vous pourrez voir qui offre à qui (chaque affichage est enregistré)." />
       </div>
       <div className="space-y-2">
@@ -368,12 +401,14 @@ function StepEvent({ t, change }) {
 }
 
 // 2. Participants
-function StepPeople({ t, change, carnet }) {
+function StepPeople({ t, email, change, carnet }) {
   const [form, setForm] = useState({ prenom: "", nom: "", email: "" });
   const [editKey, setEditKey] = useState(null);
   const [formErr, setFormErr] = useState("");
-  const [modal, setModal] = useState(null); // "carnet" | "paste"
-  const people = t.draft;
+  const [modal, setModal] = useState(null); // "carnet" | "paste" | "leave"
+  const plays = t.options.organizerPlays;
+  const me = plays ? findMe(t.draft, email) : null;
+  const people = me ? [me, ...t.draft.filter((p) => p !== me)] : t.draft;
   const emails = new Set(people.map((p) => p.email.toLowerCase()));
 
   const setPeople = (draft) => change({ draft });
@@ -383,9 +418,15 @@ function StepPeople({ t, change, carnet }) {
     if (!isEmail(p.email)) return setFormErr("E-mail valide requis.");
     if (people.some((x) => x.email === p.email && x.key !== editKey)) return setFormErr("Cette adresse est déjà dans la liste.");
     if (!editKey && people.length >= LIMITS.participants) return setFormErr(`${LIMITS.participants} participants au maximum.`);
-    setPeople(editKey ? people.map((x) => (x.key === editKey ? { ...x, ...p } : x)) : [...people, { key: newKey(), ...p }]);
-    setForm({ prenom: "", nom: "", email: "" }); setEditKey(null); setFormErr("");
+    if (editKey) {
+      const mine = me?.key === editKey;
+      const fields = { draft: people.map((x) => (x.key === editKey ? { ...x, ...p, ...(mine ? { me: true } : {}) } : x)) };
+      if (mine && !t.options.organizerName.trim()) fields.options = { ...t.options, organizerName: p.prenom };
+      change(fields);
+    } else setPeople([...people, { key: newKey(), ...p }]);
+    resetForm();
   };
+  const resetForm = () => { setForm({ prenom: "", nom: "", email: "" }); setEditKey(null); setFormErr(""); };
   const add = (list) => {
     const seen = new Set(emails);
     const fresh = list.filter((p) => { const e = p.email.toLowerCase(); if (seen.has(e)) return false; seen.add(e); return true; });
@@ -394,6 +435,8 @@ function StepPeople({ t, change, carnet }) {
 
   return (
     <>
+      {plays && !me && <MissingMe t={t} email={email} change={change}
+        hint={people.length > 0 && "Déjà dans la liste avec une autre adresse ? Cliquez sur « C'est moi » à côté de votre nom."} />}
       <Card>
         <div className="flex flex-wrap justify-between items-center gap-2">
           <h2 className="font-bold text-gray-800">{editKey ? "Modifier" : "Ajouter un participant"}</h2>
@@ -412,9 +455,8 @@ function StepPeople({ t, change, carnet }) {
         {formErr && <p className="text-red-500 text-xs">{formErr}</p>}
         <div className="flex gap-2">
           <button onClick={save} className={`px-5 py-2 text-sm ${btn}`}>{editKey ? "Mettre à jour" : "Ajouter"}</button>
-          {editKey && <button onClick={() => { setEditKey(null); setForm({ prenom: "", nom: "", email: "" }); setFormErr(""); }} className={`px-5 py-2 text-sm ${btnLine}`}>Annuler</button>}
+          {editKey && <button onClick={resetForm} className={`px-5 py-2 text-sm ${btnLine}`}>Annuler</button>}
         </div>
-        {t.options.organizerPlays && <p className="text-xs text-gray-400">Vous participez : pensez à vous ajouter à la liste.</p>}
       </Card>
       <Card>
         <h2 className="font-bold text-gray-800">Participants ({people.length})</h2>
@@ -423,18 +465,31 @@ function StepPeople({ t, change, carnet }) {
             {people.map((p) => (
               <div key={p.key} className="flex items-center justify-between py-2 gap-2">
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold">{p.prenom} {p.nom}</p>
+                  <p className="text-sm font-semibold">
+                    {p.prenom || p !== me ? `${p.prenom} ${p.nom} ` : <span className="text-red-500">Votre prénom est à compléter </span>}
+                    {p === me && <span className="inline-block px-2 py-0.5 rounded-full text-[11px] font-bold bg-red-50 text-red-600">Vous</span>}
+                  </p>
                   <p className={`text-xs truncate ${isEmail(p.email) ? "text-gray-400" : "text-red-500"}`}>{p.email || "e-mail manquant"}</p>
                 </div>
                 <div className="flex gap-3 shrink-0">
+                  {plays && !me && <button onClick={() => setPeople(addMe(people.map((x) => (x === p ? { ...x, me: true } : x))))} className="text-xs text-red-600 font-bold hover:underline">C'est moi</button>}
                   <button onClick={() => { setForm({ prenom: p.prenom, nom: p.nom, email: p.email }); setEditKey(p.key); }} className="text-xs text-blue-600 hover:underline">Modifier</button>
-                  <button onClick={() => change({ draft: people.filter((x) => x.key !== p.key), exclusions: t.exclusions.filter((e) => e.from !== p.key && e.to !== p.key) })} className="text-xs text-red-500 hover:underline">Retirer</button>
+                  <button onClick={() => p === me ? setModal("leave") : change({ draft: people.filter((x) => x.key !== p.key), exclusions: t.exclusions.filter((e) => e.from !== p.key && e.to !== p.key) })} className="text-xs text-red-500 hover:underline">Retirer</button>
                 </div>
               </div>
             ))}
           </div>
         )}
       </Card>
+      {modal === "leave" && (
+        <Modal title="Vous ne participez plus au tirage ?" onClose={() => setModal(null)}>
+          <p className="text-sm text-gray-600">Vous serez retiré de la liste et vous organiserez seulement : vous pourrez voir qui offre à qui.</p>
+          <div className="flex gap-2">
+            <button onClick={() => { if (editKey === me?.key) resetForm(); change(leaveFields(t, email)); setModal(null); }} className={`flex-1 py-2.5 text-sm ${btn}`}>Je ne participe plus</button>
+            <button onClick={() => setModal(null)} className={`flex-1 py-2.5 text-sm ${btnLine}`}>Annuler</button>
+          </div>
+        </Modal>
+      )}
       {modal === "paste" && <PasteModal onAdd={(l) => { add(l); setModal(null); }} onClose={() => setModal(null)} />}
       {modal === "carnet" && <CarnetModal carnet={carnet} taken={emails} onAdd={(l) => { add(l); setModal(null); }} onClose={() => setModal(null)} />}
     </>
@@ -493,7 +548,7 @@ function StepExclusions({ t, change, history }) {
   const [both, setBoth] = useState(true);
   const [msg, setMsg] = useState("");
   const people = t.draft;
-  const name = (k) => { const p = people.find((x) => x.key === k); return p ? `${p.prenom} ${p.nom}`.trim() : "?"; };
+  const name = (k) => { const p = people.find((x) => x.key === k); return p ? `${p.prenom || (p.me ? "Vous" : "")} ${p.nom}`.trim() : "?"; };
   const past = history.filter((h) => h.status === "drawn" && h.id !== t.id);
 
   const add = () => {
@@ -515,12 +570,12 @@ function StepExclusions({ t, change, history }) {
         <div className="space-y-2">
           <select className={input} value={from} onChange={(e) => setFrom(e.target.value)}>
             <option value="">Personne A</option>
-            {people.map((p) => <option key={p.key} value={p.key}>{p.prenom} {p.nom}</option>)}
+            {people.map((p) => <option key={p.key} value={p.key}>{p.prenom || (p.me ? "Vous" : "")} {p.nom}</option>)}
           </select>
           <p className="text-xs text-gray-500 font-semibold text-center">ne peut pas offrir à</p>
           <select className={input} value={to} onChange={(e) => setTo(e.target.value)}>
             <option value="">Personne B</option>
-            {people.map((p) => <option key={p.key} value={p.key}>{p.prenom} {p.nom}</option>)}
+            {people.map((p) => <option key={p.key} value={p.key}>{p.prenom || (p.me ? "Vous" : "")} {p.nom}</option>)}
           </select>
           <label className="flex items-center gap-2 text-sm text-gray-700">
             <input type="checkbox" checked={both} onChange={(e) => setBoth(e.target.checked)} className="w-4 h-4 accent-red-500" />
@@ -663,10 +718,11 @@ function MailModal({ t, toSend, busy, onSave, onSend, onClose }) {
 }
 
 // 5. Tirage
-function StepDraw({ t, flush, setErr, onDrawn, setStep }) {
+function StepDraw({ t, email, change, flush, setErr, onDrawn, setStep }) {
   const [busy, setBusy] = useState(false);
   const problem = drawProblem(t.name, t.draft);
   const o = t.options;
+  const missing = o.organizerPlays && !findMe(t.draft, email);
   const draw = async () => {
     setBusy(true); setErr("");
     try {
@@ -695,8 +751,10 @@ function StepDraw({ t, flush, setErr, onDrawn, setStep }) {
           </button>
         ))}
       </div>
+      {missing && <MissingMe t={t} email={email} change={change}
+        hint={t.draft.length > 0 && "Déjà dans la liste avec une autre adresse ? Indiquez votre ligne à l'étape Participants."} />}
       {problem && <p className="text-sm text-red-600">{problem}</p>}
-      <button onClick={draw} disabled={busy || !!problem} className={`w-full py-4 text-lg ${btn}`}>{busy ? "⏳ Tirage…" : "🎲 Effectuer le tirage"}</button>
+      <button onClick={draw} disabled={busy || !!problem || missing} className={`w-full py-4 text-lg ${btn}`}>{busy ? "⏳ Tirage…" : "🎲 Effectuer le tirage"}</button>
       <p className="text-xs text-gray-400 text-center">Rien n'est envoyé à ce stade : vous enverrez les liens à l'étape suivante.</p>
     </Card>
   );

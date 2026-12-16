@@ -2,7 +2,7 @@
 import { describe, it, expect } from "vitest";
 import {
   drawPairs, bannedEdges, parseList, cleanPerson, cleanCarnet, cleanExclusions, cleanOptions, fillMessage,
-  drawProblem, defaultTemplate, isDefaultTemplate, texts, identityOf,
+  drawProblem, addMe, findMe, removeMe, cleanDraft, defaultTemplate, isDefaultTemplate, texts, identityOf,
 } from "@/lib/amiInvisible";
 
 const people = (n) => Array.from({ length: n }, (_, i) => ({ key: `k${i}`, prenom: `P${i}`, nom: "X", email: `p${i}@ex.fr` }));
@@ -77,6 +77,35 @@ describe("données", () => {
     expect(drawProblem("N", people(1))).toMatch(/2 participants/);
     expect(drawProblem("N", [...people(2), { key: "z", prenom: "Z", email: "p0@ex.fr" }])).toMatch(/deux fois/);
     expect(drawProblem("N", people(3))).toBe(null);
+  });
+});
+
+describe("l'organisateur dans la liste", () => {
+  const me = { email: "Moi@ex.fr", name: "Sophie" };
+  it("ajouté en tête, une seule fois", () => {
+    const d = addMe(people(2), me);
+    expect(d).toHaveLength(3);
+    expect(d[0]).toMatchObject({ prenom: "Sophie", email: "moi@ex.fr", me: true });
+    expect(addMe(d, me)).toEqual(d);
+  });
+  it("déjà saisi à la main : reconnu par son adresse, sa ligne est gardée", () => {
+    const d = addMe(people(3), { email: "P2@ex.fr", name: "Autre" });
+    expect(d).toHaveLength(3);
+    expect(d[0]).toEqual({ ...people(3)[2], me: true });
+  });
+  it("garde sa marque avec une autre adresse et après enregistrement", () => {
+    const d = cleanDraft(addMe(people(2), me).map((p) => (p.me ? { ...p, email: "autre@ex.fr" } : p)));
+    expect(findMe(d, me.email)).toMatchObject({ email: "autre@ex.fr", me: true });
+    expect(cleanDraft([{ ...people(1)[0], me: true }, { ...people(2)[1], me: true }]).filter((p) => p.me)).toHaveLength(1);
+  });
+  it("retiré ; personne d'autre n'est touché", () => {
+    expect(removeMe(addMe(people(2), me), me.email)).toEqual(people(2));
+    expect(findMe(people(2), me.email)).toBe(null);
+    expect(findMe([{ key: "a", prenom: "A", email: "" }], "")).toBe(null);
+  });
+  it("liste pleine : personne n'est évincé ; prénom manquant signalé", () => {
+    expect(addMe(people(100), me)).toEqual(people(100));
+    expect(drawProblem("N", addMe(people(2), { email: "moi@ex.fr" }))).toMatch(/Votre prénom/);
   });
 });
 

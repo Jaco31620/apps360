@@ -16,7 +16,7 @@
  *  - carnet { carnet }
  */
 import {
-  LIMITS, cleanCarnet, cleanDraft, cleanExclusions, cleanOptions, cleanTemplate, defaultTemplate, drawProblem, cleanPerson, isEmail,
+  LIMITS, addMe, findMe, cleanCarnet, cleanDraft, cleanExclusions, cleanOptions, cleanTemplate, defaultTemplate, drawProblem, cleanPerson, isEmail,
 } from "@/lib/amiInvisible";
 import {
   userOf, touchOrganizer, saveCarnet, getTirage, participantsOf, updateTirage, withLog, tirageSummaries, tirageView,
@@ -58,8 +58,12 @@ export async function POST(req) {
       if (from) {
         const parts = from.status === "drawn" ? await participantsOf(from.id) : [];
         const erased = new Set(parts.filter((p) => p.erased_at).map((p) => p.position));
-        const draft = (from.draft || []).filter((_, i) => !erased.has(i));
         const options = { ...cleanOptions(from.options), date: "" };
+        let draft = (from.draft || []).filter((_, i) => !erased.has(i));
+        // ancien tirage : l'organisateur est reconnu par son adresse. S'il ne l'est pas, on ne
+        // l'ajoute pas d'office (il y figure peut-être avec une autre adresse) : l'étape
+        // Participants lui propose « M'ajouter » ou « C'est moi ».
+        if (options.organizerPlays && findMe(draft, user.email)) draft = addMe(draft, { email: user.email });
         fields = {
           name: from.name,
           options,
@@ -70,7 +74,7 @@ export async function POST(req) {
         };
       } else {
         const options = cleanOptions({});
-        fields = { name: "", options, template: defaultTemplate(options.tone), draft: [], exclusions: [], avoid: [] };
+        fields = { name: "", options, template: defaultTemplate(options.tone), draft: addMe([], { email: user.email }), exclusions: [], avoid: [] };
       }
       const t = await createTirage(uid, fields);
       return json({ tirage: tirageView(t) });
@@ -111,6 +115,8 @@ export async function POST(req) {
         const own = String(user.email || "").toLowerCase();
         if (t.options?.organizerPlays === false && own && (t.draft || []).some((p) => p.email === own))
           return json({ error: "Votre adresse e-mail figure parmi les participants : choisissez « Oui, je participe » à l'étape Infos, ou retirez-la." }, 400);
+        if (t.options?.organizerPlays !== false && !findMe(t.draft, own))
+          return json({ error: "Vous participez, mais vous n'êtes pas dans la liste : ajoutez-vous à l'étape Participants." }, 400);
         const r = await drawTirage(t);
         if (r.error) return json({ error: r.error }, 422);
         // les participants rejoignent le carnet de l'organisateur
