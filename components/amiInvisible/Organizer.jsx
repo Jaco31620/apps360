@@ -22,7 +22,7 @@ import AppIcon from "@/components/AppIcon";
 import {
   LIMITS, TONE_LABELS, defaultTemplate, isDefaultTemplate, fillMessage, SECRET, parseList, isEmail, fmtDay, drawProblem,
   addMe, findMe, removeMe, cleanExclusions,
-  MAIL_VARS, DEFAULT_SUBJECT, defaultMailText, mailSubjectOf, mailTextOf, buildLinkMail, relayMessage,
+  MAIL_VARS, defaultSubject, mailSender, groupMessage, defaultMailText, mailSubjectOf, mailTextOf, buildLinkMail, relayMessage,
 } from "@/lib/amiInvisible";
 
 async function call(action, body = {}) {
@@ -665,14 +665,14 @@ function MailEditor({ t, options, people, onChange }) {
   const [text, setText] = useState(mailTextOf(options));
   const sample = people[who] || { prenom: "Sophie", nom: "Martin" };
   const mail = buildLinkMail({ name: t.name || "Mon tirage", options: { ...options, mailSubject: subject, mailText: text } }, sample, PREVIEW_LINK);
-  const custom = subject !== DEFAULT_SUBJECT || text !== defaultMailText(options);
-  const reset = () => { setSubject(DEFAULT_SUBJECT); setText(defaultMailText(options)); onChange({ mailSubject: "", mailText: "" }); };
+  const custom = subject !== defaultSubject(options) || text !== defaultMailText(options);
+  const reset = () => { setSubject(defaultSubject(options)); setText(defaultMailText(options)); onChange({ mailSubject: "", mailText: "" }); };
   return (
     <div className="space-y-3">
-      <Field label="Objet">
+      <Field label="Objet" hint="Objet et texte sobres = plus de chances d'arriver dans la boîte principale : évitez les emojis, les majuscules et les liens.">
         <input className={input} maxLength={LIMITS.mailSubject} value={subject} onChange={(e) => { setSubject(e.target.value); onChange({ mailSubject: e.target.value }); }} />
       </Field>
-      <Field label="Texte" hint="Le bouton vers le lien personnel, les infos de l'échange (date, lieu, budget) et le pied de page (confidentialité, suppression des coordonnées) sont ajoutés automatiquement.">
+      <Field label="Texte" hint="Le lien personnel, les infos de l'échange (date, lieu, budget) et le pied de page (suppression des coordonnées) sont ajoutés automatiquement.">
         <textarea rows={6} maxLength={LIMITS.mailText} className={input} value={text} onChange={(e) => { setText(e.target.value); onChange({ mailText: e.target.value }); }} />
       </Field>
       <p className="text-xs text-gray-500">Variables : {MAIL_VARS.map((v) => <code key={v} className="bg-gray-100 px-1 rounded mr-1">{v}</code>)}</p>
@@ -687,7 +687,7 @@ function MailEditor({ t, options, people, onChange }) {
           </div>
         )}
         <div className="border rounded-2xl overflow-hidden">
-          <p className="bg-gray-50 border-b px-3 py-2 text-xs text-gray-600"><span className="text-gray-400">Objet :</span> <b>{mail.subject}</b></p>
+          <p className="bg-gray-50 border-b px-3 py-2 text-xs text-gray-600"><span className="text-gray-400">De :</span> {mailSender(options)}<br /><span className="text-gray-400">Objet :</span> <b>{mail.subject}</b></p>
           <iframe title="Aperçu de l'e-mail" sandbox="" srcDoc={`<!doctype html><meta charset="utf-8"><body style="margin:0;background:#fff">${mail.html}</body>`} className="w-full h-[440px] bg-white pointer-events-none" />
         </div>
       </div>
@@ -828,6 +828,17 @@ function Drawn({ t, setT, setErr }) {
       </Card>
 
       {info && <Alert tone="green">{info}</Alert>}
+
+      {toSend === 0 && reachable.some((p) => p.sentAt && !p.openedAt) && (
+        <Card>
+          <div>
+            <h2 className="font-bold text-gray-800">📣 Prévenez vos participants</h2>
+            <p className="text-xs text-gray-500">L'e-mail peut être rangé dans « Promotions » ou dans les indésirables. Envoyez ce message à votre groupe : il ne contient aucun lien personnel.</p>
+          </div>
+          <pre className="bg-gray-50 border rounded-xl p-3 text-sm whitespace-pre-wrap break-words font-sans text-gray-700">{groupMessage(t)}</pre>
+          <ShareActions subject={`Ami Invisible : ${t.name}`} message={groupMessage(t)} />
+        </Card>
+      )}
 
       <Card>
         <div className="flex flex-wrap items-center justify-between gap-2">

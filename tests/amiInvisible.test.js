@@ -124,19 +124,33 @@ describe("messages", () => {
   });
 });
 
-import { buildLinkMail, defaultMailText, DEFAULT_SUBJECT, wishlistExpired } from "@/lib/amiInvisible";
+import { buildLinkMail, defaultMailText, defaultSubject, mailSender, groupMessage, wishlistExpired } from "@/lib/amiInvisible";
 
 describe("e-mail personnalisable", () => {
   const t = { name: "Noël 2026", options: cleanOptions({ tone: "vous", organizerName: "Sophie" }) };
   const p = { prenom: "Paul", nom: "D" };
   it("texte par défaut : ton, organisateur, variables", () => {
     const m = buildLinkMail(t, p, "https://x/p/abc");
-    expect(m.subject).toBe("🎁 Ami Invisible : Noël 2026");
+    expect(m.subject).toBe("Paul, votre lien pour le tirage Noël 2026");
     expect(m.text).toContain("Bonjour Paul,");
     expect(m.text).toContain("organisé par Sophie");
     expect(m.text).toContain("Découvrez");
     expect(m.html).toContain("https://x/p/abc?supprimer=1");
-    expect(m.html).toContain("/ami-invisible/confidentialite");
+  });
+  it("sobre : ni image, ni emoji, deux liens au plus", () => {
+    const m = buildLinkMail({ ...t, options: { ...t.options, date: "2026-12-24", place: "Cepet", budget: "20 €" } }, p, "https://x/p/abc");
+    expect(m.html).not.toContain("<img");
+    expect(m.html.match(/<a /g)).toHaveLength(2);
+    expect(m.subject + m.text + m.html).not.toMatch(/\p{Extended_Pictographic}/u);
+  });
+  it("expéditeur : prénom nettoyé", () => {
+    expect(mailSender({ organizerName: "Anne-Sophie" })).toBe("Anne-Sophie via Ami Invisible");
+    expect(mailSender({ organizerName: '"X" <a@b.fr>' })).toBe("X a b fr via Ami Invisible");
+    expect(mailSender({})).toBe("Ami Invisible");
+  });
+  it("message de groupe sans lien", () => {
+    expect(groupMessage(t)).toContain("Noël 2026");
+    expect(groupMessage(t)).not.toContain("http");
   });
   it("texte personnalisé échappé, défaut ramené à vide", () => {
     const o = cleanOptions({ ...t.options, mailSubject: "Coucou {prenom}", mailText: "Salut {prenom} <b>!</b>\n\nÀ {tirage}" });
@@ -145,7 +159,7 @@ describe("e-mail personnalisable", () => {
     expect(m.html).toContain("Salut Paul &lt;b&gt;!&lt;/b&gt;");
     expect(m.html).toContain("À Noël 2026");
     expect(m.html).toContain("https://x/p/abc"); // le lien est toujours là
-    const d = cleanOptions({ ...t.options, mailSubject: DEFAULT_SUBJECT, mailText: defaultMailText(t.options) });
+    const d = cleanOptions({ ...t.options, mailSubject: defaultSubject(t.options), mailText: defaultMailText(t.options) });
     expect(d.mailSubject).toBe("");
     expect(d.mailText).toBe("");
   });

@@ -129,6 +129,7 @@ export default function AmiInvisibleHelp() {
         <Section id="envoyer" icon="📨" title="Envoyer les liens">
           <p>Une fois le tirage au sort fait, cliquez sur <B>Envoyer les liens par e-mail</B>. Vous voyez l'e-mail tel que chacun le recevra ; vous pouvez encore le modifier, puis vous l'envoyez à tous en un clic.</p>
           <p>Chaque e-mail contient <B>un lien personnel</B>, propre à chaque participant. Le résultat n'est jamais écrit dans l'e-mail : il ne s'affiche qu'en cliquant sur le lien.</p>
+          <p>Pensez ensuite à <B>prévenir vos participants</B> : un message prêt à partager sur WhatsApp ou par SMS leur dit où chercher l'e-mail, que certaines messageries rangent à part.</p>
           <p>Avec <B>Envoyer autrement</B>, à côté d'un nom, vous obtenez un message prêt à transmettre par WhatsApp, SMS ou une autre messagerie.</p>
           <Tip>N'ouvrez pas vous-même le lien d'un participant : il affiche à qui il offre. Sa page indique d'ailleurs la date de première ouverture.</Tip>
           <p>Tant qu'aucun lien n'est parti, le bouton <B>Refaire le tirage</B> vous ramène à la préparation, pour ajouter quelqu'un ou changer une exclusion. Le tirage au sort sera refait entièrement : chacun peut tomber sur une autre personne.</p>
@@ -140,7 +141,7 @@ export default function AmiInvisibleHelp() {
             <li><B>Envoyé</B> : l'e-mail est parti ;</li>
             <li><B>Ouvert</B> : la personne a cliqué sur son lien et vu son résultat.</li>
           </List>
-          <p>Quelqu'un n'a rien reçu ? Demandez-lui de regarder dans ses courriers indésirables, puis cliquez sur <B>Renvoyer</B> à côté de son nom.</p>
+          <p>Quelqu'un n'a rien reçu ? Demandez-lui de regarder dans l'onglet « Promotions » (Gmail) et dans ses courriers indésirables, puis cliquez sur <B>Renvoyer</B> à côté de son nom.</p>
           <p>La date, le lieu, le budget et la liste de souhaits restent modifiables après le tirage au sort : les participants voient toujours la dernière version.</p>
           <p>Si vous organisez sans participer, le bouton <B>👀 Voir qui offre à qui</B> affiche le résultat complet. Chaque affichage est enregistré, par souci de transparence.</p>
         </Section>
@@ -171,7 +172,7 @@ export default function AmiInvisibleHelp() {
             <p>Non. Ils cliquent sur le lien reçu par e-mail, c'est tout.</p>
           </Faq>
           <Faq q="Un participant n'a pas reçu l'e-mail, ou l'a effacé">
-            <p>Demandez-lui de regarder dans ses courriers indésirables (l'expéditeur est noreply@apps360.fr), vérifiez son adresse, puis cliquez sur <B>Renvoyer</B> à côté de son nom. Si sa messagerie bloque l'e-mail, utilisez <B>Modifier l'adresse</B> ou <B>Envoyer autrement</B>.</p>
+            <p>Demandez-lui de regarder dans l'onglet « Promotions » (Gmail) et dans ses courriers indésirables (l'expéditeur est noreply@apps360.fr), vérifiez son adresse, puis cliquez sur <B>Renvoyer</B> à côté de son nom. Si sa messagerie bloque l'e-mail, utilisez <B>Modifier l'adresse</B> ou <B>Envoyer autrement</B>.</p>
           </Faq>
           <Faq q="Je me suis trompé d'adresse e-mail">
             <p>Cliquez sur <B>Modifier l'adresse</B> à côté de son nom, même après l'envoi. Si l'e-mail était déjà parti, un nouveau lien est envoyé à la bonne adresse et l'ancien ne fonctionne plus.</p>
