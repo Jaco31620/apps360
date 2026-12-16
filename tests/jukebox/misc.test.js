@@ -2,7 +2,7 @@
 import { describe, it, expect } from "vitest";
 import { normalizeActCode, activationStatus } from "@/lib/jukeboxActivation"; // supabaseAdmin est paresseux : aucun env requis à l'import
 import { fmtDateFr } from "@/lib/dates";
-import { inviteText, activationText, guestText, helpUrl } from "@/lib/jukeboxMessages";
+import { inviteText, activationText, guestText, diffuseText, helpUrl } from "@/lib/jukeboxMessages";
 
 describe("normalizeActCode", () => {
   it("saisie libre → « ABCD-EFGH »", () => {
@@ -62,6 +62,14 @@ describe("fmtDateFr", () => {
 
 describe("messages", () => {
   const origin = "https://apps360.fr";
+  it("photos à l'écran : les invités arrivent sur la page titres + photos ; sinon, aucune mention des photos", () => {
+    const w = { origin, code: "123456", name: "Fête" };
+    expect(guestText({ ...w, photos: true })).toContain("https://apps360.fr/jukebox/123456/accueil\n");
+    expect(guestText({ ...w, photos: true })).toContain("photos");
+    expect(guestText(w)).toContain("https://apps360.fr/jukebox/123456\n");
+    expect(guestText(w) + diffuseText({ ...w, distance: true })).not.toContain("photo");
+    expect(diffuseText({ ...w, distance: true, photos: true })).toContain("photo");
+  });
   it("invitation de l'organisateur", () => {
     const t = inviteText({ origin, code: "123456", name: "Anniv Laure", regieCode: "987654" });
     expect(t).toContain("« Anniv Laure »");

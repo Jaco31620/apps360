@@ -7,13 +7,12 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { Play, Pause, ChevronsRight, ChevronsUp, GripVertical, Search, X, Volume1, Volume2, VolumeX, RefreshCw, ExternalLink, Check, Flag } from "lucide-react";
-import { authHeaders, participantId, getSuperToken } from "./storage";
+import { authHeaders, participantId } from "./storage";
 import { DECADES, decadeLabel } from "@/lib/jukeboxBlind";
 import { MAX_CHOICES, pickModes, FADE_CHOICES, AUTHOR_REVEAL_CHOICES, THEMES, MAX_THEME_TITLE_LEN, MAX_THEME_MESSAGE_LEN, MAX_LOGO_BYTES, maxLabel, formatDuration, playSpan, parseVideoId, REPORT_REASONS } from "@/lib/jukebox";
 import { backdropClose } from "@/lib/backdrop";
 import { NoClipTag, ProposeClip } from "./ProposeClip";
 import { useBackClose } from "./useBackClose";
-import { PhotosSettings } from "./EcranPhotos";
 
 /* Réglages du jukebox, rangés par thème (musique, invités, lecture, affichage). */
 // « 🎞️ Vidéos jouées » : ce que le jukebox va chercher et diffuser pour chaque titre proposé
@@ -25,8 +24,6 @@ const MODE_HELP = {
 /* Seules les fonctions permises par le super-admin apparaissent (session.features) : rien
  * n'annonce à l'organisateur ce qui est coupé, et un groupe vide n'a pas de titre. */
 export function Settings({ session, act }) {
-  const [isSuper, setIsSuper] = useState(false);
-  useEffect(() => { setIsSuper(!!getSuperToken()); }, []);
   const f = session.features || {};
   const modes = (session.modes?.length ?? 2) > 1;
   const music = modes || f.search;
@@ -101,11 +98,11 @@ export function Settings({ session, act }) {
       {f.fairQueue && <Toggle label="⚖️ File équitable" on={session.fairQueue} onClick={() => act("options", { fairQueue: !session.fairQueue })}
         hint={session.fairQueue ? "Les nouveaux titres alternent entre les invités." : "Les titres passent dans l'ordre d'arrivée."} />}
 
-      {(f.screenQueue || f.guestQueue || session.photoAlbums?.length > 0 || f.theme || isSuper) && <Group title="📺 Affichage" />}
-      {f.screenQueue && <Toggle label="File à suivre sur l'écran" on={session.screenQueue} onClick={() => act("options", { screenQueue: !session.screenQueue })} />}
+      {(f.screenQueue || f.guestQueue || f.theme) && <Group title="📺 Affichage" />}
+      {f.screenQueue && <Toggle label="File à suivre sur l'écran" on={session.screenQueue} onClick={() => act("options", { screenQueue: !session.screenQueue })} 
+        hint={session.photos ? "Sans effet tant que les photos sont à l'écran : seul le titre suivant y est indiqué." : null} />}
       {f.guestQueue && <Toggle label="Invités : voir toute la file" on={session.guestQueue} onClick={() => act("options", { guestQueue: !session.guestQueue })}
         hint={session.guestQueue ? null : "Ils ne voient que leurs titres et le nombre de titres avant eux."} />}
-      <PhotosSettings session={session} act={act} />
       {f.theme && session.theme && <ThemeSettings code={session.code} theme={session.theme} act={act} />}
     </>
   );

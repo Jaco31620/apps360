@@ -14,7 +14,7 @@ import { fmtRegieCode } from "../Access";
 import ShareActions from "../ShareActions";
 import { MAX_NAME_LEN } from "@/lib/jukebox";
 import OptionsPanel, { activeSummary } from "./OptionsPanel";
-import { inviteText, guestText, organiserLink } from "@/lib/jukeboxMessages";
+import { inviteText, guestText, guestLink, organiserLink } from "@/lib/jukeboxMessages";
 import { fmtDate, SearchInput, ValiditySelect } from "./shared";
 import { Journal } from "./Journal";
 
@@ -233,8 +233,8 @@ function Access({ s, st, panel, setPanel, email, origin, created, act }) {
       hint: <>Code <b className="font-mono tracking-wider">{s.regieCode ? fmtRegieCode(s.regieCode) : "—"}</b> <button onClick={newCode} className="underline">{s.regieCode ? "changer" : "créer"}</button>{(s.devices || []).length === 0 && <span className="text-amber-700"> · ⚠️ lien jamais ouvert</span>}</>,
       cells: <><Link href={`/jukebox/${s.code}/organiser`} className={cell}>Ouvrir</Link><Copy label="Copier le lien" text={async () => { const c = await regie(); return c && organiserLink(origin, s.code, c); }} />{send("orga")}</> },
     { kind: "guests", icon: "📱", title: "Invités",
-      hint: <>Proposent leurs titres · code <b className="font-mono tracking-wider">{formatCode(s.code)}</b></>,
-      cells: <>{open(`/jukebox/${s.code}`)}<Copy label="Copier le lien" text={() => base} />{send("guests")}<Link href={`/jukebox/${s.code}/affiche`} target="_blank" className={cell} title="Affiche à imprimer, avec le QR code">Affiche ↗</Link></> },
+      hint: <>{s.photos?.album ? "Proposent titres et photos" : "Proposent leurs titres"} · code <b className="font-mono tracking-wider">{formatCode(s.code)}</b></>,
+      cells: <>{open(guestLink("", s.code, !!s.photos?.album))}<Copy label="Copier le lien" text={() => guestLink(origin, s.code, !!s.photos?.album)} />{send("guests")}<Link href={`/jukebox/${s.code}/affiche`} target="_blank" className={cell} title="Affiche à imprimer, avec le QR code">Affiche ↗</Link></> },
     { kind: "screen", icon: "📡", title: "Diffuser",
       hint: <>Écran du jukebox : télé, vidéoprojecteur ou à distance (muet ; « 🔊 Écouter ici » si l'écoute à distance est ouverte{s.distance ? " — ouverte" : ""})</>,
       cells: <>{open(`/jukebox/${s.code}/ecran`)}<Copy label="Copier le lien" text={() => `${base}/ecran`} /></> },
@@ -282,7 +282,7 @@ function Send({ s, kind, closed, origin, act, created, to: first }) {
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState("");
   const orga = kind === "orga";
-  const message = orga ? inviteText({ origin, code: s.code, name: s.name, regieCode: s.regieCode }) : guestText({ origin, code: s.code, name: s.name });
+  const message = orga ? inviteText({ origin, code: s.code, name: s.name, regieCode: s.regieCode }) : guestText({ origin, code: s.code, name: s.name, photos: !!s.photos?.album });
   const submit = async (e) => {
     e.preventDefault();
     setSent(""); setBusy(true);

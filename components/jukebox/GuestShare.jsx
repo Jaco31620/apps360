@@ -20,7 +20,7 @@ function useOrigin() {
   return origin;
 }
 
-export default function GuestShare({ code, name, endsAt, onQr }) {
+export default function GuestShare({ code, name, endsAt, onQr, photos }) {
   const [open, setOpen] = useState(false);
   useBackClose(open, () => setOpen(false)); // retour du téléphone : referme le panneau
   const origin = useOrigin();
@@ -33,8 +33,8 @@ export default function GuestShare({ code, name, endsAt, onQr }) {
       {onQr && <button type="button" onClick={onQr} className={`${tile} w-full`}>🔳 Montrer le QR code en grand</button>}
       {open && origin && (
         <div className="bg-white/5 rounded-2xl p-3 space-y-2">
-          <pre className="whitespace-pre-wrap break-words text-xs text-white/80 font-sans">{guestText({ origin, code, name })}</pre>
-          <ShareActions dark subject={`Jukebox « ${name} »`} message={guestText({ origin, code, name })} />
+          <pre className="whitespace-pre-wrap break-words text-xs text-white/80 font-sans">{guestText({ origin, code, name, photos })}</pre>
+          <ShareActions dark subject={`Jukebox « ${name} »`} message={guestText({ origin, code, name, photos })} />
         </div>
       )}
       {endsAt && <p className="text-center text-xs text-white/60">⏳ Jukebox ouvert jusqu'au {new Date(endsAt).toLocaleString("fr-FR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })} · <Link href={`/jukebox?prolonger=${code}`} className="underline">demander une prolongation</Link></p>}
@@ -43,10 +43,10 @@ export default function GuestShare({ code, name, endsAt, onQr }) {
   );
 }
 
-export function DiffuseShare({ code, name, onTv, distance, act }) {
+export function DiffuseShare({ code, name, onTv, distance, act, photos }) {
   const origin = useOrigin();
   const screenUrl = `${origin}/jukebox/${code}/ecran`;
-  const diffuse = diffuseText({ origin, code, name, distance });
+  const diffuse = diffuseText({ origin, code, name, distance, photos });
   return (
     <div className="space-y-3">
       <div className="bg-white/5 rounded-2xl p-3 space-y-3">

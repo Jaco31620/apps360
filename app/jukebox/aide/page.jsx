@@ -151,14 +151,14 @@ export default function JukeboxHelp() {
         </Section>
 
         <Section id="photos" icon="📸" title="Avec les photos Clic-Clac">
-          <p>Un jukebox peut être relié à un ou plusieurs <B>albums photo Clic-Clac</B> (sur demande, c'est apps360 qui les relie). La télé montre alors les photos sur tout l'écran, et le Jukebox se réduit à un bandeau en bas : titre en cours, clip en vignette, QR code.</p>
+          <p>Un jukebox peut être relié à un ou plusieurs <B>albums photo Clic-Clac</B> (sur demande, c'est apps360 qui les relie). La télé montre alors les photos sur tout l'écran, et le Jukebox se réduit à un bandeau en bas : titre en cours, petite vidéo, QR code.</p>
           <ul className="space-y-2 list-disc pl-5">
-            <li><B>Un seul QR code</B> pour les invités : il ouvre une page avec deux boutons, <B>🎵 Proposer un titre</B> et <B>📸 Envoyer une photo</B>. Ensuite, les boutons <B>🎵 Titres · 📸 Photos</B> en haut des pages permettent de passer de l'un à l'autre.</li>
+            <li><B>Un seul QR code</B> pour les invités (écran, affiche, message) quand les photos sont affichées : il ouvre une page avec deux boutons, <B>🎵 Proposer un titre</B> et <B>📸 Envoyer une photo</B>. Ensuite, les boutons <B>🎵 Titres · 📸 Photos</B> en haut des pages permettent de passer de l'un à l'autre.</li>
             <li><B>Vous, organisateur</B> : les boutons <B>🎵 Jukebox · 📸 Clic-Clac</B> en haut de la page Organiser ouvrent l'espace organisateur de l'album (dans un nouvel onglet, la musique continue), sans code à saisir : vos accès d'une app ouvrent l'autre.</li>
             <li><B>Plusieurs albums</B> peuvent être reliés au jukebox (par exemple la cérémonie, puis la soirée) : un seul s'affiche à la fois.</li>
-            <li><B>Afficher ou couper les photos</B> : page Organiser, <B>⚙️ Réglages</B> → <B>📺 Affichage</B> → <B>📸 Photos Clic-Clac sur l'écran</B> (Oui / Non), puis l'album affiché s'il y en a plusieurs.</li>
-            <li><B>Clip en vignette ou son seul</B> : au même endroit.</li>
-            <li>Le diaporama (pêle-mêle, photo seule, vitesse, prénoms…) se règle comme d'habitude avec la <B>télécommande Clic-Clac</B>.</li>
+            <li><B>Afficher ou couper les photos</B> : page Organiser, onglet <B>📡 Diffuser</B> → <B>📸 Photos sur l'écran</B> (Oui / Non), puis l'album affiché s'il y en a plusieurs.</li>
+            <li><B>Vidéo du titre</B> : au même endroit, petite dans un coin ou cachée. La musique continue dans les deux cas.</li>
+            <li>Le diaporama (pêle-mêle, photo seule, vitesse, prénoms…) se règle avec la <B>télécommande Clic-Clac</B> : <B>🎛️ Régler le diaporama</B>, au même endroit.</li>
             <li>Pendant un <B>blind test</B>, l'écran Jukebox habituel revient, sans photos.</li>
           </ul>
         </Section>

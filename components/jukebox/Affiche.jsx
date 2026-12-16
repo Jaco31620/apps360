@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { formatCode } from "./storage";
 import { themeVars } from "@/lib/jukebox";
+import { guestLink } from "@/lib/jukeboxMessages";
 import AppIcon from "@/components/AppIcon";
 
 export default function Affiche({ code }) {
@@ -25,7 +26,8 @@ export default function Affiche({ code }) {
   if (!data || !origin) return <p className="p-10 text-center text-gray-400">Chargement…</p>;
   const { session } = data;
   const theme = session.theme;
-  const url = `${origin}/jukebox/${code}`;
+  const photos = !!session.photos; // album affiché sur l'écran : titres et photos
+  const url = guestLink(origin, code, photos);
   const host = origin.replace(/^https?:\/\//, "");
 
   return (
@@ -38,7 +40,7 @@ export default function Affiche({ code }) {
       <div className="jb-affiche mx-auto bg-white shadow-xl print:shadow-none w-[210mm] min-h-[297mm] print:h-[297mm] overflow-hidden flex flex-col items-center text-center px-[18mm] py-[16mm]">
         {theme?.logo && <img src={`/api/jukebox/${code}/logo?v=${theme.logo}`} alt="" className="h-[22mm] max-w-[80mm] object-contain mb-[6mm]" />}
         <p className={`${(theme?.title || session.name).length > 40 ? "text-[10pt] tracking-[0.12em]" : "text-[13pt] tracking-[0.25em]"} font-bold uppercase text-gray-500 line-clamp-2`}>{theme?.title || session.name}</p>
-        <h1 className="mt-[4mm] text-[38pt] leading-[1.05] font-black text-gray-900">C'est vous qui choisissez la musique&nbsp;! 🎶</h1>
+        <h1 className="mt-[4mm] text-[38pt] leading-[1.05] font-black text-gray-900">{photos ? <>Choisissez la musique, envoyez vos photos&nbsp;!</> : <>C'est vous qui choisissez la musique&nbsp;! 🎶</>}</h1>
         <div className="mt-[10mm] p-[5mm] rounded-[8mm] border-[3mm]" style={{ borderColor: "var(--jb-accent)" }}>
           <QRCodeSVG value={url} size={340} level="M" style={{ width: "95mm", height: "95mm" }} />
         </div>
@@ -46,8 +48,9 @@ export default function Affiche({ code }) {
         <p className="text-[13pt] text-gray-600">ou code <b className="font-mono text-[20pt] tracking-widest text-gray-900">{formatCode(code)}</b> sur {host}/jukebox</p>
         <ol className="mt-[12mm] grid grid-cols-3 gap-[6mm] w-full text-left">
           {[["📷", "Scannez le QR code", "avec l'appareil photo de votre téléphone"],
-            ["✍️", "Votre prénom", "pour que tout le monde sache qui a choisi"],
-            ["🔎", "Cherchez un titre", "et ajoutez-le : il passera bientôt !"]].map(([icon, title, text], i) => (
+            ...(photos
+              ? [["🎵", "Proposez un titre", "cherchez-le et ajoutez-le : il passera bientôt !"], ["📸", "Envoyez une photo", "elle s'affichera sur l'écran"]]
+              : [["✍️", "Votre prénom", "pour que tout le monde sache qui a choisi"], ["🔎", "Cherchez un titre", "et ajoutez-le : il passera bientôt !"]])].map(([icon, title, text], i) => (
             <li key={i} className="rounded-[5mm] p-[5mm]" style={{ background: "var(--jb-soft)" }}>
               <p className="text-[22pt]">{icon}</p>
               <p className="mt-[2mm] text-[13pt] font-black text-gray-900">{i + 1}. {title}</p>

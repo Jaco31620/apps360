@@ -11,6 +11,7 @@ import Link from "next/link";
 import TvLink from "@/components/jukebox/TvLink";
 import { UploadsToggle } from "./AdminApp";
 import RoleNav from "./RoleNav";
+import { clicclacFromJukebox } from "@/components/soireeAccess";
 import { api, adminToken, superToken, storage, joinFromHash, syncPhotos, useWakeLock } from "./client";
 import { photoAt } from "@/lib/clicclac/liveSeq";
 import { LIVE_DEFAULTS, LIVE_SPEEDS, LIVE_ORDERS, LIVE_LAYOUTS, LIVE_TRANSITIONS, LIVE_QR_SIZES, liveSpeedLabel } from "@/lib/clicclac/settings";
@@ -34,8 +35,12 @@ export default function Remote({ code }) {
   useWakeLock();
 
   useEffect(() => {
+    // sans accès : ceux du Jukebox relié à l'album suffisent (comme l'espace organisateur)
+    const viaJukebox = async () => {
+      try { const d = await api(`/${code}`); return await clicclacFromJukebox(code, d.album?.jukebox); } catch (e) { return null; }
+    };
     joinFromHash(code)
-      .then((t) => setToken(t || adminToken(code) || superToken()))
+      .then(async (t) => setToken(t || adminToken(code) || superToken() || await viaJukebox()))
       .catch((e) => { setErr(e.message); setToken(adminToken(code) || superToken()); })
       .finally(() => setReady(true));
   }, [code]);

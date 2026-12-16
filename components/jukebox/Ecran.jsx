@@ -1,7 +1,7 @@
 "use client";
 /*
  * Écran commun avec Clic-Clac (beta du 27/11/2026, version finale le 30/11) : quand le
- * super-admin relie un album à la soirée (Réglages › 📺 Affichage), Jukebox se réduit à un
+ * super-admin relie un album à la soirée (fiche du jukebox ; affiché ou non : Organiser › 📡 Diffuser), Jukebox se réduit à un
  * bandeau en bas (vidéo en vignette ou son seul, titre, QR unique) et l'écran live Clic-Clac
  * est intégré tel quel au-dessus (?embed=1 : son fonctionnement et son pilotage habituels).
  * Le lecteur reste TOUJOURS monté au même endroit de l'arbre : seules ses classes / son style
@@ -352,7 +352,7 @@ export default function Ecran({ code, sound: wantSound, claim = false }) {
   const joinUrl = `${origin}/jukebox/${code}`;
   // QR unique : page d'accueil de la soirée (titres ou photos) ; blind test : directement le jeu
   const hubUrl = `${origin}/jukebox/${code}/accueil`;
-  // photos pas affichées à l'écran (aucun album, ou « Photos Clic-Clac sur l'écran : Non ») : ni QR vers
+  // photos pas affichées à l'écran (aucun album, ou « Photos sur l'écran : Non ») : ni QR vers
   // la page d'accueil titres + photos, ni mention des photos — directement la page pour proposer un titre
   const qrUrl = blind?.on || !linked ? joinUrl : hubUrl;
   const showQueue = session.screenQueue;

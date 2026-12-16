@@ -32,6 +32,8 @@ import GuestShare, { DiffuseShare } from "./GuestShare";
 import { JoinForm, AccessPanel, useJoinPass } from "./Access";
 import RoleNav from "./RoleNav";
 import SoireeSwitch from "@/components/SoireeSwitch";
+import { PhotosPanel } from "./EcranPhotos";
+import { guestLink } from "@/lib/jukeboxMessages";
 import { jukeboxFromClicclac } from "@/components/soireeAccess";
 import { useBackClose } from "./useBackClose";
 import { useScreenList, SCREEN_ICONS } from "./screens";
@@ -160,7 +162,8 @@ export default function Organiser({ code }) {
 
   const { session, now, queue, playback: pb } = data;
   const open = session.status === "open";
-  const joinUrl = `${origin}/jukebox/${code}`;
+  // photos affichées : page « un titre ou une photo », comme le QR de l'écran ; blind test : directement le jeu
+  const joinUrl = guestLink(origin, code, !!data.session.photos && !data.blind?.on);
 
   // lecteur à distance (télé, autre ordinateur) : état envoyé à chaque changement, signe de vie toutes les 15 à 30 s
   const live = pb && now && pb.id === now.id;
@@ -333,7 +336,7 @@ export default function Organiser({ code }) {
   const blindTab = session.blindSettings && <BlindPanel settings={session.blindSettings} blind={data.blind} now={now} act={act} controls={controls} />;
   const inviteTab = (
     <div className="space-y-4 text-sm">
-      <GuestShare code={code} name={session.name} endsAt={session.endsAt} onQr={() => setBigQr(true)} />
+      <GuestShare code={code} name={session.name} endsAt={session.endsAt} onQr={() => setBigQr(true)} photos={!!session.photos} />
       <AccessPanel code={code} name={session.name} />
     </div>
   );
@@ -346,7 +349,8 @@ export default function Organiser({ code }) {
           <p className="text-white/60 mt-1">Aucun écran ouvert pour l'instant. Ouvrez le lien ci-dessous sur une télé, un ordinateur… : il apparaîtra ici, et « 🔊 Le son ici » lui fera jouer la musique.</p>
         </div>
       )}
-      <DiffuseShare code={code} name={session.name} onTv={() => setTvOpen(true)} distance={session.distance} act={session.features?.distance ? act : null} />
+      <PhotosPanel session={session} act={act} blindOn={!!data.blind?.on} />
+      <DiffuseShare photos={!!session.photos} code={code} name={session.name} onTv={() => setTvOpen(true)} distance={session.distance} act={session.features?.distance ? act : null} />
     </div>
   );
   const tabContent = { queue: queueTab, settings: settingsTab, blind: blindTab, invite: inviteTab, diffuse: diffuseTab }[shown];
@@ -383,7 +387,7 @@ export default function Organiser({ code }) {
                 <button onClick={() => setBigQr(true)} className="bg-white p-1 rounded-lg shrink-0" aria-label="Agrandir le QR code"><QRCodeSVG value={joinUrl} size={64} fgColor="#0f172a" /></button>
               )}
               <div className="min-w-0 flex-1">
-                <p className="text-xs text-white/60">Proposez vos titres :</p>
+                <p className="text-xs text-white/60">{session.photos ? "Titres et photos :" : "Proposez vos titres :"}</p>
                 <p className="font-bold text-sm break-all">{joinUrl.replace(/^https?:\/\//, "")}</p>
                 <p className="text-xs text-white/60">code <span className="font-mono font-bold text-white text-base">{formatCode(code)}</span></p>
               </div>
