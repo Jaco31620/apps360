@@ -45,30 +45,51 @@ const input = "w-full border-2 border-gray-200 rounded-xl px-3 py-2 text-sm focu
 const btn = "bg-red-500 hover:bg-red-600 disabled:opacity-40 text-white font-bold rounded-full";
 const btnLine = "border-2 border-gray-200 hover:bg-gray-50 disabled:opacity-40 text-gray-700 font-bold rounded-full";
 
+// Tirage ouvert et étape dans l'adresse (?tirage=…&etape=2) : actualiser la page ou
+// utiliser « Précédent » du navigateur ramène au même endroit.
+const readUrl = () => {
+  const q = new URLSearchParams(window.location.search);
+  return { id: q.get("tirage") || null, step: Math.min(Math.max((parseInt(q.get("etape"), 10) || 1) - 1, 0), STEPS.length - 1) };
+};
+const writeUrl = (id, step = 0, replace = false) => {
+  const q = new URLSearchParams(window.location.search);
+  if (id) q.set("tirage", id); else q.delete("tirage");
+  if (id && step) q.set("etape", step + 1); else q.delete("etape");
+  const url = `${window.location.pathname}${q.toString() ? `?${q}` : ""}`;
+  window.history[replace ? "replaceState" : "pushState"](null, "", url);
+};
+
 // ── Racine ───────────────────────────────────────────────────────
 export default function Organizer() {
   const { user, signOut, loading } = useAuth();
   const [data, setData] = useState(null); // { email, carnet, tirages }
   const [err, setErr] = useState("");
-  const [openId, setOpenId] = useState(null);
+  const [openId, setOpenId] = useState(undefined); // undefined : adresse pas encore lue
 
   const load = useCallback(async () => {
     setErr("");
     try { setData(await call("load")); } catch (e) { setErr(e.message); }
   }, []);
   useEffect(() => { if (user) load(); }, [user, load]);
+  useEffect(() => {
+    setOpenId(readUrl().id);
+    const onPop = () => { const { id } = readUrl(); setOpenId(id); if (!id) load(); };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [load]);
+  const open = (id) => { writeUrl(id); setOpenId(id); };
 
-  if (loading) return <Shell><p className="text-center text-gray-400 py-20 animate-pulse">Chargement…</p></Shell>;
+  if (loading || openId === undefined) return <Shell><p className="text-center text-gray-400 py-20 animate-pulse">Chargement…</p></Shell>;
   if (!user) return <Login />;
 
   return (
     <Shell user={user} signOut={signOut}>
       {err && <Alert>{err}</Alert>}
       {openId
-        ? <Editor id={openId} email={user.email || ""} carnet={data?.carnet || []} history={data?.tirages || []}
+        ? <Editor key={openId} id={openId} email={user.email || ""} carnet={data?.carnet || []} history={data?.tirages || []}
             setCarnet={(carnet) => setData((d) => ({ ...d, carnet }))}
-            onBack={() => { setOpenId(null); load(); }} />
-        : <Home data={data} onOpen={setOpenId} reload={load} setErr={setErr} />}
+            onBack={() => { open(null); load(); }} />
+        : <Home data={data} onOpen={open} reload={load} setErr={setErr} />}
     </Shell>
   );
 }
@@ -239,7 +260,8 @@ const STEPS = ["Infos", "Participants", "Exclusions", "Messages", "Tirage"];
 function Editor({ id, email, carnet, setCarnet, history, onBack }) {
   const [t, setT] = useState(null);
   const [err, setErr] = useState("");
-  const [step, setStep] = useState(0);
+  const [step, setStepState] = useState(() => readUrl().step);
+  const setStep = (n) => { setStepState(n); writeUrl(id, n, true); };
   const [saving, setSaving] = useState("idle"); // idle | pending | saved | error
   const pending = useRef({});
   const timer = useRef(null);
