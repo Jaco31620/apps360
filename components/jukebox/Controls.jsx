@@ -7,7 +7,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { Play, Pause, ChevronsRight, ChevronsUp, GripVertical, Search, X, Volume1, Volume2, VolumeX, RefreshCw, ExternalLink, Check, Flag } from "lucide-react";
-import { authHeaders, participantId } from "./storage";
+import { authHeaders, participantId, getSuperToken } from "./storage";
 import { DECADES, decadeLabel } from "@/lib/jukeboxBlind";
 import { MAX_CHOICES, pickModes, FADE_CHOICES, AUTHOR_REVEAL_CHOICES, THEMES, MAX_THEME_TITLE_LEN, MAX_THEME_MESSAGE_LEN, MAX_LOGO_BYTES, maxLabel, formatDuration, playSpan, REPORT_REASONS } from "@/lib/jukebox";
 import { backdropClose } from "@/lib/backdrop";
@@ -22,12 +22,19 @@ const MODE_HELP = {
   clip: "Le jukebox diffuse les clips officiels (validés) ; sans clip validé, la version avec les paroles.",
   karaoke: "Le jukebox cherche et diffuse les versions karaoké : la musique sans la voix, avec les paroles.",
 };
+/* Seules les fonctions permises par le super-admin apparaissent (session.features) : rien
+ * n'annonce à l'organisateur ce qui est coupé, et un groupe vide n'a pas de titre. */
 export function Settings({ session, act }) {
+  const [isSuper, setIsSuper] = useState(false);
+  useEffect(() => { setIsSuper(!!getSuperToken()); }, []);
+  const f = session.features || {};
+  const modes = (session.modes?.length ?? 2) > 1;
+  const music = modes || f.search;
   return (
     <>
-      <Group title="🎬 Musique" first />
+      {music && <Group title="🎬 Musique" first />}
       {/* versions autorisées par le super-admin : aucun choix s'il n'en reste qu'une */}
-      {(session.modes?.length ?? 2) > 1 && (
+      {modes && (
       <div className="space-y-1.5">
         <span className="text-white/70">🎞️ Vidéos jouées</span>
         <div className="flex bg-white/10 rounded-full p-0.5">
@@ -41,9 +48,7 @@ export function Settings({ session, act }) {
         <p className="text-xs text-white/40">{MODE_HELP[session.searchMode]}</p>
       </div>
       )}
-      {session.features?.search === false ? (
-        <p className="text-xs text-white/60 px-1">🔒 Recherche libre fermée par l'administrateur : seulement les titres validés du catalogue, organisateur compris.</p>
-      ) : <>
+      {f.search && <>
         <Toggle label="🔎 Recherche libre (invités)" on={session.guestSearch} onClick={() => act("options", { guestSearch: !session.guestSearch })}
           hint={session.guestSearch ? "Les invités cherchent aussi des titres hors catalogue." : "Les invités choisissent dans le catalogue validé (ou collent un lien YouTube)."} />
         {session.guestSearch && session.guestReserve && (
@@ -51,7 +56,7 @@ export function Settings({ session, act }) {
         )}
       </>}
 
-      <Group title="👥 Invités" />
+      <Group title="👥 Invités" first={!music} />
       <label className="flex items-center justify-between gap-3">
         <span className="text-white/70">⏳ Titres en attente par invité</span>
         <select value={session.maxPerParticipant} onChange={(e) => act("max", { max: Number(e.target.value) })}
@@ -59,10 +64,10 @@ export function Settings({ session, act }) {
           {MAX_CHOICES.map((n) => <option key={n} value={n}>{maxLabel(n)}</option>)}
         </select>
       </label>
-      <Toggle label="💌 Dédicaces" on={session.dedications} onClick={() => act("options", { dedications: !session.dedications })}
-        hint={session.dedications ? "Les invités peuvent ajouter un petit mot à leur titre." : null} />
-      <Toggle label="❤️ Votes des invités" on={session.votes} onClick={() => act("options", { votes: !session.votes })}
-        hint={session.votes ? "Pendant un titre, les invités peuvent mettre un « J'aime » (pas sur leurs propres titres). Cœurs sur l'écran, palmarès des titres." : null} />
+      {f.dedications && <Toggle label="💌 Dédicaces" on={session.dedications} onClick={() => act("options", { dedications: !session.dedications })}
+        hint={session.dedications ? "Les invités peuvent ajouter un petit mot à leur titre." : null} />}
+      {f.votes && <Toggle label="❤️ Votes des invités" on={session.votes} onClick={() => act("options", { votes: !session.votes })}
+        hint={session.votes ? "Pendant un titre, les invités peuvent mettre un « J'aime » (pas sur leurs propres titres). Cœurs sur l'écran, palmarès des titres." : null} />}
       {session.votes && (
         <div className="flex gap-2">
           <button onClick={() => act("votesPodium", { hide: session.palmaresShow })}
@@ -73,6 +78,7 @@ export function Settings({ session, act }) {
             className="flex-1 text-sm font-bold rounded-full px-3 py-2 bg-white/10 hover:bg-white/20">🔄 Nouveau palmarès</button>
         </div>
       )}
+      {f.fine && <>
       <label className="flex items-center justify-between gap-3">
         <span className="text-white/70">👤 Afficher qui a choisi le titre</span>
         <select value={session.authorReveal} onChange={(e) => act("options", { authorReveal: Number(e.target.value) })}
@@ -91,11 +97,14 @@ export function Settings({ session, act }) {
       </label>
       <Toggle label="⚖️ File équitable" on={session.fairQueue} onClick={() => act("options", { fairQueue: !session.fairQueue })}
         hint={session.fairQueue ? "Les nouveaux titres alternent entre les invités." : "Les titres passent dans l'ordre d'arrivée."} />
+      </>}
 
-      <Group title="📺 Affichage" />
+      {(f.fine || session.photoAlbums?.length > 0 || session.theme || isSuper) && <Group title="📺 Affichage" />}
+      {f.fine && <>
       <Toggle label="File à suivre sur l'écran" on={session.screenQueue} onClick={() => act("options", { screenQueue: !session.screenQueue })} />
       <Toggle label="Invités : voir toute la file" on={session.guestQueue} onClick={() => act("options", { guestQueue: !session.guestQueue })}
         hint={session.guestQueue ? null : "Ils ne voient que leurs titres et le nombre de titres avant eux."} />
+      </>}
       <PhotosSettings session={session} act={act} />
       {session.theme && <ThemeSettings code={session.code} theme={session.theme} act={act} />}
     </>

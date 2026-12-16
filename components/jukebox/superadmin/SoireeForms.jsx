@@ -2,7 +2,7 @@
 import { ValiditySelect } from "./shared";
 import { useState } from "react";
 import ShareActions from "../ShareActions";
-import { MAX_NAME_LEN, MAX_CHOICES, pickModes, FADE_CHOICES, AUTHOR_REVEAL_CHOICES, FEATURES, THEMES, SOIREE_DEFAULTS, maxLabel } from "@/lib/jukebox";
+import { MAX_NAME_LEN, MAX_CHOICES, pickModes, FADE_CHOICES, AUTHOR_REVEAL_CHOICES, FEATURES, FEATURE_PRESETS, presetOf, allowedModes, THEMES, SOIREE_DEFAULTS, maxLabel } from "@/lib/jukebox";
 import { BLIND_MODES, BLIND_REVEAL_CHOICES, BLIND_AFTER_CHOICES, BLIND_LANGS, BLIND_HARD_CHOICES } from "@/lib/jukeboxBlind";
 
 /* Création d'une soirée déjà configurée : fonctions activées et réglages de
@@ -102,7 +102,7 @@ export function SoireeFields({ value, features, onChange }) {
       </label>
       <label className={check}><span>Versions proposées</span>
         <select value={v.searchMode} onChange={(e) => onChange({ searchMode: e.target.value })} className={select}>
-          {pickModes(v.searchMode).map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+          {pickModes(v.searchMode).filter((m) => !features || allowedModes(features).includes(m.id)).map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
         </select>
       </label>
       <label className={check}><span>Fondu enchaîné</span>
@@ -115,7 +115,7 @@ export function SoireeFields({ value, features, onChange }) {
           {AUTHOR_REVEAL_CHOICES.map((c) => <option key={c.v} value={c.v}>{c.label}</option>)}
         </select>
       </label>
-      {[["dedications", "Dédicaces"], ["fairQueue", "File équitable"], ["screenQueue", "File à suivre sur l'écran"], ["guestQueue", "Invités : voir toute la file"], ["guestSearch", "Invités : recherche libre (hors catalogue)"]].map(([k, label]) => (
+      {[["dedications", "Dédicaces"], ["votes", "Votes des invités"], ["fairQueue", "File équitable"], ["screenQueue", "File à suivre sur l'écran"], ["guestQueue", "Invités : voir toute la file"], ["guestSearch", "Invités : recherche libre (hors catalogue)"]].filter(([k]) => !features || !({ dedications: 1, votes: 1 }[k] && !features[k]) && !(k === "guestSearch" && !features.search)).map(([k, label]) => (
         <label key={k} className={check}><span>{label}</span>
           <input type="checkbox" checked={!!v[k]} onChange={(e) => onChange({ [k]: e.target.checked })} className="w-5 h-5 accent-fuchsia-600" />
         </label>
@@ -174,10 +174,47 @@ export function ShareBox({ title, subject, message, onClose }) {
   );
 }
 
-/* Interrupteurs des fonctions (historique, thème, blind test). */
+/* Raccourcis « Simple » / « Complet » : cochent toute la liste, modifiable ensuite case par case. */
+export function FeaturePresets({ value, onChange }) {
+  const cur = presetOf(value);
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1.5">
+      {FEATURE_PRESETS.map((p) => (
+        <button key={p.id} type="button" title={p.hint} aria-pressed={cur === p.id} onClick={() => cur !== p.id && onChange({ ...p.features }, p)}
+          className={`text-xs font-bold px-3 py-1.5 rounded-full ${cur === p.id ? "bg-fuchsia-600 text-white" : "bg-gray-100 hover:bg-gray-200 text-gray-800"}`}>{p.label}</button>
+      ))}
+      {!cur && <span className="text-xs text-gray-400">personnalisé</span>}
+    </span>
+  );
+}
+
+/* Fonctions en pastilles (fiche d'un jukebox, code d'activation) : un clic change une fonction.
+ * onChange(liste complète, fonction changée ou raccourci). */
+export function FeatureChips({ value, onChange, note = "" }) {
+  return (
+    <div className="space-y-2">
+      <FeaturePresets value={value} onChange={onChange} />
+      <div className="flex flex-wrap gap-1.5">
+        {FEATURES.map((f) => {
+          const on = !!value?.[f.id];
+          return (
+            <button key={f.id} type="button" aria-pressed={on} title={`${f.hint}\n${note || `Cliquer pour ${on ? "désactiver" : "activer"}.`}`}
+              onClick={() => onChange({ ...value, [f.id]: !on }, f)}
+              className={`text-xs font-bold px-3 py-1.5 rounded-full whitespace-nowrap ${on ? "bg-fuchsia-100 text-fuchsia-700" : "bg-gray-100 text-gray-400 line-through"}`}>
+              {f.icon} {f.label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/* Interrupteurs des fonctions, avec leur explication (création, réglages par défaut). */
 export function FeatureToggles({ value, onChange }) {
   return (
     <div className="space-y-2">
+      <FeaturePresets value={value} onChange={onChange} />
       {FEATURES.map((f) => (
         <label key={f.id} className="flex items-start gap-2.5 cursor-pointer">
           <input type="checkbox" checked={!!value?.[f.id]} onChange={(e) => onChange({ ...value, [f.id]: e.target.checked })}

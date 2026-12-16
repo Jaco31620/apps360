@@ -1,0 +1,44 @@
+/* Fonctions du jukebox : raccourcis Simple / Complet, jukebox d'avant, fonction coupée = arrêtée. */
+import { describe, it, expect, vi } from "vitest";
+vi.mock("@/lib/supabaseAdmin", () => ({ getSupabaseAdmin: () => ({}) }));
+import { FEATURES, FEATURE_PRESETS, presetOf, normalizeFeatures, optionOn, normalizeDefaults, allowedModes } from "@/lib/jukebox";
+import { publicSession } from "@/lib/jukeboxServer";
+
+const [simple, full] = FEATURE_PRESETS.map((p) => p.features);
+const session = (options) => publicSession({ code: "123456", name: "Test", status: "open", max_per_participant: 3, created_at: new Date().toISOString(), options });
+
+describe("raccourcis", () => {
+  it("couvrent toutes les fonctions et sont reconnus", () => {
+    for (const p of FEATURE_PRESETS) {
+      expect(Object.keys(p.features).sort()).toEqual(FEATURES.map((f) => f.id).sort());
+      expect(normalizeFeatures(p.features)).toEqual(p.features);
+      expect(presetOf(p.features)).toBe(p.id);
+    }
+    expect(presetOf({ ...simple, theme: true })).toBe(null);
+  });
+  it("Simple : catalogue seul, version Paroles", () => {
+    expect(simple.search).toBe(false);
+    expect(allowedModes(simple)).toEqual(["normal"]);
+  });
+});
+
+describe("options", () => {
+  it("jukebox d'avant ces fonctions : rien ne change", () => {
+    const s = session({ votes: true, dedications: true, distance: true, features: { history: true } });
+    expect([s.votes, s.dedications, s.distance, s.features.fine]).toEqual([true, true, true, true]);
+    expect(session({ features: {} }).votes).toBe(false);
+  });
+  it("fonction coupée : arrêtée, même réglée sur Oui", () => {
+    const s = session({ votes: true, votesShowAt: Date.now(), dedications: true, distance: true, features: { ...full, votes: false, dedications: false, distance: false } });
+    expect([s.votes, s.palmaresShow, s.dedications, s.distance]).toEqual([false, false, false, false]);
+    expect(optionOn({ votes: true, features: full }, "votes")).toBe(true);
+  });
+  it("réglages fins coupés : masqués, valeurs gardées", () => {
+    const s = session({ fade: 8, fairQueue: false, features: simple });
+    expect([s.fade, s.fairQueue]).toEqual([8, false]);
+  });
+  it("votes et dédicaces allumés au départ", () => {
+    expect(normalizeDefaults(null)).toMatchObject({ votes: true, dedications: true });
+    expect(normalizeDefaults({ dedications: false })).toMatchObject({ votes: true, dedications: false });
+  });
+});

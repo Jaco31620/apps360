@@ -61,7 +61,7 @@ export function DiffuseShare({ code, name, onTv, distance, act }) {
       {onTv && (
         <button type="button" onClick={onTv} className={`${tile} w-full`}>📺 Connecter une télé (apps360.fr/tv)</button>
       )}
-      {act && (
+      {act && ( /* fonction « distance » permise par le super-admin */
         <div className="bg-white/5 rounded-2xl p-3">
           <Toggle label="🔊 Écoute à distance" on={!!distance} onClick={() => act("options", { distance: !distance })}
             hint={distance

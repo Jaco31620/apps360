@@ -65,7 +65,6 @@ export default function Organiser({ code }) {
   const [reporting, setReporting] = useState(null); // titre signalé (🚩)
   const [historyOpen, setHistoryOpen] = useState(false);
   const [tvOpen, setTvOpen] = useState(false); // « Connecter une télé »
-  const [pcHelp, setPcHelp] = useState(false);
   // « 🎤 Participer » quand cet appareil joue la musique : la page invité s'affiche ici même, par-dessus,
   // sans quitter la page (le lecteur reste chargé : la musique continue)
   const [guestView, setGuestView] = useState(false);
@@ -292,10 +291,8 @@ export default function Organiser({ code }) {
           <p className="font-bold">🔊 Où jouer la musique ?</p>
           <p className="text-sm text-white/60">Choisissez l'appareil branché au son ; cette page devient sa télécommande.</p>
           {canPlay && <button onClick={start} disabled={!ready} className="w-full font-bold bg-fuchsia-600 hover:bg-fuchsia-700 disabled:opacity-40 rounded-full py-3">{device.phone ? "📱 Sur ce téléphone" : "💻 Sur cet appareil"}</button>}
-          <button onClick={() => chooseTab("diffuse")} className="w-full font-bold bg-white/10 hover:bg-white/20 rounded-full py-2.5 text-sm">📡 Sur un écran (ordinateur, télé…)</button>
+          <button onClick={() => chooseTab("diffuse")} className="w-full font-bold bg-white/10 hover:bg-white/20 rounded-full py-2.5 text-sm">💻 Sur un ordinateur ou un autre écran</button>
           <button onClick={() => setTvOpen(true)} className="w-full font-bold bg-white/10 hover:bg-white/20 rounded-full py-2.5 text-sm">📺 Sur une télé connectée (apps360.fr/tv)</button>
-          <button onClick={() => setPcHelp((v) => !v)} className="w-full font-bold bg-white/10 hover:bg-white/20 rounded-full py-2.5 text-sm">💻 Sur un ordinateur branché à la sono</button>
-          {pcHelp && <p className="text-sm text-white/70">Sur l'ordinateur branché à la sono, ouvrez <b className="text-white break-all">{`${joinUrl}/organiser`.replace(/^https?:\/\//, "")}</b> puis tapez le code organisateur (onglet 📣 Inviter).</p>}
         </div>
       )}
       {!local && playerSeen && now && !remoteOk && (
@@ -360,7 +357,7 @@ export default function Organiser({ code }) {
           <p className="text-white/60 mt-1">Aucun écran ouvert pour l'instant. Ouvrez le lien ci-dessous sur une télé, un ordinateur… : il apparaîtra ici, et « 🔊 Le son ici » lui fera jouer la musique.</p>
         </div>
       )}
-      <DiffuseShare code={code} name={session.name} onTv={() => setTvOpen(true)} distance={session.distance} act={act} />
+      <DiffuseShare code={code} name={session.name} onTv={() => setTvOpen(true)} distance={session.distance} act={session.features?.distance ? act : null} />
     </div>
   );
   const tabContent = { queue: queueTab, settings: settingsTab, blind: blindTab, invite: inviteTab, diffuse: diffuseTab }[shown];

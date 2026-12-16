@@ -11,7 +11,8 @@ import Link from "next/link";
 import { formatCode, getSuperToken } from "../storage";
 import { fmtRegieCode } from "../Access";
 import ShareActions from "../ShareActions";
-import { FEATURES, MAX_NAME_LEN } from "@/lib/jukebox";
+import { MAX_NAME_LEN } from "@/lib/jukebox";
+import { FeatureChips } from "./SoireeForms";
 import { inviteText, guestText } from "@/lib/jukeboxMessages";
 import { fmtDate, SearchInput, ValiditySelect } from "./shared";
 import { Journal } from "./Journal";
@@ -141,6 +142,7 @@ function Soiree({ s, isOpen, panel, setPanel, onToggle, onInvite, stale, quickDe
       {isOpen && (
         <div className="border-t border-gray-100 px-4 py-4 space-y-4 text-sm">
           <State s={s} st={st} act={act} />
+          <Functions s={s} st={st} act={act} />
           {created?.sent && <p className="font-semibold text-green-600">✓ Jukebox créé, accès envoyé à {created.to}</p>}
           <Access s={s} st={st} panel={panel} setPanel={setPanel} email={email} origin={origin} created={created} act={act} />
           <Settings s={s} st={st} act={act} />
@@ -180,6 +182,20 @@ function State({ s, st, act }) {
         ))}
         {st === "ended" && <button onClick={reopen} className="text-xs font-bold bg-green-100 text-green-800 px-3 py-1.5 rounded-full">🔓 Rouvrir</button>}
       </div>
+    </section>
+  );
+}
+
+/* Fonctions du jukebox : raccourcis Simple / Complet, puis une par une. */
+function Functions({ s, st, act }) {
+  const change = (features, what) => {
+    const verb = what.features ? `appliquer les fonctions « ${what.label} »` : `${features[what.id] ? "activer" : "désactiver"} « ${what.label} »`;
+    act({ action: "features", features: what.features ? features : { [what.id]: features[what.id] } }, st === "live" ? `Le jukebox est en cours : ${verb} maintenant ?` : null);
+  };
+  return (
+    <section className="space-y-2">
+      <h3 className="font-bold text-gray-900">Fonctions <span className="font-normal text-xs text-gray-400">ce que l'organisateur voit ; une fonction coupée s'arrête</span></h3>
+      <FeatureChips value={s.features} onChange={change} />
     </section>
   );
 }
@@ -281,7 +297,7 @@ function Send({ s, kind, closed, origin, act, created, to: first }) {
   );
 }
 
-/* Réglages : le nom s'enregistre avec son bouton, délai et fonctions au clic. */
+/* Réglages : le nom s'enregistre avec son bouton, délai au clic. */
 function Settings({ s, st, act }) {
   const [name, setName] = useState(s.name);
   useEffect(() => { setName(s.name); }, [s.name]);
@@ -302,21 +318,6 @@ function Settings({ s, st, act }) {
           <ValiditySelect value={s.validDays} className="text-xs" onChange={(days) => act({ action: "validity", days }, st === "live" ? "Le jukebox est en cours : changer son délai de fermeture maintenant ?" : null)} />
         </div>
         <PhotoAlbums s={s} act={act} />
-        <div>
-          <p className="text-xs font-semibold text-gray-500 mb-1.5">Fonctions (cliquer pour activer / désactiver)</p>
-          <div className="flex flex-wrap gap-1.5">
-            {FEATURES.map((f) => {
-              const on = s.features?.[f.id];
-              return (
-                <button key={f.id} title={`${f.hint}\nCliquer pour ${on ? "désactiver" : "activer"}.`}
-                  onClick={() => act({ action: "features", features: { [f.id]: !on } }, st === "live" ? `Le jukebox est en cours : ${on ? "désactiver" : "activer"} « ${f.label} » maintenant ?` : null)}
-                  className={`text-xs font-bold px-3 py-1.5 rounded-full whitespace-nowrap ${on ? "bg-fuchsia-100 text-fuchsia-700" : "bg-gray-100 text-gray-400 line-through"}`}>
-                  {f.icon} {f.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
       </div>
     </details>
   );

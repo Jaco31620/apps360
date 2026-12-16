@@ -64,7 +64,7 @@ import { isJukeboxSuper } from "@/lib/jukeboxAdmin";
 import { adminAccess, speakerAccess, screenIdOf, SPEAKER_ACTIONS, ensureRegieCode, listDevices, createJoinPass, revokeDevice, resetRegieCode } from "@/lib/jukeboxAccess";
 import { catalogOnly, markSongsChanged } from "@/lib/jukeboxServer";
 import { loadSession, publicSession, regieOptions, songAlternatives, findSongKey, rememberSong, ytVideo, REJECT_MESSAGES, YoutubeError } from "@/lib/jukeboxServer";
-import { MAX_NAME_LEN, MAX_LOGO_BYTES, normalizeMax, normalizeMode, normalizeTheme, allowedModes, HANDOFF_MS, PLAYER_ALIVE_MS } from "@/lib/jukebox";
+import { MAX_NAME_LEN, MAX_LOGO_BYTES, normalizeMax, normalizeMode, normalizeTheme, allowedModes, optionOn, HANDOFF_MS, PLAYER_ALIVE_MS } from "@/lib/jukebox";
 import { normalizeBlind } from "@/lib/jukeboxBlind";
 import { proposeClip } from "@/lib/jukeboxClip";
 import { advanceTrack } from "@/lib/jukeboxAdvance";
@@ -174,12 +174,12 @@ async function POST_(req, { params }) {
         break;
       }
       case "votesPodium": // palmarès des ❤️ affiché sur l'écran (PALMARES_SHOW_MS)
-        if (!s.options?.votes) return Response.json({ error: "Votes non activés." }, { status: 409 });
+        if (!optionOn(s.options, "votes")) return Response.json({ error: "Votes non activés." }, { status: 409 });
         res = await update({ options: { ...(s.options || {}), votesShowAt: body.hide ? 0 : Date.now() } });
         ev = body.hide ? null : { kind: "votes_podium" }; live = "session";
         break;
       case "votesReset": // « 🔄 Nouveau palmarès » : votes comptés à partir de maintenant (rien n'est effacé)
-        if (!s.options?.votes) return Response.json({ error: "Votes non activés." }, { status: 409 });
+        if (!optionOn(s.options, "votes")) return Response.json({ error: "Votes non activés." }, { status: 409 });
         res = await update({ options: { ...(s.options || {}), votesSince: Date.now() } });
         ev = { kind: "votes_reset" }; live = "session";
         break;

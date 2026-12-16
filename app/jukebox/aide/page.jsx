@@ -126,7 +126,7 @@ export default function JukeboxHelp() {
           <ul className="space-y-2 list-disc pl-5">
             <li>Le <B>QR code</B> et le code du jukebox sont affichés sur l'écran (télé, vidéoprojecteur).</li>
             <li>Vous pouvez aussi <B>imprimer une affiche</B> avec le QR code, ou <B>envoyer le lien</B> dans le groupe de la soirée (page Organiser, onglet 📣 Inviter).</li>
-            <li>Les invités tapent leur prénom, cherchent un titre et l'ajoutent, avec une dédicace si vous l'avez activée. Ils peuvent avoir quelques titres en attente à la fois (réglable).</li>
+            <li>Les invités tapent leur prénom, cherchent un titre et l'ajoutent, avec une dédicace s'ils le souhaitent (⚙️ Réglages pour les couper). Ils peuvent avoir quelques titres en attente à la fois (réglable).</li>
             <li>Un titre est déjà dans la file ? Il n'est pas ajouté deux fois.</li>
           </ul>
         </Section>
@@ -136,7 +136,7 @@ export default function JukeboxHelp() {
             <li><B>Lecture</B> : pause, titre suivant, volume, « jouer maintenant », réordonner la file.</li>
             <li><B>Ajouts des invités</B> : l'interrupteur en haut ouvre ou bloque les propositions (pratique pour un discours ou le gâteau).</li>
             <li><B>🚩 Signaler un problème</B> Touchez le titre (ou « Signaler un problème » sous le titre en cours) : pas la bonne chanson, mauvaise version, temps mort au début ou à la fin… Rien ne change pendant la soirée, l'administrateur corrige pour les suivantes. En dépannage, la même fenêtre permet de choisir tout de suite une autre vidéo.</li>
-            <li><B>Un deuxième téléphone</B> pour piloter : page Organiser, <B>📣 Inviter</B> → <B>📱 Ajouter un téléphone (QR code)</B>, ou tapez le <B>code organisateur</B> sur ce téléphone.</li>
+            <li><B>Un deuxième téléphone</B> pour piloter : page Organiser, <B>📣 Inviter</B> → <B>🔑 Co-organisateurs</B> → <B>📱 Ajouter un téléphone (QR code)</B>, ou tapez le <B>code organisateur</B> sur ce téléphone.</li>
           </ul>
           <Tip>Le code organisateur donne accès aux commandes : ne le donnez pas aux invités.</Tip>
         </Section>
@@ -164,7 +164,7 @@ export default function JukeboxHelp() {
         </Section>
 
         <Section id="distance" icon="📡" title="Écoute à distance">
-          <p>Pour ceux qui n'ont pas pu venir : le lien de l'écran du jukebox leur fait suivre la fête en direct, sur leur ordinateur ou leur téléphone. Ils entendent la même musique au même moment, voient les photos et peuvent proposer un titre ou envoyer une photo.</p>
+          <p>Si la fonction est activée pour votre jukebox. Pour ceux qui n'ont pas pu venir : le lien de l'écran du jukebox leur fait suivre la fête en direct, sur leur ordinateur ou leur téléphone. Ils entendent la même musique au même moment, voient les photos et peuvent proposer un titre ou envoyer une photo.</p>
           <Steps>
             <Step n="1">Page Organiser, onglet <B>📡 Diffuser</B> : <B>🔊 Écoute à distance</B> sur <B>Oui</B>.</Step>
             <Step n="2"><B>Copier</B>, <B>WhatsApp</B>, <B>SMS</B>… : envoyez le message aux absents.</Step>
@@ -179,8 +179,11 @@ export default function JukeboxHelp() {
               <p>Le Jukebox est proposé sur demande : sur <B>apps360.fr/jukebox</B>, <B>Créer un jukebox</B> puis <B>Pas encore de code d'activation ?</B> Vous recevez votre code par e-mail.</p>
             </Faq>
             <Faq q="Paroles, clip ou karaoké : quelle version diffuser ?">
-              <p>Dans la page Organiser (⚙️ Réglages, <B>Vidéos jouées</B>) : <B>Paroles</B> (par défaut) passe la vidéo qui affiche les paroles quand elle existe, pour que tout le monde chante ; <B>Clip</B> passe le clip officiel, plus visuel sur une grande télé ; <B>Karaoké</B> passe la version instrumentale avec les paroles. Selon votre jukebox, certaines versions ne sont pas proposées (le choix n'apparaît pas s'il n'y en a qu'une).</p>
+              <p>Si votre jukebox en propose plusieurs, dans la page Organiser (⚙️ Réglages, <B>Vidéos jouées</B>) : <B>Paroles</B> (par défaut) passe la vidéo qui affiche les paroles quand elle existe, pour que tout le monde chante ; <B>Clip</B> passe le clip officiel, plus visuel sur une grande télé ; <B>Karaoké</B> passe la version instrumentale avec les paroles.</p>
               <p>Le blind test utilise toujours la version paroles (sinon le clip) : une fois le titre trouvé, on chante.</p>
+            </Faq>
+            <Faq q="Un titre n'est pas proposé">
+              <p>Certains jukebox fonctionnent comme un vrai jukebox : on choisit parmi les titres de leur catalogue. Essayez une autre orthographe, seulement l'artiste ou seulement le titre, ou parcourez le catalogue.</p>
             </Faq>
             <Faq q="Jusqu'à quand mon jukebox est-il ouvert ?">
               <p>La date de fermeture s'affiche quand vous créez le jukebox, et dans l'onglet <B>📣 Inviter</B> de la page Organiser. Il se ferme à <B>8 h le lendemain</B> du dernier jour prévu, et un bandeau vous prévient la veille. Besoin de plus de temps ? Touchez <B>demander une prolongation</B>.</p>

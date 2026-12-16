@@ -57,7 +57,7 @@ export function JoinForm({ code, name, onJoined, error: passError }) {
     <form onSubmit={submit} className="w-full max-w-xs space-y-3">
       <p className="text-4xl">🔑</p>
       <p className="font-bold text-xl">{name}</p>
-      <p className="text-white/70 text-sm">Saisissez le code organisateur du jukebox (dans le message reçu à la création, ou sur la page Organiser, onglet 📣 Inviter).</p>
+      <p className="text-white/70 text-sm">Saisissez le code organisateur du jukebox (dans le message reçu à la création, ou sur la page Organiser, onglet 📣 Inviter › 🔑 Co-organisateurs).</p>
       <input autoFocus inputMode="numeric" autoComplete="one-time-code" placeholder="000 000" value={pin}
         onChange={(e) => setPin(e.target.value.replace(/[^\d ]/g, "").slice(0, 7))}
         className="w-full text-center text-3xl font-bold tracking-[0.3em] bg-gray-900 border-2 border-white/20 rounded-2xl py-3 focus:border-fuchsia-500 outline-none" />
@@ -77,7 +77,20 @@ const ago = (t) => {
 };
 
 /* Panneau « 🔑 Co-organisateurs » (onglet 📣 Inviter de la page Organiser) : code organisateur, appareils autorisés. */
-export function AccessPanel({ code, name }) {
+export function AccessPanel(props) {
+  const [open, setOpen] = useState(false); // replié : chargé à l'ouverture seulement
+  return (
+    <div className="bg-white/5 rounded-2xl p-4 space-y-3 text-sm">
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="w-full flex items-center gap-3 text-left">
+        <span className="flex-1 font-bold">🔑 Co-organisateurs <span className="block text-xs font-normal text-white/50">Code organisateur : piloter à plusieurs, ou depuis un autre appareil.</span></span>
+        <span className="text-white/50">{open ? "▴" : "▾"}</span>
+      </button>
+      {open && <AccessBody {...props} />}
+    </div>
+  );
+}
+
+function AccessBody({ code, name }) {
   const [info, setInfo] = useState(null); // { regieCode, devices }
   const [error, setError] = useState("");
   const [qr, setQr] = useState(null); // passe du QR à usage unique
@@ -117,8 +130,7 @@ export function AccessPanel({ code, name }) {
   };
 
   return (
-    <div className="bg-white/5 rounded-2xl p-4 space-y-3 text-sm">
-      <p className="font-bold">🔑 Co-organisateurs <span className="block text-xs font-normal text-white/50">Pour piloter le jukebox à plusieurs, ou depuis un autre appareil.</span></p>
+    <div className="space-y-3">
       <div className="flex items-end justify-between gap-3">
         <div>
           <p className="text-xs font-bold uppercase tracking-wider text-white/40">Code organisateur</p>

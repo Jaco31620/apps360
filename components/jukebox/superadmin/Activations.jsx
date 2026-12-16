@@ -3,9 +3,9 @@ import { activationText as buildActivationText } from "@/lib/jukeboxMessages";
 import DateInput from "@/components/DateInput";
 import { useState } from "react";
 import { formatCode } from "../storage";
-import { FEATURES, validLabel } from "@/lib/jukebox";
+import { validLabel } from "@/lib/jukebox";
 import { CREATION_MODES, fmtDate, SearchInput, ValiditySelect } from "./shared";
-import { ShareBox, FeatureToggles } from "./SoireeForms";
+import { ShareBox, FeatureToggles, FeatureChips } from "./SoireeForms";
 
 /* ---------- Codes d'activation individuels ---------- */
 
@@ -144,19 +144,10 @@ export function Activations({ justSent, list, sessions, defaults, origin, creati
                   className="text-xs text-fuchsia-600 underline">remettre le compteur à zéro</button>
               )}
             </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-xs text-gray-500 mr-1">Fonctions :</span>
-              {FEATURES.map((f) => {
-                const on = (a.features || defaults || {})[f.id];
-                return (
-                  <button key={f.id} title={`${f.hint}\nPour les prochains jukebox créés avec ce code.`}
-                    onClick={() => action({ action: "actUpdate", id: a.id, features: { ...(a.features || defaults), [f.id]: !on } })}
-                    className={`text-[11px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap ${on ? "bg-fuchsia-100 text-fuchsia-700" : "bg-gray-100 text-gray-400 line-through"}`}>
-                    {f.icon} {f.label}
-                  </button>
-                );
-              })}
-              {!a.features && <span className="text-[11px] text-gray-400">(par défaut)</span>}
+            <div className="space-y-1.5">
+              <p className="text-xs text-gray-500">Fonctions des prochains jukebox{!a.features && " (par défaut)"} :</p>
+              <FeatureChips value={a.features || defaults} note="Pour les prochains jukebox créés avec ce code."
+                onChange={(features) => action({ action: "actUpdate", id: a.id, features })} />
             </div>
             {parties.length > 0 && (
               <div className="flex flex-wrap items-center gap-1.5">
