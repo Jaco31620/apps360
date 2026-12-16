@@ -1,8 +1,9 @@
 /*
  * Super-admin — liste des soirées : statut (en cours / prête / passée) avec
- * filtres, ligne compacte dépliable. Dépliée : état et suivi (prolonger,
- * rouvrir), accès (une ligne par destinataire, un seul panneau d'envoi),
- * réglages repliés, appareils et journal repliés, dates / fermer / supprimer.
+ * filtres, ligne compacte dépliable. Dépliée : nom (✏️), état et fermeture (prolonger,
+ * délai, fermer, rouvrir), accès (une ligne par destinataire, un seul panneau d'envoi),
+ * réglages, albums photo, appareils et journal repliés, création / supprimer.
+ * Une information se modifie là où elle s'affiche.
  * Même présentation que le super-admin Nuage, dans un ordre propre au Jukebox
  * (on vient ici surtout surveiller, dépanner et prolonger).
  */
@@ -106,6 +107,8 @@ const small = "text-xs font-bold bg-gray-100 hover:bg-gray-200 px-3 py-1.5 round
 function Soiree({ s, isOpen, panel, setPanel, onToggle, onInvite, stale, quickDelete, email, origin, created, onShowCode, error, act }) {
   const box = useRef(null);
   useEffect(() => { if (created) box.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [created]);
+  const [renaming, setRenaming] = useState(false);
+  useEffect(() => { if (!isOpen) setRenaming(false); }, [isOpen]);
   const st = soireeStatus(s);
   const used = (s.devices || []).length > 0;
   const idle = inactiveDays(s);
@@ -115,7 +118,7 @@ function Soiree({ s, isOpen, panel, setPanel, onToggle, onInvite, stale, quickDe
     <div ref={box} className={`bg-white rounded-2xl border ${isOpen ? "border-fuchsia-300 shadow-md" : "border-purple-100"}`}>
       {/* ligne compacte */}
       <div className="flex items-center gap-3 px-4 py-3">
-        <div onClick={onToggle} className="flex-1 min-w-0 flex items-center gap-3 cursor-pointer">
+        {isOpen && renaming ? <Rename s={s} act={act} onClose={() => setRenaming(false)} /> : <div onClick={onToggle} className="flex-1 min-w-0 flex items-center gap-3 cursor-pointer">
           <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${DOT[st]}`} title={STATUSES.find((x) => x.id === st)?.hint} />
           <div className="min-w-0">
             <p className="font-bold text-gray-900 truncate">
@@ -131,7 +134,9 @@ function Soiree({ s, isOpen, panel, setPanel, onToggle, onInvite, stale, quickDe
                 : <button onClick={(e) => { e.stopPropagation(); onInvite(); }} title="Envoyer l'accès à l'organisateur" className="text-amber-700 underline underline-offset-2">⚠️ lien jamais ouvert</button>}
             </p>
           </div>
-        </div>
+          {isOpen && <button onClick={(e) => { e.stopPropagation(); setRenaming(true); }} title="Changer le nom" aria-label={`Changer le nom de ${s.name}`}
+            className="shrink-0 w-9 h-9 rounded-full bg-gray-100 hover:bg-gray-200">✏️</button>}
+        </div>}
         {quickDelete && stale && <button onClick={del} title="Supprimer le jukebox" aria-label={`Supprimer ${s.name}`} className="text-xs font-bold text-red-600 bg-red-50 px-2.5 py-1.5 rounded-full shrink-0">🗑️ <span className="hidden sm:inline">Supprimer</span></button>}
         {!isOpen && <Link href={`/jukebox/${s.code}/organiser`} className="text-xs sm:text-sm font-bold bg-gray-900 text-white px-3 py-1.5 rounded-full shrink-0">Organiser</Link>}
         <button onClick={onToggle} className="text-gray-400 text-sm shrink-0" aria-expanded={isOpen} aria-label={isOpen ? "Replier" : "Déplier"}>{isOpen ? "▲" : "▼"}</button>
@@ -145,14 +150,12 @@ function Soiree({ s, isOpen, panel, setPanel, onToggle, onInvite, stale, quickDe
           {created?.sent && <p className="font-semibold text-green-600">✓ Jukebox créé, accès envoyé à {created.to}</p>}
           <Access s={s} st={st} panel={panel} setPanel={setPanel} email={email} origin={origin} created={created} act={act} />
           <Functions s={s} st={st} act={act} />
-          <Settings s={s} st={st} act={act} />
+          <Photos s={s} act={act} />
           <Details s={s} />
           <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-gray-100">
             <p className="text-xs text-gray-500 mr-auto">
               Créé le {fmtDate(Date.parse(s.createdAt))}{s.organizer && <> par <b>{s.organizer}</b> <button onClick={() => onShowCode(s.organizer)} className="text-fuchsia-600 underline">voir son code</button></>}
             </p>
-            {st !== "ended" && <button onClick={() => act({ action: "close", closed: true }, `Fermer « ${s.name} » maintenant ?\n\nInvités, organisateur et écran d'affichage n'y auront plus accès. Vous pourrez le rouvrir.`)}
-              className="text-xs font-bold bg-amber-100 text-amber-800 px-3 py-1.5 rounded-full">🔒 Fermer</button>}
             <button onClick={del} className="text-xs font-bold text-red-600 bg-red-50 px-3 py-1.5 rounded-full">Supprimer</button>
           </div>
         </div>
@@ -161,8 +164,9 @@ function Soiree({ s, isOpen, panel, setPanel, onToggle, onInvite, stale, quickDe
   );
 }
 
-/* État et suivi, date de fin, prolonger, rouvrir. */
+/* État et suivi ; date de fin, avec tout ce qui la change : prolonger, délai, fermer, rouvrir. */
 function State({ s, st, act }) {
+  const [editing, setEditing] = useState(false);
   const reopen = () => (s.closedReason === "auto"
     ? act({ action: "prolong", days: 1 }, `« ${s.name} » est fermé par son délai.\n\nLe rouvrir jusqu'à demain 8 h ? (Ensuite : boutons +1 j / +7 j pour prolonger.)`)
     : act({ action: "close", closed: false }));
@@ -181,7 +185,11 @@ function State({ s, st, act }) {
             className="text-xs font-bold bg-fuchsia-50 text-fuchsia-700 px-2.5 py-1.5 rounded-full">+{n} j</button>
         ))}
         {st === "ended" && <button onClick={reopen} className="text-xs font-bold bg-green-100 text-green-800 px-3 py-1.5 rounded-full">🔓 Rouvrir</button>}
+        <button onClick={() => setEditing((v) => !v)} aria-expanded={editing} className={small}>Changer le délai {editing ? "▴" : "▾"}</button>
+        {st !== "ended" && <button onClick={() => act({ action: "close", closed: true }, `Fermer « ${s.name} » maintenant ?\n\nInvités, organisateur et écran d'affichage n'y auront plus accès. Vous pourrez le rouvrir.`)}
+          className="text-xs font-bold bg-amber-100 text-amber-800 px-3 py-1.5 rounded-full">🔒 Fermer maintenant</button>}
       </div>
+      {editing && <ValiditySelect value={s.validDays} className="text-xs" onChange={(days) => act({ action: "validity", days }, st === "live" ? "Le jukebox est en cours : changer son délai de fermeture maintenant ?" : null)} />}
     </section>
   );
 }
@@ -300,28 +308,39 @@ function Send({ s, kind, closed, origin, act, created, to: first }) {
   );
 }
 
-/* Réglages : le nom s'enregistre avec son bouton, délai au clic. */
-function Settings({ s, st, act }) {
+/* Nom modifié là où il s'affiche (✏️ en tête de la fiche). Entrée : enregistrer, Échap : annuler. */
+function Rename({ s, act, onClose }) {
   const [name, setName] = useState(s.name);
-  useEffect(() => { setName(s.name); }, [s.name]);
-  const dirty = name.trim() && name.trim() !== s.name;
-  const rename = (e) => { e.preventDefault(); if (dirty) act({ action: "rename", name: name.trim() }); };
+  const [busy, setBusy] = useState(false);
+  const submit = async (e) => {
+    e.preventDefault();
+    const next = name.trim();
+    if (!next || busy) return;
+    if (next === s.name) return onClose();
+    setBusy(true);
+    const ok = await act({ action: "rename", name: next });
+    if (ok) onClose(); // refusé : le champ reste ouvert, l'erreur s'affiche dessous
+    else setBusy(false);
+  };
   return (
-    <details className="border border-gray-100 rounded-xl">
-      <summary className="px-3 py-2.5 font-bold text-gray-900 cursor-pointer">✏️ Nom, fermeture et albums photo {s.photos?.albums?.length > 0 && <span className="font-normal text-xs text-gray-400">({plural(s.photos.albums.length, "album")})</span>}</summary>
-      <div className="px-3 pb-3 space-y-4">
-        <form onSubmit={rename} className="flex flex-wrap items-end gap-2">
-          <label className="flex-1 min-w-48"><span className="block text-xs font-semibold text-gray-500 mb-1">Nom du jukebox</span>
-            <input maxLength={MAX_NAME_LEN} value={name} onChange={(e) => setName(e.target.value)} className="w-full border-2 border-gray-200 rounded-xl px-3 py-1.5 focus:border-fuchsia-500 outline-none" />
-          </label>
-          <button disabled={!dirty} className="bg-gray-900 disabled:opacity-30 text-white font-bold px-4 py-2 rounded-full">Enregistrer le nom</button>
-        </form>
-        <div>
-          <p className="text-xs font-semibold text-gray-500 mb-1">Fermeture automatique</p>
-          <ValiditySelect value={s.validDays} className="text-xs" onChange={(days) => act({ action: "validity", days }, st === "live" ? "Le jukebox est en cours : changer son délai de fermeture maintenant ?" : null)} />
-        </div>
-        <PhotoAlbums s={s} act={act} />
-      </div>
+    <form onSubmit={submit} onKeyDown={(e) => e.key === "Escape" && onClose()} className="flex-1 min-w-0 flex flex-wrap items-center gap-2 text-sm">
+      <input autoFocus maxLength={MAX_NAME_LEN} value={name} onChange={(e) => setName(e.target.value)} aria-label="Nom du jukebox"
+        className="flex-1 min-w-48 border-2 border-gray-200 rounded-xl px-3 py-1.5 text-base font-bold focus:border-fuchsia-500 outline-none" />
+      <button disabled={!name.trim() || busy} className="bg-gray-900 disabled:opacity-30 text-white font-bold px-4 py-2 rounded-full">{busy ? "…" : "Enregistrer"}</button>
+      <button type="button" onClick={onClose} className="font-bold text-gray-500 hover:text-gray-900 px-2 py-2">Annuler</button>
+      {s.themeTitle && <p className="w-full text-xs text-amber-700">Sur l'écran et l'affiche, c'est le titre « {s.themeTitle} » qui s'affiche. Il se change dans la page Organiser, onglet Réglages › Thème du jukebox{s.features?.theme ? "" : " (fonction « Thème » à rendre modifiable d'abord)"}.</p>}
+    </form>
+  );
+}
+
+/* Albums photo, repliés ; la liste des albums n'est demandée qu'à l'ouverture. */
+function Photos({ s, act }) {
+  const [open, setOpen] = useState(false);
+  const n = s.photos?.albums?.length || 0;
+  return (
+    <details onToggle={(e) => e.target === e.currentTarget && setOpen(e.currentTarget.open)} className="border border-gray-100 rounded-xl">
+      <summary className="px-3 py-2.5 font-bold text-gray-900 cursor-pointer">📷 Albums photo <span className="font-normal text-xs text-gray-500">({n ? plural(n, "album") : "aucun"})</span></summary>
+      {open && <div className="px-3 pb-3"><PhotoAlbums s={s} act={act} /></div>}
     </details>
   );
 }
