@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
+import { perf360LegalPage } from "@/lib/perf360Legal";
 
 /*
  * Domaine perf360.fr (et www) : page vitrine de la marque Perf360 (formation,
  * ateliers, conseil, accompagnement — marque de COMDEV), servie ici en HTML autonome.
  * Ressources de la page : public/brand/perf360/ ; formulaire de contact (sans adresse
  * affichée, contre le spam) → app/api/perf360/contact. Toute autre adresse
- * perf360.fr/… renvoie vers la page (les anciens liens vers les applis ne sont
+ * perf360.fr/… renvoie vers la page (sauf /mentions-legales : lib/perf360Legal.js) (les anciens liens vers les applis ne sont
  * plus redirigés vers apps360.fr, choix du 08/12/2026).
  *
  * Le domaine blackroll-codes.com est dédié à l'app multi-instances de codes.
@@ -108,7 +109,7 @@ footer{padding:20px;text-align:center;font-size:13px;color:#6B6B73}
     <div class="ok" id="done" hidden><p role="status" style="margin:0">Merci, votre message est bien parti. Nous revenons vers vous dès que possible.</p><p style="margin:14px 0 0"><a href="#contact" id="again" class="again">Écrire un autre message</a></p></div>
   </div>
 </main>
-<footer>Perf360 est une marque de COMDEV</footer>
+<footer>Perf360 est une marque de COMDEV · <a href="/mentions-legales" style="color:inherit">Mentions légales</a></footer>
 <script>
 (function(){
   var t0=Date.now(),f=document.getElementById("contact"),open=document.getElementById("open"),go=document.getElementById("go");
@@ -154,6 +155,12 @@ export function middleware(request) {
       const url = request.nextUrl.clone();
       url.pathname = PERF360_ASSETS + "perf360-favicon-48.png";
       return NextResponse.rewrite(url);
+    }
+    if (pathname === "/mentions-legales") {
+      return new NextResponse(perf360LegalPage(PERF360_ASSETS), {
+        status: 200,
+        headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=600" },
+      });
     }
     if (pathname !== "/") {
       const url = request.nextUrl.clone();

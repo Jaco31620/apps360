@@ -14,6 +14,9 @@ export default function BrandShell({ children }) {
         </Link>
       </header>
       {children}
+      <footer className="px-4 pb-8 text-center text-xs text-gray-500">
+        <Link href="/mentions-legales" className="hover:underline hover:text-brand-navy">Mentions légales</Link>
+      </footer>
     </div>
   );
 }

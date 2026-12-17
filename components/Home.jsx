@@ -134,7 +134,8 @@ export default function Home({ apps }) {
           <p className="text-center">
             © {new Date().getFullYear()} apps360.fr — Apps utiles, sans pub ·{" "}
             <Link href="/contact?app=apps360" className="font-semibold underline hover:text-brand-navy">Nous écrire</Link> ·{" "}
-            <a href="mailto:contact@apps360.fr" className="hover:underline hover:text-brand-navy">contact@apps360.fr</a>
+            <a href="mailto:contact@apps360.fr" className="hover:underline hover:text-brand-navy">contact@apps360.fr</a> ·{" "}
+            <Link href="/mentions-legales" className="hover:underline hover:text-brand-navy">Mentions légales</Link>
           </p>
         </div>
       </footer>
