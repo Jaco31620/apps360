@@ -91,3 +91,22 @@ describe("byTitleMatch — 50 résultats, titre de la chanson d'abord", () => {
     expect(pickVideo([...noise, good], santana, "normal").video.id).toBe("7clouds0001");
   });
 });
+
+describe("pickVideo — paroles : la bonne chanson avant le mot « lyrics »", () => {
+  it("instrumental : la vraie vidéo plutôt que les paroles d'une autre chanson (Aphex Twin – Girl/Boy Song)", () => {
+    const aphex = { channel: "Aphex Twin", title: "Girl/Boy Song", duration: 263 };
+    const { video, confidence } = pickVideo([
+      v("underworld1", "Underworld - Born Slippy (Lyrics)", "Alice Bonanni", 262),
+      v("aphex000001", "Aphex Twin - Girl/Boy Song", "Aphex Twin", 264),
+    ], aphex, "normal");
+    expect(video.id).toBe("aphex000001");
+    expect(confidence).toBe(1); // pas de paroles : à vérifier
+  });
+  it("titre ET interprète avant le titre seul (reprise d'un autre artiste)", () => {
+    const { video } = pickVideo([
+      v("cover000001", "One More Time (Lyrics) - cover by X", "X", 320),
+      v("lyrics00001", "Daft Punk - One More Time (Lyrics)", "7clouds", 320),
+    ], song, "normal");
+    expect(video.id).toBe("lyrics00001");
+  });
+});
