@@ -653,7 +653,7 @@ export function PreviewThumb({ videoId, src, active, onClick, className = "w-24"
   );
 }
 
-const REJECT_LABELS = { blocked: "non intégrables ou bloquées en France", live: "directs", long: "trop longues", short: "trop courtes", notMusic: "hors musique" };
+const REJECT_LABELS = { missing: "indisponibles", blocked: "non intégrables ou bloquées en France", live: "directs", long: "trop longues", short: "trop courtes", notMusic: "hors musique" };
 /* Fenêtre générique : load() → { current, candidates } ; choose(videoId). */
 export function VideoChooser({ title, subtitle, initial, load, choose: save, onClose, onDone, mute, heading = "Mauvaise vidéo ?", help = null, webSearch = null }) {
   const [list, setList] = useState(null);
