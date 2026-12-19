@@ -74,6 +74,7 @@ import { runBackup, backupLast } from "@/lib/jukeboxBackup";
 import { statsRange, quotaHistory, topSongs, catalogCoverage, blindExtremes, listMisses, setMisses, openSongs, checkStatusCounts } from "@/lib/jukeboxStats";
 import { noteJob } from "@/lib/jukeboxJobs";
 import { prefillSongs } from "@/lib/jukeboxPrefill";
+import { compareSearch } from "@/lib/jukeboxCompare";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -197,6 +198,10 @@ export async function POST(req) {
       case "settings":
         await saveConfig(body);
         return Response.json({ ok: true });
+      case "compareSearch": { // ESSAI : API YouTube / page youtube.com, rien n'est écrit
+        const lines = (Array.isArray(body.lines) ? body.lines : []).map(String).slice(0, 5);
+        return Response.json({ ok: true, rows: await compareSearch(lines) });
+      }
       case "songVideos": {
         const d = await songCandidates(body.key, { reserve: await adminReserveHit(), fresh: !!body.fresh });
         if (!d) return Response.json({ error: "Titre introuvable." }, { status: 404 });
