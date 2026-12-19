@@ -74,7 +74,7 @@ import { runBackup, backupLast } from "@/lib/jukeboxBackup";
 import { statsRange, quotaHistory, topSongs, catalogCoverage, blindExtremes, listMisses, setMisses, openSongs, checkStatusCounts } from "@/lib/jukeboxStats";
 import { noteJob } from "@/lib/jukeboxJobs";
 import { prefillSongs } from "@/lib/jukeboxPrefill";
-import { compareSearch } from "@/lib/jukeboxCompare";
+import { compareSearch, compareCached } from "@/lib/jukeboxCompare";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -199,6 +199,7 @@ export async function POST(req) {
         await saveConfig(body);
         return Response.json({ ok: true });
       case "compareSearch": { // ESSAI : API YouTube / page youtube.com, rien n'est écrit
+        if (body.cached) return Response.json({ ok: true, rows: await compareCached(5) }); // sans quota
         const lines = (Array.isArray(body.lines) ? body.lines : []).map(String).slice(0, 5);
         return Response.json({ ok: true, rows: await compareSearch(lines) });
       }
