@@ -24,7 +24,6 @@ import { Stats } from "./Stats";
 import { Prefill } from "./Prefill";
 import { SongMemory } from "./SongMemory";
 import { Night } from "./Night";
-import { SearchCompare } from "./SearchCompare";
 import AppIcon from "@/components/AppIcon";
 
 const SEARCH_QUOTA = 100; // ~10 000 unités / jour, 100 par recherche
@@ -166,7 +165,6 @@ export default function SuperAdmin() {
       )}
 
       {data?.jobs && <Night jobs={data.jobs} />}
-      {data?.jobs && <SearchCompare call={call} />}
 
       {/* sur téléphone : onglets en grille (aucun caché hors de l'écran) */}
       <div className="grid grid-cols-3 sm:flex gap-1 bg-white border border-purple-100 rounded-3xl sm:rounded-full p-1 mb-4 w-full sm:w-fit">
