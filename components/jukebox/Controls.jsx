@@ -655,7 +655,7 @@ export function PreviewThumb({ videoId, src, active, onClick, className = "w-24"
 
 const REJECT_LABELS = { blocked: "non intégrables ou bloquées en France", live: "directs", long: "trop longues", short: "trop courtes", notMusic: "hors musique" };
 /* Fenêtre générique : load() → { current, candidates } ; choose(videoId). */
-export function VideoChooser({ title, subtitle, initial, load, choose: save, onClose, onDone, mute, heading = "Mauvaise vidéo ?", help = null }) {
+export function VideoChooser({ title, subtitle, initial, load, choose: save, onClose, onDone, mute, heading = "Mauvaise vidéo ?", help = null, webSearch = null }) {
   const [list, setList] = useState(null);
   const [current, setCurrent] = useState(initial);
   const [error, setError] = useState("");
@@ -750,6 +750,13 @@ export function VideoChooser({ title, subtitle, initial, load, choose: save, onC
           </ul>
         )}
 
+        {webSearch && (
+          <a href={webSearch} target="_blank" rel="noreferrer"
+            title="Recherche préremplie sur YouTube (nouvel onglet) : copiez le lien de la bonne vidéo, puis collez-le ci-dessous"
+            className="flex items-center justify-center gap-1.5 w-full bg-white/10 hover:bg-white/20 text-sm font-bold px-3 py-2 rounded-xl">
+            <ExternalLink size={14} /> Chercher sur YouTube, puis coller le lien ci-dessous
+          </a>
+        )}
         <div className="flex gap-2">
           <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="… ou collez un lien YouTube"
             className="flex-1 min-w-0 bg-white/10 rounded-xl px-3 py-2 text-base outline-none focus:ring-1 focus:ring-fuchsia-500" />

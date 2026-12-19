@@ -10,9 +10,17 @@ import { backdropClose } from "@/lib/backdrop";
 import { FrFlag } from "../FrFlag";
 import { sameArtist } from "@/lib/jukeboxBlind";
 
+/* Recherche YouTube préremplie (nouvel onglet), quand celle de l'API ne trouve rien : le lien
+ * trouvé se colle ensuite dans le champ « collez un lien YouTube ». */
+const YT_WORD = { normal: "paroles", clip: "clip officiel", karaoke: "karaoké" };
+const ytSearchUrl = (song) => {
+  const text = song.artist && song.title ? `${song.artist} ${song.title}` : String(song.label || "").replace(" – ", " ");
+  return `https://www.youtube.com/results?search_query=${encodeURIComponent(`${text} ${YT_WORD[song.mode] || "paroles"}`.trim())}`;
+};
+
 export function SongVideoChooser({ song, call, onClose, onDone }) {
   return (
-    <VideoChooser title={song.label || song.key} subtitle={`Mode ${modeLabel(song.mode)}`} initial={song.videoId}
+    <VideoChooser title={song.label || song.key} subtitle={`Mode ${modeLabel(song.mode)}`} initial={song.videoId} webSearch={ytSearchUrl(song)}
       heading="Changer la vidéo" help="La vidéo choisie remplace celle de ce titre dans tous les jukebox. Cliquez une miniature pour l'écouter."
       onClose={onClose} onDone={onDone}
       load={(o) => call("POST", { action: "songVideos", key: song.key, ...(o?.fresh ? { fresh: true } : {}) })}
