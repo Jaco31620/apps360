@@ -19,7 +19,7 @@ function summary(j) {
     case "backup": return s.bytes ? `${(s.bytes / 1048576).toFixed(1).replace(".", ",")} Mo${s.pruned ? `, ${n(s.pruned, "ancienne supprimée", "anciennes supprimées")}` : ""}` : "";
     case "stats": return s.days ? `${n(s.days, "jour enregistré", "jours enregistrés")}` : "déjà à jour";
     case "counts": return s.skipped ? "SQL v49 pas encore appliqué" : s.ok ? `${s.checked} compteurs identiques à l'ancien calcul` : `écart : ${s.diff}`;
-    case "prefill": return `${n(s.found, "titre trouvé", "titres trouvés")}${s.failed ? `, ${n(s.failed, "introuvable")}` : ""}${s.remaining ? `, ${s.remaining} en attente` : ""}${stop}`;
+    case "prefill": return `${n(s.found, "titre trouvé", "titres trouvés")}${s.failed ? `, ${n(s.failed, "introuvable")}` : ""}${s.remaining ? `, ${s.remaining} en attente` : ""}${s.page ? ` (page youtube.com ${s.byPage || 0}, API ${s.byApi || 0}${s.pageErrors ? `, page illisible ×${s.pageErrors}` : ""})` : ""}${stop}`;
     case "clips": return s.stop === "quota" && s.paroles == null ? "quota épuisé par le pré-remplissage" : `${n(s.paroles, "paroles")} et ${n(s.clips, "clip")} trouvés${s.review ? `, ${s.review} en revue` : ""}${s.remaining ? `, ${s.remaining} restants` : ""}${stop}`;
     case "enrich": return `${n(s.enriched, "titre complété", "titres complétés")}, ${n(s.years, "année vérifiée", "années vérifiées")}${s.left ? `, ${s.left} restants` : ""}${stop}`;
     default: return "";

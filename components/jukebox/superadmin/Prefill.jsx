@@ -80,8 +80,18 @@ export function Prefill({ call, state, onChanged }) {
             <p className="text-xs text-gray-600 bg-gray-50 rounded-xl px-3 py-2">
               Dernier passage le {fmtDate(Date.parse(last.at))} : {last.found} trouvé{last.found > 1 ? "s" : ""}
               {last.failed ? `, ${last.failed} sans résultat` : ""} ({STOP_TEXT[last.stop] || last.stop}).
+              {last.page && <span className="block">Par la page youtube.com : {last.byPage} · par l'API : {last.byApi}{last.pageErrors ? ` · page illisible ${last.pageErrors} fois` : ""}</span>}
               {last.error && <span className="block text-gray-400">{last.error}</span>}
             </p>
+          )}
+
+          {state && (
+            <label className="flex items-start gap-2 cursor-pointer bg-amber-50 rounded-xl px-3 py-2">
+              <input type="checkbox" checked={!!state.page} className="w-4 h-4 mt-0.5 accent-amber-600"
+                onChange={async (e) => { try { await call("POST", { action: "prefillPage", on: e.target.checked }); onChanged(); } catch (err) { setMsg({ ok: false, text: err.message }); } }} />
+              <span><b>Essai :</b> chercher d'abord sur la page youtube.com (≈ 1 unité par titre, l'API seulement en secours).
+                Décocher pour revenir à l'API seule.</span>
+            </label>
           )}
 
           <div className="flex flex-wrap items-center gap-2">

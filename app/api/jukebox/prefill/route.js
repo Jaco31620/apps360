@@ -36,7 +36,7 @@ export async function GET(request) {
     await findDuplicates().catch(() => {});
     await checkStatusCounts().then((r) => noteJob("counts", r.ok, r), (e) => noteJob("counts", false, { error: String(e?.message || e) }));
     const prefill = await runPrefill(150e3).catch(async (e) => { await noteJob("prefill", false, { error: String(e?.message || e) }); throw e; });
-    await noteJob("prefill", prefill.stop !== "error", { found: prefill.found, failed: prefill.failed, remaining: prefill.remaining, stop: prefill.stop, ...(prefill.error ? { error: prefill.error } : {}) });
+    await noteJob("prefill", prefill.stop !== "error", { found: prefill.found, failed: prefill.failed, remaining: prefill.remaining, stop: prefill.stop, ...(prefill.page ? { page: true, byPage: prefill.byPage, byApi: prefill.byApi, pageErrors: prefill.pageErrors } : {}), ...(prefill.error ? { error: prefill.error } : {}) });
     // versions manquantes : après le pré-remplissage (prioritaire), avec le reste du quota
     const scan = prefill.stop === "quota" ? { stop: "quota", skipped: true }
       : await scanVersions(Math.max(0, 270e3 - (Date.now() - start))).catch((e) => ({ error: String(e?.message || e) }));

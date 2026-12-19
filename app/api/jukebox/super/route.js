@@ -63,7 +63,7 @@ import { ensureRegieCode, resetRegieCode } from "@/lib/jukeboxAccess";
 import { normalizeBlind } from "@/lib/jukeboxBlind";
 import { normalizeFeatures, normalizeMax, normalizeTheme, MAX_NAME_LEN, cleanValid, sessionEndsAt, morningAfter, ADMIN_RESERVE_MSG } from "@/lib/jukebox";
 import { enrichSongs, enrichPending, enrichNight, editSongMeta, checkYears, yearsToCheck, answerYear } from "@/lib/jukeboxEnrich";
-import { prefillState, prefillFromLines, prefillFromPlaylist, prefillItems, editPrefill, clearPrefill } from "@/lib/jukeboxPrefill";
+import { prefillState, prefillFromLines, prefillFromPlaylist, prefillItems, editPrefill, clearPrefill, setPrefillPage } from "@/lib/jukeboxPrefill";
 import { logEvent, listEvents } from "@/lib/jukeboxEvents";
 import { notify } from "@/lib/jukeboxLive";
 import { likeStats } from "@/lib/jukeboxVotes";
@@ -315,6 +315,9 @@ export async function POST(req) {
       case "clearPrefill":
         await clearPrefill();
         return Response.json({ ok: true });
+      case "prefillPage": // essai réversible : page youtube.com d'abord (on) ou API seule (off)
+        await setPrefillPage(!!body.on);
+        return Response.json({ ok: true });
       case "songText":
         await setSongText(body.key, body.artist, body.title);
         return Response.json({ ok: true });
@@ -525,4 +528,4 @@ export async function POST(req) {
 const DUP_ACTIONS = new Set(["songText", "mergeSongs", "ignoreDup", "importSongs", "forgetSong", "replaceSong", "changeAccept",
   "changeRevert", "retargetSong", "addLink", "noClip", "searchVersion", "copyVersion", "validateWithClip", "prefill", "scanVersions"]);
 const COUNT_ACTIONS = new Set([...DUP_ACTIONS, "changeReject", "blindSong", "ignoreLink", "closeReports", "checkYears", "answerYear",
-  "blindDecide", "songMeta", "enrich", "validateSong", "prefillEdit", "clearPrefill"]);
+  "blindDecide", "songMeta", "enrich", "validateSong", "prefillEdit", "clearPrefill", "prefillPage"]);
