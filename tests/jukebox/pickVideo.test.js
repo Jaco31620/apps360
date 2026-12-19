@@ -110,3 +110,17 @@ describe("pickVideo — paroles : la bonne chanson avant le mot « lyrics »", (
     expect(video.id).toBe("lyrics00001");
   });
 });
+
+describe("rankCandidates", () => {
+  it("paroles : titre + interprète + lyrics d'abord, puis titre + interprète, puis titre seul", async () => {
+    const { rankCandidates } = await import("@/lib/jukeboxServer");
+    const v = (id, title, channel = "x") => ({ id, title, channel });
+    const out = rankCandidates([
+      v("autre", "Santana - Maria Maria"),
+      v("reprise", "Black Magic Woman (cover)", "Someone"),
+      v("clip", "Santana - Black Magic Woman"),
+      v("lyrics", "Santana - Black Magic Woman (Lyrics)", "7clouds"),
+    ], { title: "Black Magic Woman", artist: "Santana", mode: "normal" });
+    expect(out.map((x) => x.id)).toEqual(["lyrics", "clip", "reprise", "autre"]);
+  });
+});
